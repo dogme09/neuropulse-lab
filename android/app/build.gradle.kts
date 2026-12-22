@@ -15,7 +15,7 @@ if (hasReleaseKeystore) {
 
 android {
     namespace = "com.kuralgames.neuropulse_lab"
-    compileSdk = 35
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
