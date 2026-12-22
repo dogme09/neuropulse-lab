@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "1057051624971",
+    "project_id": "inspirational-fragment-p6t0w",
+    "storage_bucket": "inspirational-fragment-p6t0w.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1057051624971:android:d8704b60a0c04f11d2690e",
+        "android_client_info": {
+          "package_name": "com.kuralgames.neuropulselab"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1057051624971-d1vvoiev53mf0f45ggihclhd1nai2l90.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAoUzwuyROpyLQo9Wqwj5snvzmQ-7llYuU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1057051624971-d1vvoiev53mf0f45ggihclhd1nai2l90.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

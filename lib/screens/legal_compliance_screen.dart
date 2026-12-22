@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import '../services/ad_service.dart';
+import '../services/firebase_cloud_service.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
 
@@ -357,6 +358,8 @@ class LegalComplianceScreen extends StatelessWidget {
                             ),
                           );
                           if (ok == true) {
+                            await FirebaseCloudService.instance
+                                .deleteCloudUserData();
                             await gameState.resetAllProgress();
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(

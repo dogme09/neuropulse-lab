@@ -230,3 +230,21 @@
 3. **Türkiye (6698 Sayılı KVKK Md. 9, 10, 11 & TİTCK):**
    - Dedicated Turkish **KVKK Aydınlatma Metni** (`docs/kvkk.html` + in-app Legal Center) detailing Data Controller (Kuralgames), technical ad identifiers (`AD_ID`), abroad transfer disclosure (Md. 9 — Google LLC/USA with non-personalized option), and all Md. 11 rights.
    - Hosted legal pages at `docs/privacy-policy.html`, `docs/kvkk.html`, and `docs/terms-of-use.html`.
+
+---
+
+## 13. Phase 6 Expansion Plan (v1.5 — Firebase Auth, Cloud Save & Global Leaderboard) — ✅ Completed
+
+1. **Firebase Project & Android/Web Provisioning (`inspirational-fragment-p6t0w`):**
+   - Dedicated **Google Cloud / Firebase** project in **`europe-west1`** (EU data residency for GDPR/KVKK alignment).
+   - Registered **Android App** (`com.kuralgames.neuropulselab`, `android/app/google-services.json`, `com.google.gms.google-services` Gradle plugin) and **Web App** (`lib/firebase_options.dart`).
+   - Named **Cloud Firestore** database (`neuropulse-lab-db`) with strict least-privilege `firestore.rules` independently audited (Score **4/5**) and deployed.
+2. **Optional Google Sign-In & Cross-Device Cloud Sync (`FirebaseCloudService`):**
+   - Offline-first experience preserved (zero login wall); technicians can optionally sign in with Google via Firebase Auth on Android & Web.
+   - Automatic background sync + manual **Sync Now** to `/technicians/{uid}`, with conflict-safe `mergeFromCloud()` ensuring offline progress is never lost.
+3. **PII-Free Global ENP Technician Leaderboard (`LeaderboardScreen`):**
+   - Live real-time Firestore rankings split by **Clinical XP** and **ICU Stat Blitz 90s**.
+   - Strictly PII-free `/leaderboard/{uid}` projection (sanitized display name without emails, rank index, XP, Blitz score, accuracy only).
+4. **GDPR Art. 17 / CCPA / KVKK Md. 11 Cloud Erasure:**
+   - Legal & Privacy Center's **Delete All Local & Cloud Data** deletes both local `SharedPreferences` and Firebase Firestore `/technicians/{uid}` + `/leaderboard/{uid}` records in one tap.
+

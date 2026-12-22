@@ -27,16 +27,17 @@
 
       <h2>2. İşlenen Veriler ve İşleme Amaçları</h2>
       <ul>
-        <li><strong>Cihaz İçi Eğitim Verileri:</strong> XP puanı, günlük seri, modül ustalık yüzdeleri, rozetler, dil ve uygulama ayarları yalnızca cihazınızda yerel olarak saklanır; sunucularımıza aktarılmaz.</li>
+        <li><strong>Cihaz İçi Eğitim Verileri:</strong> XP puanı, günlük seri, modül ustalık yüzdeleri, rozetler, dil ve uygulama ayarları varsayılan olarak yalnızca cihazınızda yerel olarak saklanır; üyelik zorunlu değildir.</li>
+        <li><strong>İsteğe Bağlı Firebase Bulut Kayıt &amp; Liderlik Tablosu:</strong> İsteğe bağlı olarak Google ile giriş yapmanız hâlinde yalnızca eğitim ilerlemeniz (XP, seri, ustalık, rozetler) <strong>Google Firebase Authentication &amp; Cloud Firestore (Avrupa Birliği — <code>europe-west1</code>)</strong> üzerinde cihazlar arası yedeklenir ve e-posta içermeyen görünen adınızla Küresel Liderlik Tablosunda gösterilebilir.</li>
         <li><strong>Reklam ve Teknik Veriler:</strong> Uygulamanın ücretsiz sunulabilmesi amacıyla entegre edilen <strong>Google AdMob</strong> tarafından Android Reklam Kimliği (<code>AD_ID</code>), yaklaşık konum (IP tabanlı), cihaz modeli ve reklam etkileşim/çökme ölçüm verileri işlenebilir.</li>
         <li><strong>Özel Nitelikli Sağlık Verisi:</strong> Uygulama kesinlikle gerçek hasta kaydı, kimlik bilgisi veya özel nitelikli sağlık verisi (KVKK Md. 6) <strong>toplamaz ve işlemez</strong>.</li>
       </ul>
 
       <h2>3. Hukuki Sebep ve Açık Rıza (KVKK Md. 5)</h2>
-      <p>Uygulama işlevselliği için zorunlu teknik veriler KVKK Md. 5/2-(c) ve (f) kapsamında; kişiselleştirilmiş reklam gösterimi ise yalnızca kullanıcının <strong>açık rızasına (KVKK Md. 5/1)</strong> dayanılarak işlenir. Açık rıza verilmemesi halinde kullanıcı uygulamayı <strong>Kişiselleştirilmemiş Reklam</strong> modunda eksiksiz kullanmaya devam eder.</p>
+      <p>Uygulama işlevselliği için zorunlu teknik veriler KVKK Md. 5/2-(c) ve (f) kapsamında; kişiselleştirilmiş reklam gösterimi ve isteğe bağlı bulut eşitlemesi ise kullanıcının <strong>açık rızasına (KVKK Md. 5/1)</strong> dayanılarak işlenir. Açık rıza verilmemesi halinde kullanıcı uygulamayı çevrimdışı ve <strong>Kişiselleştirilmemiş Reklam</strong> modunda eksiksiz kullanmaya devam eder.</p>
 
       <h2>4. Kişisel Verilerin Aktarılması ve Yurt Dışına Aktarım (KVKK Md. 8 ve Md. 9)</h2>
-      <p>Reklam gösterimi ve performans ölçümü kapsamında teknik reklam tanımlayıcıları, hizmet sağlayıcımız <strong>Google LLC (Google AdMob — ABD)</strong> altyapısına KVKK Md. 9 kapsamındaki güvenceler ve/veya açık rızanız doğrultusunda aktarılabilir. Uygulama içindeki <strong>Ayarlar → Yasal &amp; Gizlilik Merkezi → Yalnızca Kişiselleştirilmemiş Reklam</strong> seçeneği ile kişiselleştirmeyi her zaman kapatabilirsiniz.</p>
+      <p>Reklam gösterimi kapsamında teknik reklam tanımlayıcıları <strong>Google LLC (Google AdMob — ABD)</strong> altyapısına, isteğe bağlı Google Girişi kullanıldığında ise eğitim skorlarınız <strong>Google Cloud / Firebase (AB <code>europe-west1</code>)</strong> altyapısına KVKK Md. 9 kapsamındaki güvenceler ve/veya açık rızanız doğrultusunda aktarılabilir. Uygulama içindeki <strong>Ayarlar → Yasal &amp; Gizlilik Merkezi → Yalnızca Kişiselleştirilmemiş Reklam</strong> seçeneği ile kişiselleştirmeyi her zaman kapatabilirsiniz.</p>
 
       <h2>5. İlgili Kişinin Hakları (KVKK Madde 11)</h2>
       <p>KVKK'nın 11. maddesi uyarınca veri sorumlusu Kuralgames'e başvurarak:</p>
@@ -47,7 +48,7 @@
         <li>Eksik veya yanlış işlenmişse düzeltilmesini, şartları oluştuğunda silinmesini veya yok edilmesini isteme,</li>
         <li>Münhasıran otomatik sistemlerle analiz edilmesi suretiyle aleyhinize bir sonucun ortaya çıkmasına itiraz etme ve kanuna aykırı işleme sebebiyle zarara uğramanız hâlinde giderilmesini talep etme haklarına sahipsiniz.</li>
       </ul>
-      <p>Cihazınızda saklanan tüm yerel verileri uygulama içinden <strong>Ayarlar → Yasal &amp; Gizlilik Merkezi → Tüm Yerel Verileri Sil</strong> butonuyla anında kalıcı olarak silebilirsiniz.</p>
+      <p>Cihazınızda ve Firebase bulutunda saklanan tüm verilerinizi uygulama içinden <strong>Ayarlar → Yasal &amp; Gizlilik Merkezi → Tüm Yerel ve Bulut Verilerini Sil</strong> butonuyla anında kalıcı olarak silebilirsiniz.</p>
     </div>
   </div>
 </body>

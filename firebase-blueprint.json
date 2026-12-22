@@ -1,0 +1,137 @@
+{
+  "entities": {
+    "TechnicianSave": {
+      "title": "Technician Cloud Save",
+      "description": "Private per-user clinical training progress synced across devices.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner (immutable).",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Technician display name shown in profile.",
+          "maxLength": 60
+        },
+        "totalXp": {
+          "type": "integer",
+          "description": "Cumulative clinical XP earned."
+        },
+        "casesSolved": {
+          "type": "integer",
+          "description": "Total diagnostic cases completed."
+        },
+        "casesCorrect": {
+          "type": "integer",
+          "description": "Total diagnostic cases answered accurately."
+        },
+        "shiftsCompleted": {
+          "type": "integer",
+          "description": "Completed shifts count."
+        },
+        "bestStreak": {
+          "type": "integer",
+          "description": "Highest consecutive correct streak."
+        },
+        "dailyStreak": {
+          "type": "integer",
+          "description": "Consecutive daily clinical shifts completed."
+        },
+        "bestBlitzScore": {
+          "type": "integer",
+          "description": "Personal high score in 90-second ICU Stat Blitz."
+        },
+        "moduleMastery": {
+          "type": "object",
+          "description": "Per-module mastery percentages (0-100) for ten_twenty, eeg_lab, emg_ncs, psg_safety."
+        },
+        "unlockedBadges": {
+          "type": "array",
+          "description": "Unique clinical badge IDs earned by the technician."
+        },
+        "languageCode": {
+          "type": "string",
+          "description": "Preferred ISO language code (e.g. en, tr).",
+          "maxLength": 5
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Firestore server timestamp of last cloud sync."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "totalXp",
+        "casesSolved",
+        "casesCorrect",
+        "shiftsCompleted",
+        "bestStreak",
+        "dailyStreak",
+        "bestBlitzScore",
+        "moduleMastery",
+        "unlockedBadges",
+        "languageCode",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "Global ENP Leaderboard Entry",
+      "description": "PII-free competitive ranking entry visible to authenticated NeuroPulse Lab technicians.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the technician (immutable).",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public technician alias (no email or phone PII).",
+          "maxLength": 40
+        },
+        "rankIndex": {
+          "type": "integer",
+          "description": "Technician career rank index (0-4)."
+        },
+        "totalXp": {
+          "type": "integer",
+          "description": "Total clinical XP for global ranking."
+        },
+        "bestBlitzScore": {
+          "type": "integer",
+          "description": "Best 90-second ICU Stat Blitz score."
+        },
+        "accuracyPct": {
+          "type": "integer",
+          "description": "Overall accuracy percentage (0-100)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Firestore server timestamp of latest leaderboard update."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "rankIndex",
+        "totalXp",
+        "bestBlitzScore",
+        "accuracyPct",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/technicians/{userId}": {
+      "schema": "TechnicianSave",
+      "description": "Owner-private cloud save progress for signed-in technicians."
+    },
+    "/leaderboard/{userId}": {
+      "schema": "LeaderboardEntry",
+      "description": "PII-free global leaderboard readable by signed-in users, writable only by the owner."
+    }
+  }
+}

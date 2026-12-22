@@ -11,6 +11,7 @@ import 'blitz_shift_screen.dart';
 import 'career_screen.dart';
 import 'clinical_quiz_screen.dart';
 import 'filter_sandbox_screen.dart';
+import 'leaderboard_screen.dart';
 import 'legal_compliance_screen.dart';
 import 'montage_lab_screen.dart';
 import 'ncs_lab_screen.dart';
@@ -618,6 +619,19 @@ class _HomeShellState extends State<HomeShell> {
                     icon: const Icon(Icons.calculate_outlined,
                         size: 18, color: AppColors.phosphorGreen),
                     label: Text(l10n.tr('ncs_lab_open_btn')),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              LeaderboardScreen(gameState: widget.gameState),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.emoji_events_outlined,
+                        size: 18, color: AppColors.gold),
+                    label: Text(l10n.tr('leaderboard_open_btn')),
                   ),
                 ],
               ),

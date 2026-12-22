@@ -37,11 +37,12 @@
       <strong>Application:</strong> NeuroPulse Lab (<code>com.kuralgames.neuropulselab</code>)<br/>
       <strong>Contact:</strong> Please use the official Kuralgames Developer Support email listed on the Google Play Store listing for NeuroPulse Lab.</p>
 
-      <h2>2. Data Stored Locally on Your Device (No Account Required)</h2>
+      <h2>2. Local Progress &amp; Optional Firebase Cloud Sync (Account Optional)</h2>
       <ul>
-        <li>Learning progress (XP, streaks, high scores, module mastery, badges), language selection, haptics, and privacy preferences are stored <strong>locally on your device</strong> via Android SharedPreferences / browser localStorage.</li>
-        <li>We do <strong>not</strong> require account registration and we <strong>never</strong> collect patient health information (PHI), medical records, or clinical patient data.</li>
-        <li>You can permanently erase all locally stored data at any time via <strong>Settings → Legal &amp; Privacy Center → Delete All Local Data</strong>.</li>
+        <li>Learning progress (XP, streaks, high scores, module mastery, badges), language selection, haptics, and privacy preferences are stored <strong>locally on your device</strong> via Android SharedPreferences / browser localStorage. No account is required to play.</li>
+        <li>If you <strong>optionally sign in with Google</strong> (Firebase Authentication), your educational progress syncs to <strong>Google Cloud Firestore (EU region: <code>europe-west1</code>)</strong> and a strictly PII-free entry (sanitized display name without email, technician rank, XP, Blitz score, and accuracy) may appear on the Global ENP Leaderboard.</li>
+        <li>We <strong>never</strong> collect patient health information (PHI), medical records, or real clinical patient data.</li>
+        <li>You can permanently erase all locally stored and Firebase cloud data at any time via <strong>Settings → Legal &amp; Privacy Center → Delete All Local &amp; Cloud Data</strong>.</li>
       </ul>
 
       <h2>3. Advertising &amp; Third-Party SDKs (Google AdMob &amp; UMP)</h2>

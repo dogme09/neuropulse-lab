@@ -56,6 +56,9 @@ class GameState extends ChangeNotifier {
 
   final Set<String> _unlockedBadges = {};
 
+  /// Optional callback fired after meaningful progress changes (e.g. for Firebase cloud sync).
+  VoidCallback? onProgressChanged;
+
   String get languageCode => _languageCode;
   int get totalXp => _totalXp;
   int get hearts => _hearts;
@@ -172,6 +175,7 @@ class GameState extends ChangeNotifier {
     await _prefs?.setInt(_kXp, _totalXp);
     await _prefs?.setInt(_kHearts, _hearts);
     notifyListeners();
+    onProgressChanged?.call();
   }
 
   Future<void> setLanguage(String code) async {
@@ -212,6 +216,7 @@ class GameState extends ChangeNotifier {
     _totalXp += bonusXp;
     await _prefs?.setInt(_kXp, _totalXp);
     notifyListeners();
+    onProgressChanged?.call();
   }
 
   /// Records a completed shift and returns true if an interstitial ad is due.
@@ -297,6 +302,7 @@ class GameState extends ChangeNotifier {
     }
 
     notifyListeners();
+    onProgressChanged?.call();
     return shouldShowInterstitial;
   }
 
@@ -324,13 +330,129 @@ class GameState extends ChangeNotifier {
     await _prefs?.setInt(_kBestStreak, _bestStreak);
     await _prefs?.setStringList(_kBadges, _unlockedBadges.toList());
     notifyListeners();
+    onProgressChanged?.call();
   }
 
   Future<void> unlockBadge(String badgeId) async {
     if (_unlockedBadges.add(badgeId)) {
       await _prefs?.setStringList(_kBadges, _unlockedBadges.toList());
       notifyListeners();
+      onProgressChanged?.call();
     }
+  }
+
+  /// Builds the exact schema-compliant Firestore document for `technicians/{uid}`.
+  Map<String, dynamic> toTechnicianCloudPayload({
+    required String uid,
+    required String displayName,
+    required Object updatedAtValue,
+  }) {
+    final solved = _casesSolved.clamp(0, 1000000);
+    final correct = _casesCorrect.clamp(0, solved);
+    final safeLang = RegExp(r'^[a-z]{2,5}$').hasMatch(_languageCode)
+        ? _languageCode
+        : 'en';
+    final badges = _unlockedBadges
+        .where((b) => b.isNotEmpty)
+        .toSet()
+        .take(20)
+        .toList();
+
+    return {
+      'uid': uid,
+      'displayName': displayName,
+      'totalXp': _totalXp.clamp(0, 10000000),
+      'casesSolved': solved,
+      'casesCorrect': correct,
+      'shiftsCompleted': _shiftsCompleted.clamp(0, 100000),
+      'bestStreak': _bestStreak.clamp(0, 10000),
+      'dailyStreak': _dailyStreak.clamp(0, 10000),
+      'bestBlitzScore': _bestBlitzScore.clamp(0, 100000),
+      'moduleMastery': {
+        'ten_twenty': (_moduleMastery['ten_twenty'] ?? 0).clamp(0, 100),
+        'eeg_lab': (_moduleMastery['eeg_lab'] ?? 0).clamp(0, 100),
+        'emg_ncs': (_moduleMastery['emg_ncs'] ?? 0).clamp(0, 100),
+        'psg_safety': (_moduleMastery['psg_safety'] ?? 0).clamp(0, 100),
+      },
+      'unlockedBadges': badges,
+      'languageCode': safeLang,
+      'updatedAt': updatedAtValue,
+    };
+  }
+
+  /// Builds the exact PII-free Firestore document for `leaderboard/{uid}`.
+  Map<String, dynamic> toLeaderboardCloudPayload({
+    required String uid,
+    required String displayName,
+    required Object updatedAtValue,
+  }) {
+    return {
+      'uid': uid,
+      'displayName': displayName,
+      'rankIndex': rankIndex.clamp(0, 4),
+      'totalXp': _totalXp.clamp(0, 10000000),
+      'bestBlitzScore': _bestBlitzScore.clamp(0, 100000),
+      'accuracyPct': overallAccuracy.round().clamp(0, 100),
+      'updatedAt': updatedAtValue,
+    };
+  }
+
+  /// Merges higher progress from a Firestore `technicians/{uid}` snapshot
+  /// without ever discarding offline progress on the current device.
+  Future<void> mergeFromCloud(Map<String, dynamic> data) async {
+    int readInt(String key, int minVal, int maxVal) {
+      final raw = data[key];
+      if (raw is num) {
+        return raw.toInt().clamp(minVal, maxVal);
+      }
+      return 0;
+    }
+
+    _totalXp = max(_totalXp, readInt('totalXp', 0, 10000000));
+    final cloudSolved = readInt('casesSolved', 0, 1000000);
+    final cloudCorrect = readInt('casesCorrect', 0, cloudSolved);
+    if (cloudSolved > _casesSolved) {
+      _casesSolved = cloudSolved;
+      _casesCorrect = cloudCorrect;
+    } else if (cloudSolved == _casesSolved) {
+      _casesCorrect = max(_casesCorrect, cloudCorrect).clamp(0, _casesSolved);
+    }
+
+    _shiftsCompleted = max(_shiftsCompleted, readInt('shiftsCompleted', 0, 100000));
+    _bestStreak = max(_bestStreak, readInt('bestStreak', 0, 10000));
+    _dailyStreak = max(_dailyStreak, readInt('dailyStreak', 0, 10000));
+    _bestBlitzScore = max(_bestBlitzScore, readInt('bestBlitzScore', 0, 100000));
+
+    final rawMastery = data['moduleMastery'];
+    if (rawMastery is Map) {
+      for (final key in _moduleMastery.keys) {
+        final v = rawMastery[key];
+        if (v is num) {
+          _moduleMastery[key] =
+              max(_moduleMastery[key] ?? 0, v.toInt().clamp(0, 100));
+          await _prefs?.setInt('$_kMasteryPrefix$key', _moduleMastery[key]!);
+        }
+      }
+    }
+
+    final rawBadges = data['unlockedBadges'];
+    if (rawBadges is List) {
+      for (final item in rawBadges) {
+        if (item is String && item.isNotEmpty && _unlockedBadges.length < 20) {
+          _unlockedBadges.add(item);
+        }
+      }
+    }
+
+    await _prefs?.setInt(_kXp, _totalXp);
+    await _prefs?.setInt(_kSolved, _casesSolved);
+    await _prefs?.setInt(_kCorrect, _casesCorrect);
+    await _prefs?.setInt(_kShifts, _shiftsCompleted);
+    await _prefs?.setInt(_kBestStreak, _bestStreak);
+    await _prefs?.setInt(_kDailyStreak, _dailyStreak);
+    await _prefs?.setInt(_kBestBlitzScore, _bestBlitzScore);
+    await _prefs?.setStringList(_kBadges, _unlockedBadges.toList());
+    notifyListeners();
   }
 
   Future<void> resetAllProgress() async {

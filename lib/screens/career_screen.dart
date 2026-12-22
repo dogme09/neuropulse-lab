@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import '../models/clinical_models.dart';
+import '../services/firebase_cloud_service.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
+import 'leaderboard_screen.dart';
 
 class CareerScreen extends StatelessWidget {
   final GameState gameState;
@@ -43,6 +45,10 @@ class CareerScreen extends StatelessWidget {
             fontWeight: FontWeight.w800,
           ),
         ),
+        const SizedBox(height: 14),
+
+        // Firebase Cloud Sync & Global Leaderboard Card
+        _CloudAccountCard(gameState: gameState),
         const SizedBox(height: 14),
 
         // Rank Progress Card
@@ -378,4 +384,172 @@ class _BadgeDef {
   final Color color;
 
   const _BadgeDef(this.id, this.titleKey, this.descKey, this.icon, this.color);
+}
+
+class _CloudAccountCard extends StatelessWidget {
+  final GameState gameState;
+
+  const _CloudAccountCard({required this.gameState});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final cloud = FirebaseCloudService.instance;
+
+    return ListenableBuilder(
+      listenable: cloud,
+      builder: (context, _) {
+        final signedIn = cloud.isSignedIn;
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceElevated,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: signedIn
+                  ? AppColors.phosphorGreen.withValues(alpha: 0.55)
+                  : AppColors.cyan.withValues(alpha: 0.45),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: (signedIn ? AppColors.phosphorGreen : AppColors.cyan)
+                          .withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      signedIn
+                          ? Icons.cloud_done_rounded
+                          : Icons.cloud_sync_outlined,
+                      color: signedIn ? AppColors.phosphorGreen : AppColors.cyan,
+                      size: 24,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          signedIn
+                              ? cloud.technicianDisplayName
+                              : l10n.tr('cloud_card_title'),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          signedIn
+                              ? l10n.tr('cloud_card_synced_desc')
+                              : l10n.tr('cloud_card_signedout_desc'),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (!signedIn)
+                    ElevatedButton.icon(
+                      onPressed: cloud.isBusy
+                          ? null
+                          : () async {
+                              final ok = await cloud.signInWithGoogle(gameState);
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    ok
+                                        ? l10n.tr('cloud_signin_success')
+                                        : l10n.tr('cloud_signin_failed'),
+                                  ),
+                                ),
+                              );
+                            },
+                      icon: cloud.isBusy
+                          ? const SizedBox(
+                              width: 15,
+                              height: 15,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.login_rounded, size: 17),
+                      label: Text(l10n.tr('cloud_signin_btn')),
+                    )
+                  else ...[
+                    OutlinedButton.icon(
+                      onPressed: cloud.isBusy
+                          ? null
+                          : () async {
+                              final ok =
+                                  await cloud.syncProgressToCloud(gameState);
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    ok
+                                        ? l10n.tr('cloud_sync_success')
+                                        : l10n.tr('cloud_sync_failed'),
+                                  ),
+                                ),
+                              );
+                            },
+                      icon: const Icon(Icons.sync_rounded,
+                          size: 16, color: AppColors.phosphorGreen),
+                      label: Text(l10n.tr('cloud_sync_now')),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: cloud.isBusy
+                          ? null
+                          : () async {
+                              await cloud.signOut();
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(l10n.tr('cloud_signout_done')),
+                                ),
+                              );
+                            },
+                      icon: const Icon(Icons.logout_rounded,
+                          size: 16, color: AppColors.textSecondary),
+                      label: Text(l10n.tr('cloud_signout_btn')),
+                    ),
+                  ],
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              LeaderboardScreen(gameState: gameState),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.emoji_events_outlined,
+                        size: 16, color: AppColors.gold),
+                    label: Text(l10n.tr('leaderboard_open_btn')),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }

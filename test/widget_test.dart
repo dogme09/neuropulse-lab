@@ -7,9 +7,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:neuropulse_lab/l10n/app_localizations.dart';
 import 'package:neuropulse_lab/main.dart';
 import 'package:neuropulse_lab/models/clinical_models.dart';
+import 'package:neuropulse_lab/screens/leaderboard_screen.dart';
 import 'package:neuropulse_lab/screens/montage_lab_screen.dart';
 import 'package:neuropulse_lab/screens/ncs_lab_screen.dart';
 import 'package:neuropulse_lab/screens/shift_summary_screen.dart';
+import 'package:neuropulse_lab/services/firebase_cloud_service.dart';
 import 'package:neuropulse_lab/state/game_state.dart';
 
 void main() {
@@ -415,6 +417,132 @@ void main() {
 
       expect(state.legalAccepted, isTrue);
       expect(find.text('Privacy, Age & Medical Notice'), findsNothing);
+    });
+
+    test('Firebase cloud payloads strictly conform to firestore.rules schema & merge preserves progress',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      await state.recordShiftResult(
+        module: GameModuleId.eegLab,
+        totalQuestions: 5,
+        correctAnswers: 4,
+        earnedXp: 300,
+        sessionBestStreak: 4,
+      );
+
+      final cleanName = FirebaseCloudService.sanitizeDisplayName(
+        'furkan.enp@example.com',
+        maxLength: 40,
+      );
+      expect(cleanName, 'furkan.enp');
+      expect(cleanName.contains('@'), isFalse);
+
+      final techPayload = state.toTechnicianCloudPayload(
+        uid: 'uid_123',
+        displayName: cleanName,
+        updatedAtValue: 'TS',
+      );
+      expect(
+        techPayload.keys.toSet(),
+        equals({
+          'uid',
+          'displayName',
+          'totalXp',
+          'casesSolved',
+          'casesCorrect',
+          'shiftsCompleted',
+          'bestStreak',
+          'dailyStreak',
+          'bestBlitzScore',
+          'moduleMastery',
+          'unlockedBadges',
+          'languageCode',
+          'updatedAt',
+        }),
+      );
+      expect(techPayload['casesCorrect'], lessThanOrEqualTo(techPayload['casesSolved']));
+      expect((techPayload['moduleMastery'] as Map).keys.toSet(),
+          equals({'ten_twenty', 'eeg_lab', 'emg_ncs', 'psg_safety'}));
+
+      final lbPayload = state.toLeaderboardCloudPayload(
+        uid: 'uid_123',
+        displayName: cleanName,
+        updatedAtValue: 'TS',
+      );
+      expect(
+        lbPayload.keys.toSet(),
+        equals({
+          'uid',
+          'displayName',
+          'rankIndex',
+          'totalXp',
+          'bestBlitzScore',
+          'accuracyPct',
+          'updatedAt',
+        }),
+      );
+
+      // Merge higher cloud progress into a fresh local state
+      await state.mergeFromCloud({
+        'totalXp': 950,
+        'casesSolved': 30,
+        'casesCorrect': 27,
+        'shiftsCompleted': 6,
+        'bestStreak': 9,
+        'dailyStreak': 3,
+        'bestBlitzScore': 310,
+        'moduleMastery': {
+          'ten_twenty': 90,
+          'eeg_lab': 50, // lower than local 80 -> local must be kept
+          'emg_ncs': 70,
+          'psg_safety': 60,
+        },
+        'unlockedBadges': ['badge_blitz', 'badge_1020'],
+      });
+
+      expect(state.totalXp, 950);
+      expect(state.casesSolved, 30);
+      expect(state.casesCorrect, 27);
+      expect(state.bestBlitzScore, 310);
+      expect(state.masteryFor(GameModuleId.tenTwenty), 90);
+      expect(state.masteryFor(GameModuleId.eegLab), 80); // local higher kept
+      expect(state.unlockedBadges.contains('badge_blitz'), isTrue);
+      expect(state.unlockedBadges.contains('badge_first_shift'), isTrue);
+    });
+
+    testWidgets('LeaderboardScreen renders signed-out Google Sign-In prompt & mode tabs',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: LeaderboardScreen(gameState: state),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.text('Global ENP Leaderboard'), findsOneWidget);
+      expect(find.text('Clinical XP'), findsOneWidget);
+      expect(find.text('ICU Blitz 90s'), findsOneWidget);
+      expect(find.text('Sign in with Google'), findsOneWidget);
+
+      await tester.tap(find.text('ICU Blitz 90s'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sign in with Google'), findsOneWidget);
     });
   });
 }

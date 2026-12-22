@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'l10n/app_localizations.dart';
 import 'screens/home_shell.dart';
 import 'services/ad_service.dart';
+import 'services/firebase_cloud_service.dart';
 import 'state/game_state.dart';
 import 'theme/app_theme.dart';
 
@@ -9,6 +11,15 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final gameState = GameState();
   await gameState.init();
+  await FirebaseCloudService.instance.initialize();
+  gameState.onProgressChanged = () {
+    if (FirebaseCloudService.instance.isSignedIn) {
+      unawaited(FirebaseCloudService.instance.syncProgressToCloud(gameState));
+    }
+  };
+  if (FirebaseCloudService.instance.isSignedIn) {
+    unawaited(FirebaseCloudService.instance.pullCloudProgress(gameState));
+  }
   await AdService.instance.initialize(
     isMinorProtected: gameState.isMinorProtected,
     nonPersonalizedAdsOnly: gameState.nonPersonalizedAdsOnly,
