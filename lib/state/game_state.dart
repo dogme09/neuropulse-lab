@@ -19,6 +19,7 @@ class GameState extends ChangeNotifier {
   static const _kMasteryPrefix = 'np_mastery_';
   static const _kDailyStreak = 'np_daily_streak';
   static const _kLastDailyDate = 'np_last_daily_date';
+  static const _kBestBlitzScore = 'np_best_blitz';
 
   SharedPreferences? _prefs;
 
@@ -30,6 +31,7 @@ class GameState extends ChangeNotifier {
   int _shiftsCompleted = 0;
   int _bestStreak = 0;
   int _dailyStreak = 0;
+  int _bestBlitzScore = 0;
   String? _lastDailyDate;
   bool _hapticsEnabled = true;
   bool _hide1020Labels = false;
@@ -52,6 +54,7 @@ class GameState extends ChangeNotifier {
   int get shiftsCompleted => _shiftsCompleted;
   int get bestStreak => _bestStreak;
   int get dailyStreak => _dailyStreak;
+  int get bestBlitzScore => _bestBlitzScore;
   bool get isDailyCompletedToday => _lastDailyDate == _todayIso();
   bool get hapticsEnabled => _hapticsEnabled;
   bool get hide1020Labels => _hide1020Labels;
@@ -102,6 +105,7 @@ class GameState extends ChangeNotifier {
     _shiftsCompleted = _prefs?.getInt(_kShifts) ?? 0;
     _bestStreak = _prefs?.getInt(_kBestStreak) ?? 0;
     _dailyStreak = _prefs?.getInt(_kDailyStreak) ?? 0;
+    _bestBlitzScore = _prefs?.getInt(_kBestBlitzScore) ?? 0;
     _lastDailyDate = _prefs?.getString(_kLastDailyDate);
     _hapticsEnabled = _prefs?.getBool(_kHaptics) ?? true;
     _hide1020Labels = _prefs?.getBool(_kHide1020) ?? false;
@@ -243,6 +247,39 @@ class GameState extends ChangeNotifier {
     return shouldShowInterstitial;
   }
 
+  Future<void> recordBlitzResult({
+    required int score,
+    required int solved,
+    required int correct,
+    required int bestSessionStreak,
+  }) async {
+    _bestBlitzScore = max(_bestBlitzScore, score);
+    _totalXp += max(20, score ~/ 2);
+    _casesSolved += solved;
+    _casesCorrect += correct;
+    _shiftsCompleted += 1;
+    _bestStreak = max(_bestStreak, bestSessionStreak);
+    _unlockedBadges.add('badge_first_shift');
+    if (score >= 250) {
+      _unlockedBadges.add('badge_blitz');
+    }
+    await _prefs?.setInt(_kBestBlitzScore, _bestBlitzScore);
+    await _prefs?.setInt(_kXp, _totalXp);
+    await _prefs?.setInt(_kSolved, _casesSolved);
+    await _prefs?.setInt(_kCorrect, _casesCorrect);
+    await _prefs?.setInt(_kShifts, _shiftsCompleted);
+    await _prefs?.setInt(_kBestStreak, _bestStreak);
+    await _prefs?.setStringList(_kBadges, _unlockedBadges.toList());
+    notifyListeners();
+  }
+
+  Future<void> unlockBadge(String badgeId) async {
+    if (_unlockedBadges.add(badgeId)) {
+      await _prefs?.setStringList(_kBadges, _unlockedBadges.toList());
+      notifyListeners();
+    }
+  }
+
   Future<void> resetAllProgress() async {
     _totalXp = 0;
     _hearts = maxHearts;
@@ -251,6 +288,7 @@ class GameState extends ChangeNotifier {
     _shiftsCompleted = 0;
     _bestStreak = 0;
     _dailyStreak = 0;
+    _bestBlitzScore = 0;
     _lastDailyDate = null;
     _unlockedBadges.clear();
     for (final key in _moduleMastery.keys) {
@@ -264,6 +302,7 @@ class GameState extends ChangeNotifier {
     await _prefs?.remove(_kShifts);
     await _prefs?.remove(_kBestStreak);
     await _prefs?.remove(_kDailyStreak);
+    await _prefs?.remove(_kBestBlitzScore);
     await _prefs?.remove(_kLastDailyDate);
     await _prefs?.remove(_kBadges);
     notifyListeners();

@@ -270,7 +270,20 @@ class _NeuroWaveformPainter extends CustomPainter {
         return ['C4-M1', 'EOG-L', 'CHIN'];
       case WaveformVisualType.psgObstructiveApnea:
       case WaveformVisualType.psgCentralApnea:
+      case WaveformVisualType.psgCheyneStokes:
         return ['FLOW', 'THORAX', 'ABDOM'];
+      case WaveformVisualType.psgPlms:
+        return ['C4-M1', 'LAT-EMG', 'RAT-EMG'];
+      case WaveformVisualType.eegPhotoparoxysmal:
+        return ['Fp1-F3', 'P3-O1', 'PHOTIC'];
+      case WaveformVisualType.ncsRnsDecrement:
+        return ['3Hz RNS'];
+      case WaveformVisualType.ncsLemsIncrement:
+        return ['REST', 'POST-EX'];
+      case WaveformVisualType.epSsepN20:
+        return ['CPc-Fz', 'C5S-Fz'];
+      case WaveformVisualType.ncsAxonalLowAmp:
+        return ['NORMAL', 'PATIENT'];
       case WaveformVisualType.safetyGroundLoop:
         return ['GND-1', 'LEAK µA'];
       default:
@@ -281,6 +294,12 @@ class _NeuroWaveformPainter extends CustomPainter {
   Color _channelColor(WaveformVisualType v, int ch) {
     if (v == WaveformVisualType.eegEkgArtifact && ch == 3) {
       return AppColors.coral;
+    }
+    if (v == WaveformVisualType.eegPhotoparoxysmal && ch == 2) {
+      return AppColors.amber;
+    }
+    if (v == WaveformVisualType.psgPlms && ch >= 1) {
+      return AppColors.amber;
     }
     if (v == WaveformVisualType.eegMains60Hz && (ch == 1 || ch == 2)) {
       return AppColors.amber;
@@ -295,7 +314,8 @@ class _NeuroWaveformPainter extends CustomPainter {
       return AppColors.amber;
     }
     if (v == WaveformVisualType.psgObstructiveApnea ||
-        v == WaveformVisualType.psgCentralApnea) {
+        v == WaveformVisualType.psgCentralApnea ||
+        v == WaveformVisualType.psgCheyneStokes) {
       return ch == 0 ? AppColors.coral : AppColors.cyan;
     }
     if (v == WaveformVisualType.psgRemStage ||
@@ -306,7 +326,11 @@ class _NeuroWaveformPainter extends CustomPainter {
         v == WaveformVisualType.ncsCarpalTunnel ||
         v == WaveformVisualType.ncsUlnarConductionBlock ||
         v == WaveformVisualType.ncsHReflex ||
-        v == WaveformVisualType.epBaepWaves) {
+        v == WaveformVisualType.epBaepWaves ||
+        v == WaveformVisualType.ncsRnsDecrement ||
+        v == WaveformVisualType.ncsLemsIncrement ||
+        v == WaveformVisualType.epSsepN20 ||
+        v == WaveformVisualType.ncsAxonalLowAmp) {
       return ch == 0 ? AppColors.teal : AppColors.cyan;
     }
     return ch.isEven ? AppColors.phosphorGreen : AppColors.teal;
@@ -505,6 +529,97 @@ class _NeuroWaveformPainter extends CustomPainter {
           return 0.88 * sin(twoPi * 48.0 * u * 4.0 + phaseVal * 35);
         }
         return 0.42 * sin(twoPi * 10.0 * t + ch);
+
+      case WaveformVisualType.eegHypsarrhythmia:
+        // Chaotic high-amplitude asynchronous slow waves + multifocal sharp spikes
+        final slow = 0.72 * sin(twoPi * (1.1 + ch * 0.37) * t + ch * 1.9) +
+            0.48 * sin(twoPi * (2.3 + ch * 0.29) * t + ch * 0.7);
+        final spikePos = (t + ch * 0.43) % 0.95;
+        final spike = exp(-pow((spikePos - 0.35) / 0.025, 2)) * 1.1;
+        return (slow + (ch.isEven ? spike : -spike)).clamp(-1.3, 1.3);
+
+      case WaveformVisualType.eegBurstSuppression:
+        // 1.1s high-amplitude burst alternating with 2.4s near-flat suppression
+        final cyc = t % 3.5;
+        if (cyc < 1.1) {
+          final env = sin((cyc / 1.1) * pi);
+          return env *
+              (0.75 * sin(twoPi * 7.5 * t + ch) +
+                  0.55 * sin(twoPi * 18.0 * t + ch * 2));
+        }
+        return 0.03 * sin(twoPi * 12.0 * t + ch);
+
+      case WaveformVisualType.eegTriphasic:
+        // Generalized 2 Hz blunted 3-phase wave (small neg -> large pos -> neg) with A-P lag
+        final lag = ch * 0.035;
+        final cyc = ((t - lag) % 0.55);
+        final p1 = exp(-pow((cyc - 0.14) / 0.028, 2)) * 0.42;
+        final p2 = -exp(-pow((cyc - 0.24) / 0.045, 2)) * 1.05;
+        final p3 = exp(-pow((cyc - 0.37) / 0.065, 2)) * 0.52;
+        final gain = ch <= 1 ? 1.0 : 0.62;
+        return gain * (p1 + p2 + p3);
+
+      case WaveformVisualType.eegMuRhythm:
+        // Arch-shaped 9 Hz comb/wicket rhythm maximal in central channels (ch 1 & 2)
+        final raw = sin(twoPi * 9.0 * t + ch * 0.3);
+        final arch = raw.abs() * 1.35 - 0.65;
+        return (ch == 1 || ch == 2) ? arch * 0.85 : 0.2 * sin(twoPi * 9.0 * t);
+
+      case WaveformVisualType.ncsRnsDecrement:
+        // 5-stimulus 3 Hz RNS train showing U-shaped 24% decrement (1 -> 4)
+        double val = 0;
+        const centers = [0.14, 0.32, 0.50, 0.68, 0.86];
+        const amps = [1.0, 0.86, 0.78, 0.75, 0.79];
+        for (int i = 0; i < 5; i++) {
+          val += _cmapWave(u, centers[i] - 0.06, amps[i]);
+        }
+        return val.clamp(-1.1, 1.15);
+
+      case WaveformVisualType.ncsLemsIncrement:
+        // Tiny resting CMAP (ch 0) vs dramatic +220% post-exercise CMAP (ch 1)
+        return _cmapWave(u, 0.30, ch == 0 ? 0.28 : 0.98);
+
+      case WaveformVisualType.epSsepN20:
+        // Cortical N20 (upward negative peak at ~0.55) vs cervical N13 (at ~0.36)
+        final peak = ch == 0 ? 0.55 : 0.36;
+        final nPeak = exp(-pow((u - peak) / 0.042, 2)) * 0.98;
+        final pTrough = -exp(-pow((u - (peak + 0.09)) / 0.055, 2)) * 0.55;
+        return nPeak + pTrough;
+
+      case WaveformVisualType.ncsAxonalLowAmp:
+        // Same onset latency (preserved NCV) but 75% lower amplitude in patient (ch 1)
+        return _cmapWave(u, 0.32, ch == 0 ? 1.0 : 0.25);
+
+      case WaveformVisualType.psgPlms:
+        if (ch == 0) return 0.32 * sin(twoPi * 5.0 * t) + 0.2 * sin(twoPi * 12.5 * t);
+        final burstPos = t % 1.4;
+        if (burstPos > 0.45 && burstPos < 0.75) {
+          return 0.85 * sin(twoPi * 58.0 * t + ch) * sin(((burstPos - 0.45) / 0.30) * pi);
+        }
+        return 0.06 * sin(twoPi * 25.0 * t);
+
+      case WaveformVisualType.psgCheyneStokes:
+        // Crescendo-decrescendo breathing envelope separated by central apnea
+        final env = sin(pi * u).clamp(0.0, 1.0);
+        final apneaGap = (u < 0.14 || u > 0.86) ? 0.03 : pow(env, 1.4).toDouble();
+        return apneaGap * 0.95 * sin(twoPi * 1.8 * t);
+
+      case WaveformVisualType.eegPhotoparoxysmal:
+        if (ch == 2) {
+          // 15 Hz strobe flash markers
+          final f = (t * 6.0) % 1.0;
+          return f < 0.12 ? 0.95 : -0.1;
+        }
+        // Generalized spike-and-wave burst during & after flash
+        final cyc = (t * 3.5) % 1.0;
+        final sp = cyc < 0.16 ? sin(cyc / 0.16 * pi) * 1.15 : 0.0;
+        final wv = cyc >= 0.16 ? sin((cyc - 0.16) / 0.84 * pi) * 0.72 : 0.0;
+        return (sp + wv - 0.25) * 0.9;
+
+      case WaveformVisualType.eegHyperventilationSlowing:
+        // High-amplitude rhythmic 2.5 Hz hyperventilation buildup slowing
+        final buildup = (0.35 + 0.65 * u);
+        return buildup * 0.95 * sin(twoPi * 2.5 * t + ch * 0.25);
     }
   }
 

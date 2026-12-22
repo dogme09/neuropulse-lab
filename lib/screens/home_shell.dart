@@ -7,10 +7,12 @@ import '../theme/app_theme.dart';
 import '../widgets/ad_banner_slot.dart';
 import '../widgets/neuro_waveform_canvas.dart';
 import 'atlas_screen.dart';
+import 'blitz_shift_screen.dart';
 import 'career_screen.dart';
 import 'clinical_quiz_screen.dart';
 import 'filter_sandbox_screen.dart';
 import 'montage_lab_screen.dart';
+import 'ncs_lab_screen.dart';
 import 'settings_screen.dart';
 import 'ten_twenty_game_screen.dart';
 
@@ -567,7 +569,121 @@ class _HomeShellState extends State<HomeShell> {
                         size: 18, color: AppColors.amber),
                     label: Text(l10n.tr('montage_open_btn')),
                   ),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              NcsLabScreen(gameState: widget.gameState),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.calculate_outlined,
+                        size: 18, color: AppColors.phosphorGreen),
+                    label: Text(l10n.tr('ncs_lab_open_btn')),
+                  ),
                 ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // 90-Second ICU Stat Blitz Arcade Card
+        Container(
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.coral.withValues(alpha: 0.55)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: AppColors.coral.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.flash_on_rounded,
+                  color: AppColors.coral,
+                  size: 26,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            l10n.tr('blitz_title'),
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        if (widget.gameState.bestBlitzScore > 0) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: AppColors.coral.withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              l10n.tr('blitz_best', {
+                                'score': '${widget.gameState.bestBlitzScore}',
+                              }),
+                              style: const TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.coral,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      l10n.tr('blitz_desc'),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          BlitzShiftScreen(gameState: widget.gameState),
+                    ),
+                  );
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.coral,
+                  foregroundColor: Colors.white,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  textStyle: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                child: Text(l10n.tr('blitz_start')),
               ),
             ],
           ),

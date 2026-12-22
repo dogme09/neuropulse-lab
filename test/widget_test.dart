@@ -8,6 +8,7 @@ import 'package:neuropulse_lab/l10n/app_localizations.dart';
 import 'package:neuropulse_lab/main.dart';
 import 'package:neuropulse_lab/models/clinical_models.dart';
 import 'package:neuropulse_lab/screens/montage_lab_screen.dart';
+import 'package:neuropulse_lab/screens/ncs_lab_screen.dart';
 import 'package:neuropulse_lab/screens/shift_summary_screen.dart';
 import 'package:neuropulse_lab/state/game_state.dart';
 
@@ -32,13 +33,13 @@ void main() {
         expect(enMap.containsKey(node.pearlKey), isTrue, reason: node.pearlKey);
       }
 
-      // Verify all clinical questions resolve
+      // Verify all 39 clinical questions resolve
       final allQuestions = [
         ...ClinicalDataBank.eegQuestions,
         ...ClinicalDataBank.emgQuestions,
         ...ClinicalDataBank.psgQuestions,
       ];
-      expect(allQuestions.length, 27);
+      expect(allQuestions.length, 39);
       for (final q in allQuestions) {
         expect(enMap.containsKey(q.promptKey), isTrue, reason: q.promptKey);
         expect(enMap.containsKey(q.hintKey), isTrue, reason: q.hintKey);
@@ -323,6 +324,49 @@ void main() {
       expect(find.text('Case-by-Case Review'), findsOneWidget);
       expect(find.text('Alpha Rhythm Case'), findsOneWidget);
       expect(find.text('3 Hz Spike-and-Wave Case'), findsOneWidget);
+    });
+
+    test('NCS Velocity Calculator computes accurate m/s and Blitz unlocks badge',
+        () async {
+      expect(NcsStudyCalculator.velocityMs(220, 3.4, 7.4), closeTo(55.0, 0.01));
+      expect(NcsStudyCalculator.velocityMs(120, 6.2, 10.2), closeTo(30.0, 0.01));
+      expect(NcsStudyCalculator.studies.length, 6);
+
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+      await state.recordBlitzResult(
+        score: 275,
+        solved: 10,
+        correct: 9,
+        bestSessionStreak: 5,
+      );
+      expect(state.bestBlitzScore, 275);
+      expect(state.unlockedBadges.contains('badge_blitz'), isTrue);
+    });
+
+    testWidgets('NCS Velocity Lab opens cleanly from Home Hub', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      await tester.pumpWidget(NeuroPulseApp(gameState: state, skipSplash: true));
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('NCV Calc Lab'),
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('NCV Calc Lab'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      expect(find.text('NCS Velocity Lab'), findsOneWidget);
+      expect(find.textContaining('NCV (m/s) = Distance'), findsOneWidget);
     });
   });
 }

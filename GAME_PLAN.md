@@ -189,3 +189,19 @@
    - Validates 100% key parity across `assets/i18n/*.json` and scaffolds new language files (`python3 tools/i18n_tool.py scaffold <iso_code>`) from the English base in one command.
 4. **Release Repository & GitHub Pages Automation:**
    - Adds `.github/workflows/deploy_pages.yml` to host `docs/privacy-policy.html` & `app-ads.txt`, writes a complete studio `README.md`, and initializes a clean Git repository ready for remote push and CI Play Store builds.
+
+
+---
+
+## 11. Phase 4 — v1.3 Expanded Clinical Bank, NCS Velocity Lab & ICU Stat Blitz
+
+1. **Expanded High-Yield Case Bank (27 → 39 Clinical Cases):**
+   - **EEG (+4):** Hypsarrhythmia (West Syndrome), Burst-Suppression, Triphasic Waves (Metabolic Encephalopathy), Sensorimotor Mu Rhythm.
+   - **EMG / NCS / EP (+4):** 3 Hz RNS Decrement (Myasthenia Gravis), LEMS Facilitation, Median SSEP (`N20`), Axonal vs. Demyelinating Polyneuropathy.
+   - **PSG & Lab Safety (+4):** PLMS (Periodic Limb Movements), Cheyne-Stokes Respiration, Photoparoxysmal Response safety protocol, Hyperventilation contraindications.
+   - Every new case includes a dedicated live-animated mathematical waveform generator in `neuro_waveform_canvas.dart`.
+2. **Interactive NCS Velocity & Diagnosis Lab (`ncs_lab_screen.dart`):**
+   - Visual dual-trace Distal/Proximal CMAP & SNAP oscilloscope displaying distance (`mm`), `DL`, `PL`, and amplitudes.
+   - Hands-on velocity calculation (`NCV = Distance / (PL - DL)`) and neurodiagnostic classification with step-by-step math explanations.
+3. **ICU Stat Blitz — 90-Second Timed Arcade Mode (`blitz_shift_screen.dart`):**
+   - Rapid-fire timed shift (`+5s` on correct answer, `-5s` on error, up to `x3.0` combo), persistent `bestBlitzScore` in `GameState`, new `badge_blitz` achievement, and opt-in Rewarded Ad for `+30s Overtime`.

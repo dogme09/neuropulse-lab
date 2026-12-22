@@ -13,7 +13,7 @@ enum GameModuleId {
 }
 
 enum WaveformVisualType {
-  // EEG Lab (11 clinical traces)
+  // EEG Lab (15 clinical traces)
   eegAlpha,
   eegBeta,
   eegTheta,
@@ -25,8 +25,12 @@ enum WaveformVisualType {
   eegEmgMuscle,
   eegEkgArtifact,
   eegElectrodePop,
+  eegHypsarrhythmia,
+  eegBurstSuppression,
+  eegTriphasic,
+  eegMuRhythm,
 
-  // EMG / NCS / Evoked Potentials (8 clinical traces)
+  // EMG / NCS / Evoked Potentials (12 clinical traces)
   ncsMedianNormalCalc,
   ncsCarpalTunnel,
   ncsUlnarConductionBlock,
@@ -35,8 +39,12 @@ enum WaveformVisualType {
   epVepP100Delayed,
   ncsHReflex,
   epBaepWaves,
+  ncsRnsDecrement,
+  ncsLemsIncrement,
+  epSsepN20,
+  ncsAxonalLowAmp,
 
-  // PSG & Clinical Safety (8 clinical traces)
+  // PSG & Clinical Safety (12 clinical traces)
   psgRemStage,
   psgObstructiveApnea,
   psgCentralApnea,
@@ -45,6 +53,10 @@ enum WaveformVisualType {
   safetyGroundLoop,
   psgN3SlowWave,
   eegHighImpedanceO1,
+  psgPlms,
+  psgCheyneStokes,
+  eegPhotoparoxysmal,
+  eegHyperventilationSlowing,
 }
 
 class ElectrodeNode {
@@ -386,6 +398,46 @@ class ClinicalDataBank {
       explanationKey: 'eeg_q11_exp',
       readoutTag: 'C4 Single Lead • Step Decay',
     ),
+    ClinicalQuestion(
+      id: 'eeg_q12',
+      module: GameModuleId.eegLab,
+      visual: WaveformVisualType.eegHypsarrhythmia,
+      promptKey: 'eeg_q12_prompt',
+      hintKey: 'eeg_q12_hint',
+      optionKeys: ['eeg_q12_o1', 'eeg_q12_o2', 'eeg_q12_o3', 'eeg_q12_o4'],
+      explanationKey: 'eeg_q12_exp',
+      readoutTag: '6 mo • >200 µV • Chaotic Spikes',
+    ),
+    ClinicalQuestion(
+      id: 'eeg_q13',
+      module: GameModuleId.eegLab,
+      visual: WaveformVisualType.eegBurstSuppression,
+      promptKey: 'eeg_q13_prompt',
+      hintKey: 'eeg_q13_hint',
+      optionKeys: ['eeg_q13_o1', 'eeg_q13_o2', 'eeg_q13_o3', 'eeg_q13_o4'],
+      explanationKey: 'eeg_q13_exp',
+      readoutTag: 'ICU Propofol • <10 µV Flat Intervals',
+    ),
+    ClinicalQuestion(
+      id: 'eeg_q14',
+      module: GameModuleId.eegLab,
+      visual: WaveformVisualType.eegTriphasic,
+      promptKey: 'eeg_q14_prompt',
+      hintKey: 'eeg_q14_hint',
+      optionKeys: ['eeg_q14_o1', 'eeg_q14_o2', 'eeg_q14_o3', 'eeg_q14_o4'],
+      explanationKey: 'eeg_q14_exp',
+      readoutTag: '2 Hz • Frontal Max • A-P Lag',
+    ),
+    ClinicalQuestion(
+      id: 'eeg_q15',
+      module: GameModuleId.eegLab,
+      visual: WaveformVisualType.eegMuRhythm,
+      promptKey: 'eeg_q15_prompt',
+      hintKey: 'eeg_q15_hint',
+      optionKeys: ['eeg_q15_o1', 'eeg_q15_o2', 'eeg_q15_o3', 'eeg_q15_o4'],
+      explanationKey: 'eeg_q15_exp',
+      readoutTag: '9 Hz Arciform • C3/C4 • Fist Blocks',
+    ),
   ];
 
   static const List<ClinicalQuestion> emgQuestions = [
@@ -469,6 +521,46 @@ class ClinicalDataBank {
       explanationKey: 'emg_q8_exp',
       readoutTag: 'BAEP / ABR • Waves I–V • 10 ms',
     ),
+    ClinicalQuestion(
+      id: 'emg_q9',
+      module: GameModuleId.emgNcs,
+      visual: WaveformVisualType.ncsRnsDecrement,
+      promptKey: 'emg_q9_prompt',
+      hintKey: 'emg_q9_hint',
+      optionKeys: ['emg_q9_o1', 'emg_q9_o2', 'emg_q9_o3', 'emg_q9_o4'],
+      explanationKey: 'emg_q9_exp',
+      readoutTag: '3 Hz RNS • -24% Decrement (1→4)',
+    ),
+    ClinicalQuestion(
+      id: 'emg_q10',
+      module: GameModuleId.emgNcs,
+      visual: WaveformVisualType.ncsLemsIncrement,
+      promptKey: 'emg_q10_prompt',
+      hintKey: 'emg_q10_hint',
+      optionKeys: ['emg_q10_o1', 'emg_q10_o2', 'emg_q10_o3', 'emg_q10_o4'],
+      explanationKey: 'emg_q10_exp',
+      readoutTag: 'CMAP 1.2 → 3.8 mV (+220% Post-Ex)',
+    ),
+    ClinicalQuestion(
+      id: 'emg_q11',
+      module: GameModuleId.emgNcs,
+      visual: WaveformVisualType.epSsepN20,
+      promptKey: 'emg_q11_prompt',
+      hintKey: 'emg_q11_hint',
+      optionKeys: ['emg_q11_o1', 'emg_q11_o2', 'emg_q11_o3', 'emg_q11_o4'],
+      explanationKey: 'emg_q11_exp',
+      readoutTag: 'Median SSEP • CPc-Fz • N20 Peak',
+    ),
+    ClinicalQuestion(
+      id: 'emg_q12',
+      module: GameModuleId.emgNcs,
+      visual: WaveformVisualType.ncsAxonalLowAmp,
+      promptKey: 'emg_q12_prompt',
+      hintKey: 'emg_q12_hint',
+      optionKeys: ['emg_q12_o1', 'emg_q12_o2', 'emg_q12_o3', 'emg_q12_o4'],
+      explanationKey: 'emg_q12_exp',
+      readoutTag: 'CMAP -75% • NCV Preserved (>85%)',
+    ),
   ];
 
   static const List<ClinicalQuestion> psgQuestions = [
@@ -551,6 +643,46 @@ class ClinicalDataBank {
       optionKeys: ['psg_q8_o1', 'psg_q8_o2', 'psg_q8_o3', 'psg_q8_o4'],
       explanationKey: 'psg_q8_exp',
       readoutTag: 'O1: 18 kΩ • Target: <5 kΩ',
+    ),
+    ClinicalQuestion(
+      id: 'psg_q9',
+      module: GameModuleId.psgSafety,
+      visual: WaveformVisualType.psgPlms,
+      promptKey: 'psg_q9_prompt',
+      hintKey: 'psg_q9_hint',
+      optionKeys: ['psg_q9_o1', 'psg_q9_o2', 'psg_q9_o3', 'psg_q9_o4'],
+      explanationKey: 'psg_q9_exp',
+      readoutTag: 'LAT/RAT EMG • Every 24s • N2',
+    ),
+    ClinicalQuestion(
+      id: 'psg_q10',
+      module: GameModuleId.psgSafety,
+      visual: WaveformVisualType.psgCheyneStokes,
+      promptKey: 'psg_q10_prompt',
+      hintKey: 'psg_q10_hint',
+      optionKeys: ['psg_q10_o1', 'psg_q10_o2', 'psg_q10_o3', 'psg_q10_o4'],
+      explanationKey: 'psg_q10_exp',
+      readoutTag: '55s Crescendo-Decrescendo • CSA',
+    ),
+    ClinicalQuestion(
+      id: 'psg_q11',
+      module: GameModuleId.psgSafety,
+      visual: WaveformVisualType.eegPhotoparoxysmal,
+      promptKey: 'psg_q11_prompt',
+      hintKey: 'psg_q11_hint',
+      optionKeys: ['psg_q11_o1', 'psg_q11_o2', 'psg_q11_o3', 'psg_q11_o4'],
+      explanationKey: 'psg_q11_exp',
+      readoutTag: 'IPS 15 Hz • Generalized PPR!',
+    ),
+    ClinicalQuestion(
+      id: 'psg_q12',
+      module: GameModuleId.psgSafety,
+      visual: WaveformVisualType.eegHyperventilationSlowing,
+      promptKey: 'psg_q12_prompt',
+      hintKey: 'psg_q12_hint',
+      optionKeys: ['psg_q12_o1', 'psg_q12_o2', 'psg_q12_o3', 'psg_q12_o4'],
+      explanationKey: 'psg_q12_exp',
+      readoutTag: 'Activation Safety • HV 3 min',
     ),
   ];
 
