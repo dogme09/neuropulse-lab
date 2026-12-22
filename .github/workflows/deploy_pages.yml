@@ -1,11 +1,8 @@
-name: Deploy Privacy Policy & app-ads.txt to GitHub Pages
+name: Deploy Live Web App & Privacy Policy to GitHub Pages
 
 on:
   push:
     branches: [main]
-    paths:
-      - 'docs/**'
-      - '.github/workflows/deploy_pages.yml'
   workflow_dispatch:
 
 permissions:
@@ -18,18 +15,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  build-and-deploy:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies & build Flutter Web
+        run: |
+          flutter pub get
+          flutter build web --release --base-href /neuropulse-lab/
+          cp docs/privacy-policy.html build/web/privacy-policy.html
+          cp docs/app-ads.txt.example build/web/app-ads.txt.example
+          touch build/web/.nojekyll
+
       - uses: actions/configure-pages@v5
         with:
           enablement: true
+
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: docs
+          path: build/web
+
       - id: deployment
         uses: actions/deploy-pages@v4
