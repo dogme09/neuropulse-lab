@@ -24,26 +24,31 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Static analysis & tests
+      - name: Validate i18n, static analysis & tests
         run: |
+          python3 tools/i18n_tool.py check
           flutter analyze
           flutter test
 
       - name: Configure Play Store upload keystore (optional secrets)
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 --decode > upload-keystore.jks
-          cat <<EOF > android/key.properties
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > upload-keystore.jks
+            cat <<EOF > android/key.properties
           storePassword=$KEYSTORE_PASSWORD
           keyPassword=$KEY_PASSWORD
           keyAlias=$KEY_ALIAS
           storeFile=../upload-keystore.jks
           EOF
+            echo "Release upload keystore configured."
+          else
+            echo "No release keystore secrets set; building with debug signing fallback."
+          fi
 
       - name: Build Google Play App Bundle (.aab)
         run: flutter build appbundle --release
