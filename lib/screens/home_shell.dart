@@ -1,0 +1,755 @@
+import 'package:material_ui/material_ui.dart';
+import '../l10n/app_localizations.dart';
+import '../models/clinical_models.dart';
+import '../services/ad_service.dart';
+import '../state/game_state.dart';
+import '../theme/app_theme.dart';
+import '../widgets/ad_banner_slot.dart';
+import '../widgets/neuro_waveform_canvas.dart';
+import 'atlas_screen.dart';
+import 'career_screen.dart';
+import 'clinical_quiz_screen.dart';
+import 'filter_sandbox_screen.dart';
+import 'montage_lab_screen.dart';
+import 'settings_screen.dart';
+import 'ten_twenty_game_screen.dart';
+
+class SplashIntroScreen extends StatefulWidget {
+  final GameState gameState;
+
+  const SplashIntroScreen({super.key, required this.gameState});
+
+  @override
+  State<SplashIntroScreen> createState() => _SplashIntroScreenState();
+}
+
+class _SplashIntroScreenState extends State<SplashIntroScreen> {
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(milliseconds: 1650), () {
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        PageRouteBuilder(
+          pageBuilder: (_, _, _) => HomeShell(gameState: widget.gameState),
+          transitionsBuilder: (_, anim, _, child) =>
+              FadeTransition(opacity: anim, child: child),
+          transitionDuration: const Duration(milliseconds: 350),
+        ),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Scaffold(
+      backgroundColor: AppColors.bg,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Spacer(),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(26),
+                child: Image.asset(
+                  'assets/icon/app_icon.png',
+                  width: 112,
+                  height: 112,
+                  fit: BoxFit.cover,
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                l10n.tr('app_name'),
+                style: const TextStyle(
+                  fontSize: 30,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.4,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                l10n.tr('splash_tagline'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: AppColors.teal,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 26),
+              const SizedBox(
+                width: 240,
+                child: NeuroWaveformMonitor(
+                  visual: WaveformVisualType.eegAlpha,
+                  height: 86,
+                ),
+              ),
+              const Spacer(),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Text(
+                  l10n.tr('developed_by'),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textSecondary,
+                    letterSpacing: 0.3,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class HomeShell extends StatefulWidget {
+  final GameState gameState;
+
+  const HomeShell({super.key, required this.gameState});
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  int _tabIndex = 0;
+
+  void _toggleQuickLanguage() {
+    final langs = SupportedLanguage.all;
+    final idx = langs.indexWhere((e) => e.code == widget.gameState.languageCode);
+    final next = langs[(idx + 1) % langs.length];
+    widget.gameState.setLanguage(next.code);
+  }
+
+  Future<void> _refillHeartsWithAd() async {
+    if (widget.gameState.hearts >= GameState.maxHearts) return;
+    final earned = await AdService.instance.showRewardedAd(context);
+    if (earned) {
+      await widget.gameState.refillHearts();
+    }
+  }
+
+  Future<void> _launchModule(GameModuleId module) async {
+    if (widget.gameState.hearts == 0) {
+      final earned = await AdService.instance.showRewardedAd(context);
+      if (earned) {
+        await widget.gameState.refillHearts();
+      } else {
+        return;
+      }
+    }
+
+    if (!mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => module == GameModuleId.tenTwenty
+            ? TenTwentyGameScreen(gameState: widget.gameState)
+            : ClinicalQuizScreen(
+                gameState: widget.gameState,
+                module: module,
+              ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final currentLang = SupportedLanguage.fromCode(widget.gameState.languageCode);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.asset(
+                'assets/icon/app_icon.png',
+                width: 28,
+                height: 28,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(l10n.tr('app_name')),
+          ],
+        ),
+        actions: [
+          // Hearts pill (tap to refill via Rewarded Ad when < 5)
+          GestureDetector(
+            onTap: widget.gameState.hearts < GameState.maxHearts
+                ? _refillHeartsWithAd
+                : null,
+            child: Container(
+              margin: const EdgeInsets.symmetric(vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: widget.gameState.hearts < GameState.maxHearts
+                      ? AppColors.amber.withValues(alpha: 0.7)
+                      : AppColors.border,
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.favorite, color: AppColors.coral, size: 15),
+                  const SizedBox(width: 4),
+                  Text(
+                    '${widget.gameState.hearts}/${GameState.maxHearts}',
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  if (widget.gameState.hearts < GameState.maxHearts) ...[
+                    const SizedBox(width: 4),
+                    const Icon(Icons.play_circle_fill,
+                        color: AppColors.amber, size: 14),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          // Quick EN / TR language toggle button
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: InkWell(
+              onTap: _toggleQuickLanguage,
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: AppColors.teal.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                  border:
+                      Border.all(color: AppColors.teal.withValues(alpha: 0.45)),
+                ),
+                child: Text(
+                  currentLang.flagLabel,
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                    color: AppColors.teal,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: IndexedStack(
+        index: _tabIndex,
+        children: [
+          _buildLabHub(l10n),
+          const AtlasScreen(),
+          CareerScreen(gameState: widget.gameState),
+          SettingsScreen(gameState: widget.gameState),
+        ],
+      ),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const AdBannerSlot(),
+          NavigationBar(
+            selectedIndex: _tabIndex,
+            onDestinationSelected: (i) => setState(() => _tabIndex = i),
+            destinations: [
+              NavigationDestination(
+                icon: const Icon(Icons.biotech_outlined),
+                selectedIcon: const Icon(Icons.biotech),
+                label: l10n.tr('nav_home'),
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.menu_book_outlined),
+                selectedIcon: const Icon(Icons.menu_book),
+                label: l10n.tr('nav_atlas'),
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.workspace_premium_outlined),
+                selectedIcon: const Icon(Icons.workspace_premium),
+                label: l10n.tr('nav_profile'),
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.settings_outlined),
+                selectedIcon: const Icon(Icons.settings),
+                label: l10n.tr('nav_settings'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLabHub(AppLocalizations l10n) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+      children: [
+        // Technician Status Header Card
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.tr('home_welcome'),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.teal,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      l10n.tr(widget.gameState.rankTitleKey),
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(5),
+                      child: LinearProgressIndicator(
+                        value: widget.gameState.rankProgress,
+                        minHeight: 6,
+                        backgroundColor: AppColors.bg,
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                            AppColors.phosphorGreen),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 14),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.bg,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      l10n.tr('home_xp_label',
+                          {'xp': '${widget.gameState.totalXp}'}),
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.teal,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      l10n.tr('home_streak_label',
+                          {'streak': '${widget.gameState.bestStreak}'}),
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // Daily Clinical Shift & Streak Card
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceElevated,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: widget.gameState.isDailyCompletedToday
+                  ? AppColors.phosphorGreen.withValues(alpha: 0.6)
+                  : AppColors.amber.withValues(alpha: 0.6),
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: AppColors.amber.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.local_fire_department_rounded,
+                  color: AppColors.amber,
+                  size: 26,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            l10n.tr('daily_title'),
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        if (widget.gameState.dailyStreak > 0) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: AppColors.amber.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              l10n.tr('daily_streak_days', {
+                                'days': '${widget.gameState.dailyStreak}',
+                              }),
+                              style: const TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.amber,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      l10n.tr('daily_desc'),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              widget.gameState.isDailyCompletedToday
+                  ? const Icon(Icons.verified,
+                      color: AppColors.phosphorGreen, size: 26)
+                  : ElevatedButton(
+                      onPressed: () =>
+                          _launchModule(GameModuleId.dailyChallenge),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.amber,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
+                        textStyle: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      child: Text(l10n.tr('daily_start')),
+                    ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // Board Exam Hero Card
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF102A3A), Color(0xFF0E1D33)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.teal.withValues(alpha: 0.55)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.monitor_heart_outlined,
+                      color: AppColors.phosphorGreen, size: 22),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      l10n.tr('home_exam_banner_title'),
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                l10n.tr('home_exam_banner_desc'),
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                  height: 1.38,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  ElevatedButton.icon(
+                    onPressed: () => _launchModule(GameModuleId.examShift),
+                    icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                    label: Text(l10n.tr('home_start_exam')),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const FilterSandboxScreen(),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.tune_rounded,
+                        size: 18, color: AppColors.cyan),
+                    label: Text(l10n.tr('sandbox_open_btn')),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              MontageLabScreen(gameState: widget.gameState),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.swap_vert_rounded,
+                        size: 18, color: AppColors.amber),
+                    label: Text(l10n.tr('montage_open_btn')),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+
+        Text(
+          l10n.tr('home_modules_title'),
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 10),
+
+        _ModuleCard(
+          title: l10n.tr('mod_ten_twenty_title'),
+          description: l10n.tr('mod_ten_twenty_desc'),
+          icon: Icons.hub_outlined,
+          accent: AppColors.teal,
+          masteryPct: widget.gameState.masteryFor(GameModuleId.tenTwenty),
+          masteryLabel: l10n.tr('home_mastery'),
+          actionLabel: l10n.tr('home_quick_play'),
+          onTap: () => _launchModule(GameModuleId.tenTwenty),
+        ),
+        _ModuleCard(
+          title: l10n.tr('mod_eeg_title'),
+          description: l10n.tr('mod_eeg_desc'),
+          icon: Icons.show_chart_rounded,
+          accent: AppColors.phosphorGreen,
+          masteryPct: widget.gameState.masteryFor(GameModuleId.eegLab),
+          masteryLabel: l10n.tr('home_mastery'),
+          actionLabel: l10n.tr('home_quick_play'),
+          onTap: () => _launchModule(GameModuleId.eegLab),
+        ),
+        _ModuleCard(
+          title: l10n.tr('mod_emg_title'),
+          description: l10n.tr('mod_emg_desc'),
+          icon: Icons.bolt_rounded,
+          accent: AppColors.cyan,
+          masteryPct: widget.gameState.masteryFor(GameModuleId.emgNcs),
+          masteryLabel: l10n.tr('home_mastery'),
+          actionLabel: l10n.tr('home_quick_play'),
+          onTap: () => _launchModule(GameModuleId.emgNcs),
+        ),
+        _ModuleCard(
+          title: l10n.tr('mod_psg_title'),
+          description: l10n.tr('mod_psg_desc'),
+          icon: Icons.bedtime_outlined,
+          accent: AppColors.amber,
+          masteryPct: widget.gameState.masteryFor(GameModuleId.psgSafety),
+          masteryLabel: l10n.tr('home_mastery'),
+          actionLabel: l10n.tr('home_quick_play'),
+          onTap: () => _launchModule(GameModuleId.psgSafety),
+        ),
+
+        const SizedBox(height: 12),
+        Center(
+          child: Text(
+            l10n.tr('developed_by'),
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textMuted,
+              letterSpacing: 0.3,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ModuleCard extends StatelessWidget {
+  final String title;
+  final String description;
+  final IconData icon;
+  final Color accent;
+  final int masteryPct;
+  final String masteryLabel;
+  final String actionLabel;
+  final VoidCallback onTap;
+
+  const _ModuleCard({
+    required this.title,
+    required this.description,
+    required this.icon,
+    required this.accent,
+    required this.masteryPct,
+    required this.masteryLabel,
+    required this.actionLabel,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(icon, color: accent, size: 24),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          description,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.textSecondary,
+                            height: 1.32,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(Icons.chevron_right_rounded, color: accent),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Text(
+                    '$masteryLabel: $masteryPct%',
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: accent,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: LinearProgressIndicator(
+                        value: masteryPct / 100.0,
+                        minHeight: 5,
+                        backgroundColor: AppColors.bg,
+                        valueColor: AlwaysStoppedAnimation<Color>(accent),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

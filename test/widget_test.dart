@@ -1,0 +1,328 @@
+import 'dart:convert';
+import 'dart:math';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:neuropulse_lab/l10n/app_localizations.dart';
+import 'package:neuropulse_lab/main.dart';
+import 'package:neuropulse_lab/models/clinical_models.dart';
+import 'package:neuropulse_lab/screens/montage_lab_screen.dart';
+import 'package:neuropulse_lab/screens/shift_summary_screen.dart';
+import 'package:neuropulse_lab/state/game_state.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('Localization & Clinical Data Integrity', () {
+    test('en.json and tr.json have 100% key parity and cover all clinical items',
+        () async {
+      final enRaw = await rootBundle.loadString('assets/i18n/en.json');
+      final trRaw = await rootBundle.loadString('assets/i18n/tr.json');
+      final enMap = (json.decode(enRaw) as Map<String, dynamic>);
+      final trMap = (json.decode(trRaw) as Map<String, dynamic>);
+
+      expect(enMap.keys.toSet(), equals(trMap.keys.toSet()));
+      expect(enMap['developed_by'], 'Developed by Kuralgames');
+      expect(trMap['developed_by'], 'Kuralgames tarafından geliştirildi');
+
+      // Verify all 10-20 electrodes resolve
+      for (final node in ClinicalDataBank.electrodes1020) {
+        expect(enMap.containsKey(node.clueKey), isTrue, reason: node.clueKey);
+        expect(enMap.containsKey(node.pearlKey), isTrue, reason: node.pearlKey);
+      }
+
+      // Verify all clinical questions resolve
+      final allQuestions = [
+        ...ClinicalDataBank.eegQuestions,
+        ...ClinicalDataBank.emgQuestions,
+        ...ClinicalDataBank.psgQuestions,
+      ];
+      expect(allQuestions.length, 27);
+      for (final q in allQuestions) {
+        expect(enMap.containsKey(q.promptKey), isTrue, reason: q.promptKey);
+        expect(enMap.containsKey(q.hintKey), isTrue, reason: q.hintKey);
+        expect(enMap.containsKey(q.explanationKey), isTrue,
+            reason: q.explanationKey);
+        for (final opt in q.optionKeys) {
+          expect(enMap.containsKey(opt), isTrue, reason: opt);
+        }
+      }
+    });
+
+    test('Shuffled clinical shift always tracks the true correct option', () {
+      final shift = ClinicalDataBank.buildShift(
+        GameModuleId.examShift,
+        count: 10,
+        rng: Random(42),
+      );
+      expect(shift.length, 10);
+      for (final item in shift) {
+        final expectedKey =
+            item.question.optionKeys[item.question.correctOptionIndex];
+        expect(item.shuffledOptionKeys[item.correctShuffledIndex], expectedKey);
+      }
+    });
+
+    test('AppLocalizations falls back to English for missing keys', () async {
+      final loc = await AppLocalizations.load(const Locale('tr'));
+      expect(loc.tr('developed_by'), 'Kuralgames tarafından geliştirildi');
+      expect(loc.tr('non_existent_key'), 'non_existent_key');
+    });
+  });
+
+  group('GameState Progression & Persistence', () {
+    test('XP, ranks, badges, hearts, and interstitial frequency work properly',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      expect(state.languageCode, 'en');
+      expect(state.hearts, GameState.maxHearts);
+      expect(state.rankIndex, 0);
+
+      await state.spendHeart();
+      expect(state.hearts, 4);
+      await state.refillHearts();
+      expect(state.hearts, 5);
+
+      // First shift: no interstitial yet
+      final firstInterstitial = await state.recordShiftResult(
+        module: GameModuleId.eegLab,
+        totalQuestions: 8,
+        correctAnswers: 8,
+        earnedXp: 280,
+        sessionBestStreak: 8,
+      );
+      expect(firstInterstitial, isFalse);
+      expect(state.rankIndex, 1); // >= 250 XP -> Rank 2
+      expect(state.unlockedBadges.contains('badge_first_shift'), isTrue);
+      expect(state.unlockedBadges.contains('badge_perfect'), isTrue);
+      expect(state.unlockedBadges.contains('badge_eeg'), isTrue);
+
+      // Second shift triggers interstitial
+      final secondInterstitial = await state.recordShiftResult(
+        module: GameModuleId.tenTwenty,
+        totalQuestions: 10,
+        correctAnswers: 9,
+        earnedXp: 200,
+        sessionBestStreak: 5,
+      );
+      expect(secondInterstitial, isTrue);
+      expect(state.masteryFor(GameModuleId.tenTwenty), greaterThanOrEqualTo(80));
+    });
+  });
+
+  group('NeuroPulseApp UI Smoke Tests', () {
+    testWidgets('Renders EN home, switches live to TR, shows Kuralgames branding',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      await tester.pumpWidget(NeuroPulseApp(gameState: state, skipSplash: true));
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      // Default English UI
+      expect(find.text('NeuroPulse Lab'), findsOneWidget);
+      expect(find.text('EN'), findsOneWidget);
+      expect(find.text('Daily Clinical Shift'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('10-20 Electrode Map'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('10-20 Electrode Map'), findsOneWidget);
+
+      // Switch to Turkish live via top bar EN pill
+      await tester.tap(find.text('EN'));
+      await tester.pump();
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.text('TR'), findsOneWidget);
+      expect(find.text('10-20 Elektrot Haritası'), findsOneWidget);
+
+      // Navigate to Settings tab and verify Turkish Kuralgames credit
+      await tester.tap(find.text('Ayarlar'));
+      await tester.pumpAndSettle();
+
+      // Scroll slightly to make sure About card is visible
+      await tester.drag(find.byType(ListView).last, const Offset(0, -350));
+      await tester.pumpAndSettle();
+      expect(find.text('Kuralgames tarafından geliştirildi'), findsOneWidget);
+    });
+
+    test('Daily Challenge shift is deterministic per date and builds daily streak',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final day1 = DateTime(2026, 12, 22);
+      final day2 = DateTime(2026, 12, 23);
+
+      final shiftA = ClinicalDataBank.buildDailyShift(day1);
+      final shiftB = ClinicalDataBank.buildDailyShift(day1);
+      expect(shiftA.length, 5);
+      expect(
+        shiftA.map((e) => e.question.id).toList(),
+        equals(shiftB.map((e) => e.question.id).toList()),
+      );
+
+      final state = GameState();
+      await state.init();
+      await state.recordShiftResult(
+        module: GameModuleId.dailyChallenge,
+        totalQuestions: 5,
+        correctAnswers: 5,
+        earnedXp: 150,
+        sessionBestStreak: 5,
+        nowOverride: day1,
+      );
+      expect(state.dailyStreak, 1);
+      expect(state.totalXp, 250); // 150 + 100 daily bonus
+
+      await state.recordShiftResult(
+        module: GameModuleId.dailyChallenge,
+        totalQuestions: 5,
+        correctAnswers: 4,
+        earnedXp: 100,
+        sessionBestStreak: 3,
+        nowOverride: day2,
+      );
+      expect(state.dailyStreak, 2);
+      expect(state.totalXp, 450); // +100 + 100 daily bonus
+    });
+
+    testWidgets('Interactive EEG Filter Sandbox warns on HFF 15 Hz',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      await tester.pumpWidget(NeuroPulseApp(gameState: state, skipSplash: true));
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Open Live Lab'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      expect(find.text('EEG Filter & Impedance Lab'), findsOneWidget);
+      await tester.tap(find.text('15 Hz'));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        find.textContaining('HFF at 15 Hz severely blunts epileptiform spikes'),
+        findsOneWidget,
+      );
+    });
+
+    test('BipolarChainPolarity strictly obeys ACNS G1-G2 phase reversal rules',
+        () {
+      // End-of-chain Fp1 (idx 0): only Fp1-F3 deflects UP (+1)
+      expect(
+        [0, 1, 2, 3].map((c) => BipolarChainPolarity.channelDeflection(
+            channelIndex: c, focusElectrodeIndex: 0)),
+        equals([1.0, 0.0, 0.0, 0.0]),
+      );
+      // F3 (idx 1): Fp1-F3 DOWN (-1), F3-C3 UP (+1)
+      expect(
+        [0, 1, 2, 3].map((c) => BipolarChainPolarity.channelDeflection(
+            channelIndex: c, focusElectrodeIndex: 1)),
+        equals([-1.0, 1.0, 0.0, 0.0]),
+      );
+      // C3 (idx 2): F3-C3 DOWN (-1), C3-P3 UP (+1)
+      expect(
+        [0, 1, 2, 3].map((c) => BipolarChainPolarity.channelDeflection(
+            channelIndex: c, focusElectrodeIndex: 2)),
+        equals([0.0, -1.0, 1.0, 0.0]),
+      );
+      // End-of-chain O1 (idx 4): only P3-O1 deflects DOWN (-1)
+      expect(
+        [0, 1, 2, 3].map((c) => BipolarChainPolarity.channelDeflection(
+            channelIndex: c, focusElectrodeIndex: 4)),
+        equals([0.0, 0.0, 0.0, -1.0]),
+      );
+    });
+
+    testWidgets('Polarity Lab opens and displays 5 Double Banana electrodes',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      await tester.pumpWidget(NeuroPulseApp(gameState: state, skipSplash: true));
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Polarity Lab'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      expect(find.text('Phase Reversal Lab'), findsOneWidget);
+      for (final el in BipolarChainPolarity.electrodes) {
+        expect(find.text(el), findsOneWidget);
+      }
+    });
+
+    testWidgets('ShiftSummaryScreen renders Case-by-Case Review breakdown',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: ShiftSummaryScreen(
+            gameState: state,
+            module: GameModuleId.eegLab,
+            totalQuestions: 2,
+            correctAnswers: 1,
+            earnedXp: 50,
+            bestStreak: 1,
+            reviewItems: const [
+              ShiftReviewItem(
+                title: 'Alpha Rhythm Case',
+                userAnswer: 'Posterior Dominant Alpha Rhythm',
+                correctAnswer: 'Posterior Dominant Alpha Rhythm',
+                explanation: '8-13 Hz posterior dominant rhythm.',
+                isCorrect: true,
+              ),
+              ShiftReviewItem(
+                title: '3 Hz Spike-and-Wave Case',
+                userAnswer: 'EKG Artifact',
+                correctAnswer: '3 Hz Spike-and-Wave',
+                explanation: 'Classic absence epilepsy pattern.',
+                isCorrect: false,
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.text('Case-by-Case Review'), findsOneWidget);
+      expect(find.text('Alpha Rhythm Case'), findsOneWidget);
+      expect(find.text('3 Hz Spike-and-Wave Case'), findsOneWidget);
+    });
+  });
+}

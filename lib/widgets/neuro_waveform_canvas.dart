@@ -1,0 +1,522 @@
+import 'dart:math';
+import 'package:material_ui/material_ui.dart';
+import '../models/clinical_models.dart';
+import '../theme/app_theme.dart';
+
+/// Live animated multi-channel neurodiagnostic monitor (EEG, EMG/NCS, EP & PSG).
+class NeuroWaveformMonitor extends StatefulWidget {
+  final WaveformVisualType visual;
+  final String? readoutTag;
+  final double height;
+
+  const NeuroWaveformMonitor({
+    super.key,
+    required this.visual,
+    this.readoutTag,
+    this.height = 196,
+  });
+
+  @override
+  State<NeuroWaveformMonitor> createState() => _NeuroWaveformMonitorState();
+}
+
+class _NeuroWaveformMonitorState extends State<NeuroWaveformMonitor>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 4),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: widget.height,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: const Color(0xFF070E18),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border, width: 1.2),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(15),
+        child: Stack(
+          children: [
+            AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                return CustomPaint(
+                  size: Size.infinite,
+                  painter: _NeuroWaveformPainter(
+                    visual: widget.visual,
+                    phase: _controller.value,
+                  ),
+                );
+              },
+            ),
+            // Top-left live LED badge
+            Positioned(
+              top: 8,
+              left: 10,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xCC0B1320),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: AppColors.phosphorGreen.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: const BoxDecoration(
+                        color: AppColors.phosphorGreen,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    const Text(
+                      'LIVE TRACE',
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.phosphorGreen,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (widget.readoutTag != null)
+              Positioned(
+                top: 8,
+                right: 10,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xCC0B1320),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Text(
+                    widget.readoutTag!,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.cyan,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NeuroWaveformPainter extends CustomPainter {
+  final WaveformVisualType visual;
+  final double phase;
+
+  _NeuroWaveformPainter({required this.visual, required this.phase});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    _drawMedicalGrid(canvas, size);
+
+    final channelLabels = _channelLabelsFor(visual);
+    final channelCount = channelLabels.length;
+    const topPad = 32.0;
+    const bottomPad = 12.0;
+    const leftLabelWidth = 54.0;
+    final usableHeight = size.height - topPad - bottomPad;
+    final traceWidth = size.width - leftLabelWidth - 8;
+
+    for (int ch = 0; ch < channelCount; ch++) {
+      final cy = topPad + (usableHeight / channelCount) * (ch + 0.5);
+      final channelHeight = (usableHeight / channelCount) * 0.42;
+
+      // Channel label
+      final tp = TextPainter(
+        text: TextSpan(
+          text: channelLabels[ch],
+          style: TextStyle(
+            fontFamily: 'monospace',
+            fontSize: 9.5,
+            fontWeight: FontWeight.w700,
+            color: _channelColor(visual, ch).withValues(alpha: 0.9),
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: leftLabelWidth - 4);
+      tp.paint(canvas, Offset(6, cy - tp.height / 2));
+
+      // Subtle baseline
+      canvas.drawLine(
+        Offset(leftLabelWidth, cy),
+        Offset(size.width - 6, cy),
+        Paint()
+          ..color = const Color(0xFF1A2A3F)
+          ..strokeWidth = 0.7,
+      );
+
+      // Synthesize clinically styled signal
+      final path = Path();
+      const samples = 220;
+      for (int i = 0; i <= samples; i++) {
+        final u = i / samples; // 0.0 -> 1.0 across screen (approx 4 seconds)
+        final x = leftLabelWidth + u * traceWidth;
+        final yNorm = _sampleSignal(visual, ch, u, phase);
+        final y = cy - yNorm * channelHeight;
+        if (i == 0) {
+          path.moveTo(x, y);
+        } else {
+          path.lineTo(x, y);
+        }
+      }
+
+      final traceColor = _channelColor(visual, ch);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = traceColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.75
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
+  }
+
+  void _drawMedicalGrid(Canvas canvas, Size size) {
+    final minorPaint = Paint()
+      ..color = const Color(0xFF102033)
+      ..strokeWidth = 0.6;
+    final majorPaint = Paint()
+      ..color = const Color(0xFF19304B)
+      ..strokeWidth = 1.0;
+
+    const cols = 16;
+    for (int i = 0; i <= cols; i++) {
+      final x = (size.width / cols) * i;
+      canvas.drawLine(
+        Offset(x, 0),
+        Offset(x, size.height),
+        i % 4 == 0 ? majorPaint : minorPaint,
+      );
+    }
+
+    const rows = 8;
+    for (int j = 0; j <= rows; j++) {
+      final y = (size.height / rows) * j;
+      canvas.drawLine(
+        Offset(0, y),
+        Offset(size.width, y),
+        j % 2 == 0 ? majorPaint : minorPaint,
+      );
+    }
+  }
+
+  List<String> _channelLabelsFor(WaveformVisualType v) {
+    switch (v) {
+      case WaveformVisualType.eegEkgArtifact:
+        return ['Fp1-A1', 'T3-A1', 'O1-A1', 'EKG'];
+      case WaveformVisualType.eegMains60Hz:
+        return ['Fp1-F7', 'F7-T3', 'T3-T5', 'T5-O1'];
+      case WaveformVisualType.eegEmgMuscle:
+        return ['F7-T3', 'F8-T4', 'C3-P3', 'O1-O2'];
+      case WaveformVisualType.eegElectrodePop:
+        return ['F4-C4', 'C4-P4', 'F3-C3', 'C3-P3'];
+      case WaveformVisualType.eegPhaseReversalF3:
+        return ['Fp1-F3', 'F3-C3', 'C3-P3', 'P3-O1'];
+      case WaveformVisualType.eegHffFilterDistortion:
+        return ['HFF 70', 'HFF 15'];
+      case WaveformVisualType.eegHighImpedanceO1:
+        return ['C3-P3', 'P3-O1', 'P4-O2'];
+      case WaveformVisualType.ncsMedianNormalCalc:
+      case WaveformVisualType.ncsCarpalTunnel:
+      case WaveformVisualType.ncsUlnarConductionBlock:
+        return ['DISTAL', 'PROX'];
+      case WaveformVisualType.emgFibrillations:
+      case WaveformVisualType.emgMyopathicMuap:
+        return ['NEEDLE', 'AUDIO'];
+      case WaveformVisualType.epVepP100Delayed:
+        return ['OS (L)', 'OD (R)'];
+      case WaveformVisualType.ncsHReflex:
+        return ['SOLEUS'];
+      case WaveformVisualType.epBaepWaves:
+        return ['Cz-Ai'];
+      case WaveformVisualType.psgRemStage:
+      case WaveformVisualType.psgN3SlowWave:
+        return ['C4-M1', 'EOG-L', 'CHIN'];
+      case WaveformVisualType.psgObstructiveApnea:
+      case WaveformVisualType.psgCentralApnea:
+        return ['FLOW', 'THORAX', 'ABDOM'];
+      case WaveformVisualType.safetyGroundLoop:
+        return ['GND-1', 'LEAK µA'];
+      default:
+        return ['Fp1-F3', 'F3-C3', 'C3-P3', 'P3-O1'];
+    }
+  }
+
+  Color _channelColor(WaveformVisualType v, int ch) {
+    if (v == WaveformVisualType.eegEkgArtifact && ch == 3) {
+      return AppColors.coral;
+    }
+    if (v == WaveformVisualType.eegMains60Hz && (ch == 1 || ch == 2)) {
+      return AppColors.amber;
+    }
+    if (v == WaveformVisualType.eegHighImpedanceO1 && ch == 1) {
+      return AppColors.amber;
+    }
+    if (v == WaveformVisualType.eegHffFilterDistortion && ch == 1) {
+      return AppColors.coral;
+    }
+    if (v == WaveformVisualType.epVepP100Delayed && ch == 1) {
+      return AppColors.amber;
+    }
+    if (v == WaveformVisualType.psgObstructiveApnea ||
+        v == WaveformVisualType.psgCentralApnea) {
+      return ch == 0 ? AppColors.coral : AppColors.cyan;
+    }
+    if (v == WaveformVisualType.psgRemStage ||
+        v == WaveformVisualType.psgN3SlowWave) {
+      return [AppColors.phosphorGreen, AppColors.cyan, AppColors.amber][ch % 3];
+    }
+    if (v == WaveformVisualType.ncsMedianNormalCalc ||
+        v == WaveformVisualType.ncsCarpalTunnel ||
+        v == WaveformVisualType.ncsUlnarConductionBlock ||
+        v == WaveformVisualType.ncsHReflex ||
+        v == WaveformVisualType.epBaepWaves) {
+      return ch == 0 ? AppColors.teal : AppColors.cyan;
+    }
+    return ch.isEven ? AppColors.phosphorGreen : AppColors.teal;
+  }
+
+  double _sampleSignal(
+      WaveformVisualType v, int ch, double u, double phaseVal) {
+    // 4-second scrolling window for continuous traces
+    final t = (u + phaseVal) * 4.0;
+    const twoPi = 2 * pi;
+
+    switch (v) {
+      case WaveformVisualType.eegAlpha:
+        final env = 0.65 + 0.35 * sin(twoPi * 0.45 * t + ch);
+        final gain = ch >= 2 ? 0.95 : 0.28;
+        return gain * env * sin(twoPi * 10.0 * t + ch * 0.4);
+
+      case WaveformVisualType.eegBeta:
+        final gain = ch <= 1 ? 0.65 : 0.3;
+        return gain *
+            (0.6 * sin(twoPi * 22.0 * t + ch) +
+                0.4 * sin(twoPi * 17.5 * t + ch * 1.7));
+
+      case WaveformVisualType.eegTheta:
+        return 0.72 * sin(twoPi * 5.5 * t + ch * 0.5) +
+            0.2 * sin(twoPi * 3.8 * t);
+
+      case WaveformVisualType.eegDelta:
+        return 0.92 * sin(twoPi * 1.6 * t + ch * 0.35) +
+            0.22 * sin(twoPi * 2.4 * t + ch);
+
+      case WaveformVisualType.eegSpikeWave3Hz:
+        final cyc = (t * 3.0) % 1.0;
+        final spike = cyc < 0.14 ? sin(cyc / 0.14 * pi) * 1.15 : 0.0;
+        final wave = cyc >= 0.14 ? sin((cyc - 0.14) / 0.86 * pi) * 0.85 : 0.0;
+        return (spike + wave - 0.25) * 0.95;
+
+      case WaveformVisualType.eegSpindleKComplex:
+        final local = (t % 2.0);
+        // K-complex around 0.45s
+        final kc = exp(-pow((local - 0.42) / 0.07, 2)) * 1.05 -
+            exp(-pow((local - 0.62) / 0.11, 2)) * 0.85;
+        // 13 Hz sleep spindle around 1.2s
+        final spEnv = exp(-pow((local - 1.25) / 0.24, 2));
+        final spindle = spEnv * 0.75 * sin(twoPi * 13.0 * t);
+        final bg = 0.16 * sin(twoPi * 4.5 * t + ch);
+        return (ch <= 1 ? (kc + spindle) : (kc * 0.4 + spindle * 0.3)) + bg;
+
+      case WaveformVisualType.eegEyeBlink:
+        final bg = 0.22 * sin(twoPi * 9.5 * t + ch);
+        if (ch <= 1) {
+          final blinkPos = (t % 1.6);
+          final blink = -exp(-pow((blinkPos - 0.75) / 0.12, 2)) * 1.15;
+          return blink + bg * 0.4;
+        }
+        return bg;
+
+      case WaveformVisualType.eegMains60Hz:
+        if (ch == 1 || ch == 2) {
+          return 0.85 * sin(twoPi * 52.0 * u * 4.0 + phaseVal * 40);
+        }
+        return 0.35 * sin(twoPi * 9.5 * t + ch);
+
+      case WaveformVisualType.eegEmgMuscle:
+        if (ch <= 1) {
+          final burst = 0.45 + 0.55 * sin(twoPi * 0.6 * t).abs();
+          final jitter = sin(twoPi * 63.0 * t + ch) * 0.55 +
+              sin(twoPi * 97.0 * t + ch * 2) * 0.45;
+          return burst * jitter;
+        }
+        return 0.32 * sin(twoPi * 9.5 * t + ch);
+
+      case WaveformVisualType.eegEkgArtifact:
+        final beat = (t % 0.85);
+        final qrs = exp(-pow((beat - 0.3) / 0.018, 2)) * 1.05 -
+            exp(-pow((beat - 0.33) / 0.015, 2)) * 0.45;
+        if (ch == 3) {
+          final pWave = exp(-pow((beat - 0.2) / 0.03, 2)) * 0.22;
+          final tWave = exp(-pow((beat - 0.5) / 0.055, 2)) * 0.3;
+          return pWave + qrs + tWave;
+        }
+        return 0.55 * qrs + 0.22 * sin(twoPi * 9.5 * t + ch);
+
+      case WaveformVisualType.eegElectrodePop:
+        final popTime = (t % 1.8);
+        final pop = popTime > 0.7
+            ? exp(-(popTime - 0.7) * 5.2) * 1.05
+            : 0.0;
+        final bg = 0.22 * sin(twoPi * 9.0 * t + ch);
+        if (ch == 0) return -pop + bg; // F4-C4 mirror
+        if (ch == 1) return pop + bg; // C4-P4 mirror
+        return bg;
+
+      case WaveformVisualType.ncsMedianNormalCalc:
+        return _cmapWave(u, ch == 0 ? 0.26 : 0.52, 0.95);
+
+      case WaveformVisualType.ncsCarpalTunnel:
+        return _cmapWave(u, ch == 0 ? 0.48 : 0.74, 0.78);
+
+      case WaveformVisualType.ncsUlnarConductionBlock:
+        return _cmapWave(u, ch == 0 ? 0.24 : 0.60, ch == 0 ? 1.0 : 0.36);
+
+      case WaveformVisualType.emgFibrillations:
+        final beat = (t * 2.2) % 1.0;
+        final fib = -exp(-pow((beat - 0.25) / 0.02, 2)) * 0.95 +
+            exp(-pow((beat - 0.30) / 0.025, 2)) * 0.65;
+        return ch == 0 ? fib : fib * 0.5;
+
+      case WaveformVisualType.emgMyopathicMuap:
+        return 0.32 * sin(twoPi * 36.0 * t + ch) +
+            0.25 * sin(twoPi * 58.0 * t) +
+            0.18 * sin(twoPi * 23.0 * t);
+
+      case WaveformVisualType.epVepP100Delayed:
+        // P100 is downward positive peak in standard VEP display
+        final peakPos = ch == 0 ? 0.42 : 0.64; // OS 102ms vs OD 138ms
+        final n75 = exp(-pow((u - (peakPos - 0.08)) / 0.04, 2)) * 0.45;
+        final p100 = -exp(-pow((u - peakPos) / 0.055, 2)) * 0.98;
+        final n145 = exp(-pow((u - (peakPos + 0.11)) / 0.06, 2)) * 0.42;
+        return n75 + p100 + n145;
+
+      case WaveformVisualType.ncsHReflex:
+        final mWave = _cmapWave(u, 0.18, 0.45);
+        final hWave = _cmapWave(u, 0.65, 0.95);
+        return mWave + hWave;
+
+      case WaveformVisualType.epBaepWaves:
+        double val = 0;
+        const centers = [0.16, 0.29, 0.42, 0.56, 0.66];
+        const amps = [0.7, 0.45, 0.78, 0.62, 0.98];
+        for (int i = 0; i < 5; i++) {
+          val += exp(-pow((u - centers[i]) / 0.028, 2)) * amps[i];
+        }
+        return val - 0.25;
+
+      case WaveformVisualType.psgRemStage:
+        if (ch == 0) {
+          // Sawtooth mixed frequency EEG
+          return 0.45 * ((t * 3.5) % 1.0 - 0.5) * 1.4 +
+              0.2 * sin(twoPi * 6.0 * t);
+        }
+        if (ch == 1) {
+          // Sharp rapid eye movements
+          final r = (t % 1.1);
+          return exp(-pow((r - 0.4) / 0.06, 2)) * 0.95 -
+              exp(-pow((r - 0.7) / 0.06, 2)) * 0.85;
+        }
+        // Flat chin EMG atonia
+        return 0.05 * sin(twoPi * 30.0 * t);
+
+      case WaveformVisualType.psgObstructiveApnea:
+        if (ch == 0) {
+          // Absent airflow in middle 60% of window
+          final active = (u < 0.18 || u > 0.82) ? 0.85 : 0.04;
+          return active * sin(twoPi * 1.2 * t);
+        }
+        // Continued paradoxical effort
+        return 0.82 * sin(twoPi * 1.2 * t + (ch == 2 ? pi : 0.0));
+
+      case WaveformVisualType.psgCentralApnea:
+        final active = (u < 0.18 || u > 0.82) ? 0.85 : 0.03;
+        return active * sin(twoPi * 1.2 * t);
+
+      case WaveformVisualType.eegPhaseReversalF3:
+        final local = (t % 1.3);
+        final spike = exp(-pow((local - 0.55) / 0.035, 2)) * 1.05;
+        final bg = 0.18 * sin(twoPi * 8.5 * t + ch);
+        if (ch == 0) return -spike + bg; // Fp1-F3 downward
+        if (ch == 1) return spike + bg; // F3-C3 upward (phase reversal!)
+        return bg;
+
+      case WaveformVisualType.eegHffFilterDistortion:
+        final local = (t % 1.1);
+        if (ch == 0) {
+          // True sharp spike at HFF 70 Hz
+          return exp(-pow((local - 0.5) / 0.025, 2)) * 1.05 +
+              0.15 * sin(twoPi * 9.0 * t);
+        }
+        // Blunted attenuated bump at HFF 15 Hz
+        return exp(-pow((local - 0.53) / 0.085, 2)) * 0.42 +
+            0.12 * sin(twoPi * 9.0 * t);
+
+      case WaveformVisualType.safetyGroundLoop:
+        if (ch == 0) return 0.72 * sin(twoPi * 18.0 * t);
+        return 0.85 * sin(twoPi * 18.0 * t + 0.5);
+
+      case WaveformVisualType.psgN3SlowWave:
+        if (ch == 0) {
+          return 0.98 * sin(twoPi * 1.2 * t) + 0.15 * sin(twoPi * 2.1 * t);
+        }
+        if (ch == 1) return 0.08 * sin(twoPi * 0.6 * t);
+        return 0.25 * sin(twoPi * 28.0 * t);
+
+      case WaveformVisualType.eegHighImpedanceO1:
+        if (ch == 1) {
+          return 0.88 * sin(twoPi * 48.0 * u * 4.0 + phaseVal * 35);
+        }
+        return 0.42 * sin(twoPi * 10.0 * t + ch);
+    }
+  }
+
+  double _cmapWave(double u, double onset, double amp) {
+    // Classic biphasic CMAP (negative upward peak, positive trough)
+    final neg = exp(-pow((u - (onset + 0.055)) / 0.032, 2)) * 1.05;
+    final pos = -exp(-pow((u - (onset + 0.125)) / 0.045, 2)) * 0.52;
+    final stimArt = exp(-pow((u - 0.06) / 0.008, 2)) * 0.5;
+    return stimArt + (neg + pos) * amp;
+  }
+
+  @override
+  bool shouldRepaint(covariant _NeuroWaveformPainter oldDelegate) =>
+      oldDelegate.phase != phase || oldDelegate.visual != visual;
+}

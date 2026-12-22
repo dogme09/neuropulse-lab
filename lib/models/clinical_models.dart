@@ -1,0 +1,615 @@
+import 'dart:math';
+
+enum GameModuleId {
+  tenTwenty('ten_twenty'),
+  eegLab('eeg_lab'),
+  emgNcs('emg_ncs'),
+  psgSafety('psg_safety'),
+  examShift('exam_shift'),
+  dailyChallenge('daily_challenge');
+
+  final String storageKey;
+  const GameModuleId(this.storageKey);
+}
+
+enum WaveformVisualType {
+  // EEG Lab (11 clinical traces)
+  eegAlpha,
+  eegBeta,
+  eegTheta,
+  eegDelta,
+  eegSpikeWave3Hz,
+  eegSpindleKComplex,
+  eegEyeBlink,
+  eegMains60Hz,
+  eegEmgMuscle,
+  eegEkgArtifact,
+  eegElectrodePop,
+
+  // EMG / NCS / Evoked Potentials (8 clinical traces)
+  ncsMedianNormalCalc,
+  ncsCarpalTunnel,
+  ncsUlnarConductionBlock,
+  emgFibrillations,
+  emgMyopathicMuap,
+  epVepP100Delayed,
+  ncsHReflex,
+  epBaepWaves,
+
+  // PSG & Clinical Safety (8 clinical traces)
+  psgRemStage,
+  psgObstructiveApnea,
+  psgCentralApnea,
+  eegPhaseReversalF3,
+  eegHffFilterDistortion,
+  safetyGroundLoop,
+  psgN3SlowWave,
+  eegHighImpedanceO1,
+}
+
+class ElectrodeNode {
+  final String id;
+  final String label;
+  final String? altLabel;
+  /// Normalized coordinates in [-1.0, 1.0] inside the head circle.
+  /// x: -1 = left ear, +1 = right ear; y: -1 = nasion (top), +1 = inion (bottom).
+  final double nx;
+  final double ny;
+  final String clueKey;
+  final String pearlKey;
+
+  const ElectrodeNode({
+    required this.id,
+    required this.label,
+    this.altLabel,
+    required this.nx,
+    required this.ny,
+    required this.clueKey,
+    required this.pearlKey,
+  });
+}
+
+class ClinicalQuestion {
+  final String id;
+  final GameModuleId module;
+  final WaveformVisualType visual;
+  final String promptKey;
+  final String hintKey;
+  final List<String> optionKeys;
+  /// Index in [optionKeys] that is always correct before shuffling.
+  final int correctOptionIndex;
+  final String explanationKey;
+  final String? readoutTag;
+
+  const ClinicalQuestion({
+    required this.id,
+    required this.module,
+    required this.visual,
+    required this.promptKey,
+    required this.hintKey,
+    required this.optionKeys,
+    this.correctOptionIndex = 0,
+    required this.explanationKey,
+    this.readoutTag,
+  });
+}
+
+class ShuffledQuestion {
+  final ClinicalQuestion question;
+  final List<String> shuffledOptionKeys;
+  final int correctShuffledIndex;
+
+  const ShuffledQuestion({
+    required this.question,
+    required this.shuffledOptionKeys,
+    required this.correctShuffledIndex,
+  });
+}
+
+class ClinicalDataBank {
+  static const List<ElectrodeNode> electrodes1020 = [
+    // Frontopolar
+    ElectrodeNode(
+      id: 'fp1',
+      label: 'Fp1',
+      nx: -0.31,
+      ny: -0.82,
+      clueKey: 'el_fp1_clue',
+      pearlKey: 'el_fp1_pearl',
+    ),
+    ElectrodeNode(
+      id: 'fp2',
+      label: 'Fp2',
+      nx: 0.31,
+      ny: -0.82,
+      clueKey: 'el_fp2_clue',
+      pearlKey: 'el_fp2_pearl',
+    ),
+
+    // Frontal row
+    ElectrodeNode(
+      id: 'f7',
+      label: 'F7',
+      nx: -0.74,
+      ny: -0.46,
+      clueKey: 'el_f7_clue',
+      pearlKey: 'el_f7_pearl',
+    ),
+    ElectrodeNode(
+      id: 'f3',
+      label: 'F3',
+      nx: -0.38,
+      ny: -0.42,
+      clueKey: 'el_f3_clue',
+      pearlKey: 'el_f3_pearl',
+    ),
+    ElectrodeNode(
+      id: 'fz',
+      label: 'Fz',
+      nx: 0.0,
+      ny: -0.42,
+      clueKey: 'el_fz_clue',
+      pearlKey: 'el_fz_pearl',
+    ),
+    ElectrodeNode(
+      id: 'f4',
+      label: 'F4',
+      nx: 0.38,
+      ny: -0.42,
+      clueKey: 'el_f4_clue',
+      pearlKey: 'el_f4_pearl',
+    ),
+    ElectrodeNode(
+      id: 'f8',
+      label: 'F8',
+      nx: 0.74,
+      ny: -0.46,
+      clueKey: 'el_f8_clue',
+      pearlKey: 'el_f8_pearl',
+    ),
+
+    // Central / Mid-Temporal row
+    ElectrodeNode(
+      id: 't3',
+      label: 'T3',
+      altLabel: 'T7',
+      nx: -0.86,
+      ny: 0.0,
+      clueKey: 'el_t3_clue',
+      pearlKey: 'el_t3_pearl',
+    ),
+    ElectrodeNode(
+      id: 'c3',
+      label: 'C3',
+      nx: -0.43,
+      ny: 0.0,
+      clueKey: 'el_c3_clue',
+      pearlKey: 'el_c3_pearl',
+    ),
+    ElectrodeNode(
+      id: 'cz',
+      label: 'Cz',
+      nx: 0.0,
+      ny: 0.0,
+      clueKey: 'el_cz_clue',
+      pearlKey: 'el_cz_pearl',
+    ),
+    ElectrodeNode(
+      id: 'c4',
+      label: 'C4',
+      nx: 0.43,
+      ny: 0.0,
+      clueKey: 'el_c4_clue',
+      pearlKey: 'el_c4_pearl',
+    ),
+    ElectrodeNode(
+      id: 't4',
+      label: 'T4',
+      altLabel: 'T8',
+      nx: 0.86,
+      ny: 0.0,
+      clueKey: 'el_t4_clue',
+      pearlKey: 'el_t4_pearl',
+    ),
+
+    // Parietal / Posterior Temporal row
+    ElectrodeNode(
+      id: 't5',
+      label: 'T5',
+      altLabel: 'P7',
+      nx: -0.74,
+      ny: 0.46,
+      clueKey: 'el_t5_clue',
+      pearlKey: 'el_t5_pearl',
+    ),
+    ElectrodeNode(
+      id: 'p3',
+      label: 'P3',
+      nx: -0.38,
+      ny: 0.42,
+      clueKey: 'el_p3_clue',
+      pearlKey: 'el_p3_pearl',
+    ),
+    ElectrodeNode(
+      id: 'pz',
+      label: 'Pz',
+      nx: 0.0,
+      ny: 0.42,
+      clueKey: 'el_pz_clue',
+      pearlKey: 'el_pz_pearl',
+    ),
+    ElectrodeNode(
+      id: 'p4',
+      label: 'P4',
+      nx: 0.38,
+      ny: 0.42,
+      clueKey: 'el_p4_clue',
+      pearlKey: 'el_p4_pearl',
+    ),
+    ElectrodeNode(
+      id: 't6',
+      label: 'T6',
+      altLabel: 'P8',
+      nx: 0.74,
+      ny: 0.46,
+      clueKey: 'el_t6_clue',
+      pearlKey: 'el_t6_pearl',
+    ),
+
+    // Occipital
+    ElectrodeNode(
+      id: 'o1',
+      label: 'O1',
+      nx: -0.31,
+      ny: 0.82,
+      clueKey: 'el_o1_clue',
+      pearlKey: 'el_o1_pearl',
+    ),
+    ElectrodeNode(
+      id: 'o2',
+      label: 'O2',
+      nx: 0.31,
+      ny: 0.82,
+      clueKey: 'el_o2_clue',
+      pearlKey: 'el_o2_pearl',
+    ),
+  ];
+
+  static const List<ClinicalQuestion> eegQuestions = [
+    ClinicalQuestion(
+      id: 'eeg_q1',
+      module: GameModuleId.eegLab,
+      visual: WaveformVisualType.eegAlpha,
+      promptKey: 'eeg_q1_prompt',
+      hintKey: 'eeg_q1_hint',
+      optionKeys: ['eeg_q1_o1', 'eeg_q1_o2', 'eeg_q1_o3', 'eeg_q1_o4'],
+      explanationKey: 'eeg_q1_exp',
+      readoutTag: '10.0 Hz • O1/O2 • Eyes Closed',
+    ),
+    ClinicalQuestion(
+      id: 'eeg_q2',
+      module: GameModuleId.eegLab,
+      visual: WaveformVisualType.eegBeta,
+      promptKey: 'eeg_q2_prompt',
+      hintKey: 'eeg_q2_hint',
+      optionKeys: ['eeg_q2_o1', 'eeg_q2_o2', 'eeg_q2_o3', 'eeg_q2_o4'],
+      explanationKey: 'eeg_q2_exp',
+      readoutTag: '22 Hz • F3/F4 • Low Voltage',
+    ),
+    ClinicalQuestion(
+      id: 'eeg_q3',
+      module: GameModuleId.eegLab,
+      visual: WaveformVisualType.eegTheta,
+      promptKey: 'eeg_q3_prompt',
+      hintKey: 'eeg_q3_hint',
+      optionKeys: ['eeg_q3_o1', 'eeg_q3_o2', 'eeg_q3_o3', 'eeg_q3_o4'],
+      explanationKey: 'eeg_q3_exp',
+      readoutTag: '5.5 Hz • Diffuse • Drowsy',
+    ),
+    ClinicalQuestion(
+      id: 'eeg_q4',
+      module: GameModuleId.eegLab,
+      visual: WaveformVisualType.eegDelta,
+      promptKey: 'eeg_q4_prompt',
+      hintKey: 'eeg_q4_hint',
+      optionKeys: ['eeg_q4_o1', 'eeg_q4_o2', 'eeg_q4_o3', 'eeg_q4_o4'],
+      explanationKey: 'eeg_q4_exp',
+      readoutTag: '1.8 Hz • >75 µV • Deep Sleep',
+    ),
+    ClinicalQuestion(
+      id: 'eeg_q5',
+      module: GameModuleId.eegLab,
+      visual: WaveformVisualType.eegSpikeWave3Hz,
+      promptKey: 'eeg_q5_prompt',
+      hintKey: 'eeg_q5_hint',
+      optionKeys: ['eeg_q5_o1', 'eeg_q5_o2', 'eeg_q5_o3', 'eeg_q5_o4'],
+      explanationKey: 'eeg_q5_exp',
+      readoutTag: '3.0 Hz • Generalized • HV',
+    ),
+    ClinicalQuestion(
+      id: 'eeg_q6',
+      module: GameModuleId.eegLab,
+      visual: WaveformVisualType.eegSpindleKComplex,
+      promptKey: 'eeg_q6_prompt',
+      hintKey: 'eeg_q6_hint',
+      optionKeys: ['eeg_q6_o1', 'eeg_q6_o2', 'eeg_q6_o3', 'eeg_q6_o4'],
+      explanationKey: 'eeg_q6_exp',
+      readoutTag: '13 Hz Sigma + Biphasic • Fz-Cz',
+    ),
+    ClinicalQuestion(
+      id: 'eeg_q7',
+      module: GameModuleId.eegLab,
+      visual: WaveformVisualType.eegEyeBlink,
+      promptKey: 'eeg_q7_prompt',
+      hintKey: 'eeg_q7_hint',
+      optionKeys: ['eeg_q7_o1', 'eeg_q7_o2', 'eeg_q7_o3', 'eeg_q7_o4'],
+      explanationKey: 'eeg_q7_exp',
+      readoutTag: 'Fp1-F3 / Fp2-F4 • Corneal Dipole',
+    ),
+    ClinicalQuestion(
+      id: 'eeg_q8',
+      module: GameModuleId.eegLab,
+      visual: WaveformVisualType.eegMains60Hz,
+      promptKey: 'eeg_q8_prompt',
+      hintKey: 'eeg_q8_hint',
+      optionKeys: ['eeg_q8_o1', 'eeg_q8_o2', 'eeg_q8_o3', 'eeg_q8_o4'],
+      explanationKey: 'eeg_q8_exp',
+      readoutTag: 'T3 Imp: 28 kΩ • Notch OFF',
+    ),
+    ClinicalQuestion(
+      id: 'eeg_q9',
+      module: GameModuleId.eegLab,
+      visual: WaveformVisualType.eegEmgMuscle,
+      promptKey: 'eeg_q9_prompt',
+      hintKey: 'eeg_q9_hint',
+      optionKeys: ['eeg_q9_o1', 'eeg_q9_o2', 'eeg_q9_o3', 'eeg_q9_o4'],
+      explanationKey: 'eeg_q9_exp',
+      readoutTag: '>40 Hz • F7-T3 / F8-T4',
+    ),
+    ClinicalQuestion(
+      id: 'eeg_q10',
+      module: GameModuleId.eegLab,
+      visual: WaveformVisualType.eegEkgArtifact,
+      promptKey: 'eeg_q10_prompt',
+      hintKey: 'eeg_q10_hint',
+      optionKeys: ['eeg_q10_o1', 'eeg_q10_o2', 'eeg_q10_o3', 'eeg_q10_o4'],
+      explanationKey: 'eeg_q10_exp',
+      readoutTag: '70 BPM • Time-Locked to EKG',
+    ),
+    ClinicalQuestion(
+      id: 'eeg_q11',
+      module: GameModuleId.eegLab,
+      visual: WaveformVisualType.eegElectrodePop,
+      promptKey: 'eeg_q11_prompt',
+      hintKey: 'eeg_q11_hint',
+      optionKeys: ['eeg_q11_o1', 'eeg_q11_o2', 'eeg_q11_o3', 'eeg_q11_o4'],
+      explanationKey: 'eeg_q11_exp',
+      readoutTag: 'C4 Single Lead • Step Decay',
+    ),
+  ];
+
+  static const List<ClinicalQuestion> emgQuestions = [
+    ClinicalQuestion(
+      id: 'emg_q1',
+      module: GameModuleId.emgNcs,
+      visual: WaveformVisualType.ncsMedianNormalCalc,
+      promptKey: 'emg_q1_prompt',
+      hintKey: 'emg_q1_hint',
+      optionKeys: ['emg_q1_o1', 'emg_q1_o2', 'emg_q1_o3', 'emg_q1_o4'],
+      explanationKey: 'emg_q1_exp',
+      readoutTag: 'd = 240 mm • DL 3.5 ms • PL 7.5 ms',
+    ),
+    ClinicalQuestion(
+      id: 'emg_q2',
+      module: GameModuleId.emgNcs,
+      visual: WaveformVisualType.ncsCarpalTunnel,
+      promptKey: 'emg_q2_prompt',
+      hintKey: 'emg_q2_hint',
+      optionKeys: ['emg_q2_o1', 'emg_q2_o2', 'emg_q2_o3', 'emg_q2_o4'],
+      explanationKey: 'emg_q2_exp',
+      readoutTag: 'Median DL: 5.8 ms • Ulnar: 2.7 ms',
+    ),
+    ClinicalQuestion(
+      id: 'emg_q3',
+      module: GameModuleId.emgNcs,
+      visual: WaveformVisualType.ncsUlnarConductionBlock,
+      promptKey: 'emg_q3_prompt',
+      hintKey: 'emg_q3_hint',
+      optionKeys: ['emg_q3_o1', 'emg_q3_o2', 'emg_q3_o3', 'emg_q3_o4'],
+      explanationKey: 'emg_q3_exp',
+      readoutTag: 'CMAP: 10 mV → 3.8 mV (-62%)',
+    ),
+    ClinicalQuestion(
+      id: 'emg_q4',
+      module: GameModuleId.emgNcs,
+      visual: WaveformVisualType.emgFibrillations,
+      promptKey: 'emg_q4_prompt',
+      hintKey: 'emg_q4_hint',
+      optionKeys: ['emg_q4_o1', 'emg_q4_o2', 'emg_q4_o3', 'emg_q4_o4'],
+      explanationKey: 'emg_q4_exp',
+      readoutTag: 'Needle EMG • Rest • 50 µV/div',
+    ),
+    ClinicalQuestion(
+      id: 'emg_q5',
+      module: GameModuleId.emgNcs,
+      visual: WaveformVisualType.emgMyopathicMuap,
+      promptKey: 'emg_q5_prompt',
+      hintKey: 'emg_q5_hint',
+      optionKeys: ['emg_q5_o1', 'emg_q5_o2', 'emg_q5_o3', 'emg_q5_o4'],
+      explanationKey: 'emg_q5_exp',
+      readoutTag: 'MUAP <5 ms • <300 µV • Early Rec.',
+    ),
+    ClinicalQuestion(
+      id: 'emg_q6',
+      module: GameModuleId.emgNcs,
+      visual: WaveformVisualType.epVepP100Delayed,
+      promptKey: 'emg_q6_prompt',
+      hintKey: 'emg_q6_hint',
+      optionKeys: ['emg_q6_o1', 'emg_q6_o2', 'emg_q6_o3', 'emg_q6_o4'],
+      explanationKey: 'emg_q6_exp',
+      readoutTag: 'VEP Oz-Fz • OD 138 ms | OS 102 ms',
+    ),
+    ClinicalQuestion(
+      id: 'emg_q7',
+      module: GameModuleId.emgNcs,
+      visual: WaveformVisualType.ncsHReflex,
+      promptKey: 'emg_q7_prompt',
+      hintKey: 'emg_q7_hint',
+      optionKeys: ['emg_q7_o1', 'emg_q7_o2', 'emg_q7_o3', 'emg_q7_o4'],
+      explanationKey: 'emg_q7_exp',
+      readoutTag: 'Soleus • Submaximal • ~30 ms',
+    ),
+    ClinicalQuestion(
+      id: 'emg_q8',
+      module: GameModuleId.emgNcs,
+      visual: WaveformVisualType.epBaepWaves,
+      promptKey: 'emg_q8_prompt',
+      hintKey: 'emg_q8_hint',
+      optionKeys: ['emg_q8_o1', 'emg_q8_o2', 'emg_q8_o3', 'emg_q8_o4'],
+      explanationKey: 'emg_q8_exp',
+      readoutTag: 'BAEP / ABR • Waves I–V • 10 ms',
+    ),
+  ];
+
+  static const List<ClinicalQuestion> psgQuestions = [
+    ClinicalQuestion(
+      id: 'psg_q1',
+      module: GameModuleId.psgSafety,
+      visual: WaveformVisualType.psgRemStage,
+      promptKey: 'psg_q1_prompt',
+      hintKey: 'psg_q1_hint',
+      optionKeys: ['psg_q1_o1', 'psg_q1_o2', 'psg_q1_o3', 'psg_q1_o4'],
+      explanationKey: 'psg_q1_exp',
+      readoutTag: 'PSG 30s • REMs + Chin Atonia',
+    ),
+    ClinicalQuestion(
+      id: 'psg_q2',
+      module: GameModuleId.psgSafety,
+      visual: WaveformVisualType.psgObstructiveApnea,
+      promptKey: 'psg_q2_prompt',
+      hintKey: 'psg_q2_hint',
+      optionKeys: ['psg_q2_o1', 'psg_q2_o2', 'psg_q2_o3', 'psg_q2_o4'],
+      explanationKey: 'psg_q2_exp',
+      readoutTag: 'Airflow -95% (18s) • Effort (+)',
+    ),
+    ClinicalQuestion(
+      id: 'psg_q3',
+      module: GameModuleId.psgSafety,
+      visual: WaveformVisualType.psgCentralApnea,
+      promptKey: 'psg_q3_prompt',
+      hintKey: 'psg_q3_hint',
+      optionKeys: ['psg_q3_o1', 'psg_q3_o2', 'psg_q3_o3', 'psg_q3_o4'],
+      explanationKey: 'psg_q3_exp',
+      readoutTag: 'Airflow -100% (16s) • Effort (0)',
+    ),
+    ClinicalQuestion(
+      id: 'psg_q4',
+      module: GameModuleId.psgSafety,
+      visual: WaveformVisualType.eegPhaseReversalF3,
+      promptKey: 'psg_q4_prompt',
+      hintKey: 'psg_q4_hint',
+      optionKeys: ['psg_q4_o1', 'psg_q4_o2', 'psg_q4_o3', 'psg_q4_o4'],
+      explanationKey: 'psg_q4_exp',
+      readoutTag: 'Fp1-F3 (↓) • F3-C3 (↑)',
+    ),
+    ClinicalQuestion(
+      id: 'psg_q5',
+      module: GameModuleId.psgSafety,
+      visual: WaveformVisualType.eegHffFilterDistortion,
+      promptKey: 'psg_q5_prompt',
+      hintKey: 'psg_q5_hint',
+      optionKeys: ['psg_q5_o1', 'psg_q5_o2', 'psg_q5_o3', 'psg_q5_o4'],
+      explanationKey: 'psg_q5_exp',
+      readoutTag: 'LFF 1 Hz • HFF 15 Hz (WARNING)',
+    ),
+    ClinicalQuestion(
+      id: 'psg_q6',
+      module: GameModuleId.psgSafety,
+      visual: WaveformVisualType.safetyGroundLoop,
+      promptKey: 'psg_q6_prompt',
+      hintKey: 'psg_q6_hint',
+      optionKeys: ['psg_q6_o1', 'psg_q6_o2', 'psg_q6_o3', 'psg_q6_o4'],
+      explanationKey: 'psg_q6_exp',
+      readoutTag: 'ICU Safety • Microshock <100 µA',
+    ),
+    ClinicalQuestion(
+      id: 'psg_q7',
+      module: GameModuleId.psgSafety,
+      visual: WaveformVisualType.psgN3SlowWave,
+      promptKey: 'psg_q7_prompt',
+      hintKey: 'psg_q7_hint',
+      optionKeys: ['psg_q7_o1', 'psg_q7_o2', 'psg_q7_o3', 'psg_q7_o4'],
+      explanationKey: 'psg_q7_exp',
+      readoutTag: 'Delta 40% Epoch • >75 µV',
+    ),
+    ClinicalQuestion(
+      id: 'psg_q8',
+      module: GameModuleId.psgSafety,
+      visual: WaveformVisualType.eegHighImpedanceO1,
+      promptKey: 'psg_q8_prompt',
+      hintKey: 'psg_q8_hint',
+      optionKeys: ['psg_q8_o1', 'psg_q8_o2', 'psg_q8_o3', 'psg_q8_o4'],
+      explanationKey: 'psg_q8_exp',
+      readoutTag: 'O1: 18 kΩ • Target: <5 kΩ',
+    ),
+  ];
+
+  static List<ShuffledQuestion> buildShift(
+    GameModuleId module, {
+    int count = 8,
+    Random? rng,
+  }) {
+    final random = rng ?? Random();
+    List<ClinicalQuestion> pool;
+    switch (module) {
+      case GameModuleId.eegLab:
+        pool = List<ClinicalQuestion>.from(eegQuestions);
+      case GameModuleId.emgNcs:
+        pool = List<ClinicalQuestion>.from(emgQuestions);
+      case GameModuleId.psgSafety:
+        pool = List<ClinicalQuestion>.from(psgQuestions);
+      case GameModuleId.examShift:
+      case GameModuleId.dailyChallenge:
+        pool = [
+          ...eegQuestions,
+          ...emgQuestions,
+          ...psgQuestions,
+        ];
+      case GameModuleId.tenTwenty:
+        pool = List<ClinicalQuestion>.from(eegQuestions);
+    }
+    pool.shuffle(random);
+    final selected = pool.take(count).toList();
+    return selected.map((q) => _shuffleOptions(q, random)).toList();
+  }
+
+  /// Deterministic daily 5-case mixed shift seeded by calendar date (YYYYMMDD).
+  static List<ShuffledQuestion> buildDailyShift([DateTime? date]) {
+    final now = date ?? DateTime.now();
+    final seed = now.year * 10000 + now.month * 100 + now.day;
+    return buildShift(
+      GameModuleId.dailyChallenge,
+      count: 5,
+      rng: Random(seed),
+    );
+  }
+
+  static List<ElectrodeNode> build1020Shift({int count = 10, Random? rng}) {
+    final random = rng ?? Random();
+    final pool = List<ElectrodeNode>.from(electrodes1020);
+    pool.shuffle(random);
+    return pool.take(count).toList();
+  }
+
+  static ShuffledQuestion _shuffleOptions(ClinicalQuestion q, Random random) {
+    final indexed = List<int>.generate(q.optionKeys.length, (i) => i);
+    indexed.shuffle(random);
+    final shuffledKeys = indexed.map((i) => q.optionKeys[i]).toList();
+    final newCorrect = indexed.indexOf(q.correctOptionIndex);
+    return ShuffledQuestion(
+      question: q,
+      shuffledOptionKeys: shuffledKeys,
+      correctShuffledIndex: newCorrect,
+    );
+  }
+}
