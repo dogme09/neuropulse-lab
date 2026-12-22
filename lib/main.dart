@@ -9,18 +9,23 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final gameState = GameState();
   await gameState.init();
-  await AdService.instance.initialize();
+  await AdService.instance.initialize(
+    isMinorProtected: gameState.isMinorProtected,
+    nonPersonalizedAdsOnly: gameState.nonPersonalizedAdsOnly,
+  );
   runApp(NeuroPulseApp(gameState: gameState));
 }
 
 class NeuroPulseApp extends StatelessWidget {
   final GameState gameState;
   final bool skipSplash;
+  final bool skipLegalGate;
 
   const NeuroPulseApp({
     super.key,
     required this.gameState,
     this.skipSplash = false,
+    this.skipLegalGate = false,
   });
 
   @override
@@ -39,7 +44,10 @@ class NeuroPulseApp extends StatelessWidget {
             ...GlobalMaterialLocalizations.delegates,
           ],
           home: skipSplash
-              ? HomeShell(gameState: gameState)
+              ? HomeShell(
+                  gameState: gameState,
+                  skipLegalGate: skipLegalGate,
+                )
               : SplashIntroScreen(gameState: gameState),
         );
       },

@@ -122,7 +122,7 @@ void main() {
       final state = GameState();
       await state.init();
 
-      await tester.pumpWidget(NeuroPulseApp(gameState: state, skipSplash: true));
+      await tester.pumpWidget(NeuroPulseApp(gameState: state, skipSplash: true, skipLegalGate: true));
       await tester.runAsync(() async {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       });
@@ -206,7 +206,7 @@ void main() {
       final state = GameState();
       await state.init();
 
-      await tester.pumpWidget(NeuroPulseApp(gameState: state, skipSplash: true));
+      await tester.pumpWidget(NeuroPulseApp(gameState: state, skipSplash: true, skipLegalGate: true));
       await tester.runAsync(() async {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       });
@@ -260,7 +260,7 @@ void main() {
       final state = GameState();
       await state.init();
 
-      await tester.pumpWidget(NeuroPulseApp(gameState: state, skipSplash: true));
+      await tester.pumpWidget(NeuroPulseApp(gameState: state, skipSplash: true, skipLegalGate: true));
       await tester.runAsync(() async {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       });
@@ -350,7 +350,7 @@ void main() {
       final state = GameState();
       await state.init();
 
-      await tester.pumpWidget(NeuroPulseApp(gameState: state, skipSplash: true));
+      await tester.pumpWidget(NeuroPulseApp(gameState: state, skipSplash: true, skipLegalGate: true));
       await tester.runAsync(() async {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       });
@@ -367,6 +367,54 @@ void main() {
 
       expect(find.text('NCS Velocity Lab'), findsOneWidget);
       expect(find.textContaining('NCV (m/s) = Distance'), findsOneWidget);
+    });
+
+    test('COPPA Minor Protection locks Non-Personalized Ads and Supply Drop works',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      expect(state.legalAccepted, isFalse);
+      expect(state.canClaimSupplyDrop, isTrue);
+
+      await state.completeLegalOnboarding(
+        isMinor: true,
+        nonPersonalizedAds: false,
+      );
+      expect(state.legalAccepted, isTrue);
+      expect(state.isMinorProtected, isTrue);
+      // COPPA / GDPR Art. 8 forces non-personalized ads for minors
+      expect(state.nonPersonalizedAdsOnly, isTrue);
+
+      await state.setNonPersonalizedAds(false);
+      expect(state.nonPersonalizedAdsOnly, isTrue);
+
+      await state.claimSupplyDrop();
+      expect(state.totalXp, 100);
+      expect(state.canClaimSupplyDrop, isFalse);
+    });
+
+    testWidgets('First-launch Legal Gate blocks until confirmed and persists choice',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      await tester.pumpWidget(
+        NeuroPulseApp(gameState: state, skipSplash: true, skipLegalGate: false),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.text('Privacy, Age & Medical Notice'), findsOneWidget);
+      await tester.tap(find.text('Confirm & Enter Lab'));
+      await tester.pumpAndSettle();
+
+      expect(state.legalAccepted, isTrue);
+      expect(find.text('Privacy, Age & Medical Notice'), findsNothing);
     });
   });
 }

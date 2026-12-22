@@ -5,23 +5,77 @@ import '../config/ad_config.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
 
-/// Singleton service managing Google AdMob lifecycle (Banner, Interstitial, Rewarded)
-/// plus Google UMP (User Messaging Platform) GDPR/EEA Consent SDK, with safe Web/Desktop preview fallback.
+/// Singleton service managing Google AdMob lifecycle (Anchored Adaptive Banner,
+/// cooldown-guarded Interstitial, high-value Opt-In Rewarded Ads) plus strict
+/// US (COPPA / CCPA / CPRA), EU/UK (GDPR / IAB TCF / UMP), and Türkiye (6698 KVKK)
+/// regulatory compliance.
 class AdService {
   AdService._();
   static final AdService instance = AdService._();
 
   bool _initialized = false;
   bool _privacyOptionsRequired = false;
+  bool _isMinorProtected = false;
+  bool _nonPersonalizedAds = false;
+
   InterstitialAd? _interstitialAd;
   RewardedAd? _rewardedAd;
   DateTime? _lastInterstitialShownAt;
 
   bool get isInitialized => _initialized;
   bool get isPrivacyOptionsRequired => _privacyOptionsRequired;
+  bool get isMinorProtected => _isMinorProtected;
+  bool get nonPersonalizedAds => _nonPersonalizedAds || _isMinorProtected;
 
-  /// Requests Google UMP consent status (when on Android/iOS) and initializes MobileAds SDK.
-  Future<void> initialize() async {
+  /// Builds a legally compliant [AdRequest] honoring CCPA/GDPR/KVKK non-personalized opt-out.
+  AdRequest buildAdRequest() {
+    return AdRequest(
+      nonPersonalizedAds: nonPersonalizedAds,
+    );
+  }
+
+  /// Applies COPPA / GDPR Art. 8 / KVKK child & privacy protection flags to Google Mobile Ads.
+  Future<void> applyComplianceConfiguration({
+    required bool isMinorProtected,
+    required bool nonPersonalizedAdsOnly,
+  }) async {
+    _isMinorProtected = isMinorProtected;
+    _nonPersonalizedAds = isMinorProtected || nonPersonalizedAdsOnly;
+
+    if (!AdConfig.isMobileAdsSupported || !_initialized) return;
+    try {
+      await MobileAds.instance.updateRequestConfiguration(
+        RequestConfiguration(
+          ageRestrictedTreatment: isMinorProtected
+              ? AgeRestrictedTreatment.child
+              : AgeRestrictedTreatment.unspecified,
+          maxAdContentRating: isMinorProtected
+              ? MaxAdContentRating.g
+              : MaxAdContentRating.t,
+        ),
+      );
+      // Reload cached ads so new consent/non-personalized flags take effect immediately
+      _interstitialAd?.dispose();
+      _interstitialAd = null;
+      _rewardedAd?.dispose();
+      _rewardedAd = null;
+      if (_initialized) {
+        _loadInterstitial();
+        _loadRewarded();
+      }
+    } catch (e) {
+      debugPrint('AdService compliance config warning: $e');
+    }
+  }
+
+  /// Requests Google UMP consent (GDPR/US States) BEFORE initializing MobileAds SDK.
+  Future<void> initialize({
+    bool isMinorProtected = false,
+    bool nonPersonalizedAdsOnly = false,
+  }) async {
+    _isMinorProtected = isMinorProtected;
+    _nonPersonalizedAds = isMinorProtected || nonPersonalizedAdsOnly;
+
     if (_initialized) return;
     if (!AdConfig.isMobileAdsSupported) {
       _initialized = true;
@@ -32,8 +86,13 @@ class AdService {
 
     try {
       final canRequest = await ConsentInformation.instance.canRequestAds();
+      // In production, strictly refuse to initialize ads unless UMP permits requesting ads
       if (canRequest || AdConfig.useTestAds) {
         await MobileAds.instance.initialize();
+        await applyComplianceConfiguration(
+          isMinorProtected: _isMinorProtected,
+          nonPersonalizedAdsOnly: _nonPersonalizedAds,
+        );
         _initialized = true;
         _loadInterstitial();
         _loadRewarded();
@@ -46,7 +105,9 @@ class AdService {
   Future<void> _gatherConsent() async {
     final completer = Completer<void>();
     try {
-      final params = ConsentRequestParameters();
+      final params = ConsentRequestParameters(
+        tagForUnderAgeOfConsent: _isMinorProtected,
+      );
       ConsentInformation.instance.requestConsentInfoUpdate(
         params,
         () async {
@@ -81,8 +142,7 @@ class AdService {
     );
   }
 
-  /// Opens the Google UMP Privacy Options form on Android/iOS when required,
-  /// or returns `false` if not required / running on web preview.
+  /// Opens the Google UMP Privacy Options form on Android/iOS (GDPR & US State Privacy).
   Future<bool> showPrivacyOptionsForm() async {
     if (!AdConfig.isMobileAdsSupported) return false;
     final completer = Completer<bool>();
@@ -104,7 +164,7 @@ class AdService {
     if (!AdConfig.isMobileAdsSupported) return;
     InterstitialAd.load(
       adUnitId: AdConfig.interstitialAdUnitId,
-      request: const AdRequest(),
+      request: buildAdRequest(),
       adLoadCallback: InterstitialAdLoadCallback(
         onAdLoaded: (ad) {
           _interstitialAd = ad;
@@ -122,7 +182,7 @@ class AdService {
     if (!AdConfig.isMobileAdsSupported) return;
     RewardedAd.load(
       adUnitId: AdConfig.rewardedAdUnitId,
-      request: const AdRequest(),
+      request: buildAdRequest(),
       rewardedAdLoadCallback: RewardedAdLoadCallback(
         onAdLoaded: (ad) {
           _rewardedAd = ad;
@@ -136,7 +196,7 @@ class AdService {
     );
   }
 
-  /// Displays a policy-compliant, cooldown-guarded interstitial ad between shifts.
+  /// Policy-compliant cooldown-guarded Interstitial between natural shift transitions.
   Future<void> showInterstitialIfEligible() async {
     final now = DateTime.now();
     if (_lastInterstitialShownAt != null &&
@@ -177,8 +237,7 @@ class AdService {
     await completer.future;
   }
 
-  /// Plays a Rewarded Ad (live AdMob on Android/iOS, interactive test modal on Web/fallback).
-  /// Returns `true` if the player completed the ad and earned the reward.
+  /// Plays an opt-in Rewarded Ad (live AdMob on Android/iOS, safe test preview on Web).
   Future<bool> showRewardedAd(BuildContext context) async {
     if (AdConfig.isMobileAdsSupported && _rewardedAd != null) {
       final ad = _rewardedAd!;
@@ -253,12 +312,8 @@ class _SimulatedRewardedAdDialogState
         return;
       }
       setState(() {
-        if (_remaining > 0) {
-          _remaining--;
-        }
-        if (_remaining == 0) {
-          timer.cancel();
-        }
+        if (_remaining > 0) _remaining--;
+        if (_remaining == 0) timer.cancel();
       });
     });
   }
@@ -292,48 +347,44 @@ class _SimulatedRewardedAdDialogState
           ),
         ],
       ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: AppColors.bg,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.teal.withValues(alpha: 0.4)),
+      content: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: AppColors.bg,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.teal.withValues(alpha: 0.4)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              unlocked ? Icons.verified : Icons.ondemand_video_rounded,
+              size: 42,
+              color: unlocked ? AppColors.phosphorGreen : AppColors.teal,
             ),
-            child: Column(
-              children: [
-                Icon(
-                  unlocked ? Icons.verified : Icons.ondemand_video_rounded,
-                  size: 42,
-                  color: unlocked ? AppColors.phosphorGreen : AppColors.teal,
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  l10n.tr('ad_rewarded_sim_desc'),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.textSecondary,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                if (!unlocked)
-                  Text(
-                    l10n.tr('ad_rewarded_countdown', {'sec': '$_remaining'}),
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.amber,
-                    ),
-                  ),
-              ],
+            const SizedBox(height: 10),
+            Text(
+              l10n.tr('ad_rewarded_sim_desc'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: AppColors.textSecondary,
+                height: 1.4,
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 12),
+            if (!unlocked)
+              Text(
+                l10n.tr('ad_rewarded_countdown', {'sec': '$_remaining'}),
+                style: const TextStyle(
+                  fontFamily: 'monospace',
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.amber,
+                ),
+              ),
+          ],
+        ),
       ),
       actions: [
         TextButton(

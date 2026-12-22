@@ -4,6 +4,7 @@ import '../l10n/app_localizations.dart';
 import '../services/ad_service.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
+import 'legal_compliance_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   final GameState gameState;
@@ -185,6 +186,22 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            LegalComplianceScreen(gameState: gameState),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.verified_user_outlined, size: 18),
+                  label: Text(l10n.tr('legal_center_title')),
+                ),
               ),
               const SizedBox(height: 10),
               Wrap(

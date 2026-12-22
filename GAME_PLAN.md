@@ -205,3 +205,28 @@
    - Hands-on velocity calculation (`NCV = Distance / (PL - DL)`) and neurodiagnostic classification with step-by-step math explanations.
 3. **ICU Stat Blitz — 90-Second Timed Arcade Mode (`blitz_shift_screen.dart`):**
    - Rapid-fire timed shift (`+5s` on correct answer, `-5s` on error, up to `x3.0` combo), persistent `bestBlitzScore` in `GameState`, new `badge_blitz` achievement, and opt-in Rewarded Ad for `+30s Overtime`.
+
+
+---
+
+## 12. Phase 5 — v1.4 Policy-Safe AdMob Revenue Optimization & US / EU / Türkiye Legal Compliance
+
+### A. Policy-Safe AdMob Revenue Optimization (Zero Invalid-Traffic Risk)
+- **Anchored Adaptive Banner:** Upgraded `AdBannerSlot` to use `AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize` with clear visual separation from touch targets to maximize viewability & eCPM while preventing accidental clicks.
+- **High-Value Opt-In Rewarded Ad Placements:**
+  1. **50/50 Diagnostic Elimination** inside `ClinicalQuizScreen` (eliminates 2 incorrect options via opt-in Rewarded Ad).
+  2. **Daily Clinical Supply Drop** on the Lab Hub (4-hour cooldown opt-in Rewarded Ad granting `+100 XP` & `5/5 Hearts`).
+  3. Existing high-value Rewarded placements: **+5 Hearts Refill**, **Clinical Hint**, **2x Shift XP**, and **+30s Blitz Overtime**.
+- **Strict Policy Guardrails:** Zero misleading click prompts, zero forced clicks, 90-second interstitial cooldown, and strict UMP `canRequestAds()` gating before initializing production MobileAds.
+
+### B. Multi-Jurisdiction Regulatory Compliance (USA + EU/EEA/UK + Türkiye)
+1. **EU/EEA/UK (GDPR, ePrivacy, IAB TCF v2.2):**
+   - Google UMP SDK runs before `MobileAds.initialize()`; production ads do not initialize until `canRequestAds()` is permitted.
+   - Revocable consent button (`ConsentForm.showPrivacyOptionsForm`), non-personalized ads toggle, and local data deletion ("Right to be Forgotten").
+2. **United States (CCPA/CPRA, State Privacy Laws, COPPA, FTC/FDA):**
+   - Neutral First-Launch Age & Legal Gate (`LegalOnboardingDialog`): users declaring under-16 / minor status automatically trigger COPPA & GDPR Art. 8 protection (`TagForChildDirectedTreatment.yes`, `TagForUnderAgeOfConsent.yes`, `MaxAdContentRating.g`, `nonPersonalizedAds = true`).
+   - Explicit **"Do Not Sell or Share My Personal Information" / Non-Personalized Ads** toggle in Settings & Legal Center.
+   - FDA / EU MDR / TİTCK Non-Medical-Device educational simulation disclaimer.
+3. **Türkiye (6698 Sayılı KVKK Md. 9, 10, 11 & TİTCK):**
+   - Dedicated Turkish **KVKK Aydınlatma Metni** (`docs/kvkk.html` + in-app Legal Center) detailing Data Controller (Kuralgames), technical ad identifiers (`AD_ID`), abroad transfer disclosure (Md. 9 — Google LLC/USA with non-personalized option), and all Md. 11 rights.
+   - Hosted legal pages at `docs/privacy-policy.html`, `docs/kvkk.html`, and `docs/terms-of-use.html`.

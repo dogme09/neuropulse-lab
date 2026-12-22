@@ -1,12 +1,13 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:material_ui/material_ui.dart';
 import '../config/ad_config.dart';
 import '../l10n/app_localizations.dart';
 import '../services/ad_service.dart';
 import '../theme/app_theme.dart';
 
-/// Non-intrusive bottom banner slot displaying live Google AdMob on Android/iOS
-/// and a clean AdMob test placeholder on Web/Desktop previews.
+/// Policy-compliant Anchored Adaptive Banner slot with safe visual separation
+/// from interactive controls (maximizes legitimate viewability & eCPM with zero
+/// accidental-click policy risk).
 class AdBannerSlot extends StatefulWidget {
   const AdBannerSlot({super.key});
 
@@ -16,38 +17,55 @@ class AdBannerSlot extends StatefulWidget {
 
 class _AdBannerSlotState extends State<AdBannerSlot> {
   BannerAd? _bannerAd;
+  AdSize? _adSize;
   bool _loaded = false;
+  bool _loadStarted = false;
 
   @override
-  void initState() {
-    super.initState();
-    _loadBanner();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_loadStarted) {
+      _loadStarted = true;
+      _loadAdaptiveBanner();
+    }
   }
 
-  void _loadBanner() {
+  Future<void> _loadAdaptiveBanner() async {
     if (!AdConfig.isMobileAdsSupported || !AdService.instance.isInitialized) {
       return;
     }
-    final ad = BannerAd(
-      adUnitId: AdConfig.bannerAdUnitId,
-      size: AdSize.banner,
-      request: const AdRequest(),
-      listener: BannerAdListener(
-        onAdLoaded: (ad) {
-          if (mounted) {
-            setState(() => _loaded = true);
-          }
-        },
-        onAdFailedToLoad: (ad, error) {
-          ad.dispose();
-          debugPrint('BannerAd failed: ${error.message}');
-        },
-      ),
-    );
-    _bannerAd = ad;
-    ad.load().catchError((Object e) {
-      debugPrint('BannerAd load skipped: $e');
-    });
+    try {
+      final width = MediaQuery.sizeOf(context).width.truncate();
+      final adaptiveSize =
+          await AdSize.getLargeAnchoredAdaptiveBannerAdSize(
+        width > 0 ? width : 320,
+      );
+      if (!mounted) return;
+      final size = adaptiveSize ?? AdSize.banner;
+      final ad = BannerAd(
+        adUnitId: AdConfig.bannerAdUnitId,
+        size: size,
+        request: AdService.instance.buildAdRequest(),
+        listener: BannerAdListener(
+          onAdLoaded: (ad) {
+            if (mounted) {
+              setState(() {
+                _adSize = size;
+                _loaded = true;
+              });
+            }
+          },
+          onAdFailedToLoad: (ad, error) {
+            ad.dispose();
+            debugPrint('Adaptive BannerAd failed: ${error.message}');
+          },
+        ),
+      );
+      _bannerAd = ad;
+      await ad.load();
+    } catch (e) {
+      debugPrint('Adaptive BannerAd load skipped: $e');
+    }
   }
 
   @override
@@ -58,28 +76,43 @@ class _AdBannerSlotState extends State<AdBannerSlot> {
 
   @override
   Widget build(BuildContext context) {
-    if (AdConfig.isMobileAdsSupported && _loaded && _bannerAd != null) {
+    if (AdConfig.isMobileAdsSupported &&
+        _loaded &&
+        _bannerAd != null &&
+        _adSize != null) {
       return Container(
-        color: AppColors.bg,
+        decoration: const BoxDecoration(
+          color: Color(0xFF0A121F),
+          border: Border(
+            top: BorderSide(color: AppColors.border, width: 1.0),
+            bottom: BorderSide(color: AppColors.border, width: 1.0),
+          ),
+        ),
+        padding: const EdgeInsets.symmetric(vertical: 4),
         alignment: Alignment.center,
-        width: _bannerAd!.size.width.toDouble(),
-        height: _bannerAd!.size.height.toDouble(),
-        child: AdWidget(ad: _bannerAd!),
+        width: double.infinity,
+        child: SizedBox(
+          width: _adSize!.width.toDouble(),
+          height: _adSize!.height.toDouble(),
+          child: AdWidget(ad: _bannerAd!),
+        ),
       );
     }
 
-    // Subtle test-mode preview bar (for web/desktop QA & when offline)
     if (!AdConfig.useTestAds) {
       return const SizedBox.shrink();
     }
 
     final l10n = AppLocalizations.of(context);
     return Container(
-      height: 50,
+      height: 54,
       width: double.infinity,
       decoration: const BoxDecoration(
         color: Color(0xFF0E1726),
-        border: Border(top: BorderSide(color: AppColors.border, width: 0.8)),
+        border: Border(
+          top: BorderSide(color: AppColors.border, width: 1.0),
+          bottom: BorderSide(color: AppColors.border, width: 0.8),
+        ),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14),
       child: Row(

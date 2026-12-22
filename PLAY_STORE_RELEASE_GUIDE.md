@@ -85,3 +85,27 @@ Missing keys automatically fall back to English.
 - **Ads:** Declare "Yes, my app contains ads" (Google AdMob SDK).
 - **Data Safety:** Disclose Advertising ID / Device ID collected by Google Mobile Ads SDK for advertising & analytics; encrypted in transit. No personal health information (PHI) is collected.
 - **Medical Disclaimer:** Clearly noted in-app under Settings → About that NeuroPulse Lab is an educational training simulator, not a diagnostic medical device.
+
+
+---
+
+## 6. US, EU/UK & Türkiye Zero-Penalty Regulatory Checklist (Play Console & AdMob)
+
+### Live Hosted Legal URLs (Ready for Play Console & AdMob)
+- **Privacy Policy (Global / US / EU / TR):** `https://dogme09.github.io/neuropulse-lab/privacy-policy.html`
+- **Türkiye 6698 KVKK Aydınlatma Metni:** `https://dogme09.github.io/neuropulse-lab/kvkk.html`
+- **Terms of Use & Medical Disclaimer:** `https://dogme09.github.io/neuropulse-lab/terms-of-use.html`
+
+### Google AdMob Console Setup (Zero-Penalty Rules)
+1. **European Regulations (GDPR / EEA / UK):** In AdMob → *Privacy & messaging* → create & publish a **European regulations** message (Google UMP SDK is already wired in `lib/services/ad_service.dart`).
+2. **US State Regulations (CCPA / CPRA):** In AdMob → *Privacy & messaging* → create & publish a **US state regulations** message ("Do Not Sell or Share My Personal Information").
+3. **NEVER violate AdMob Invalid Traffic Policies:**
+   - Never ask users to click ads or click your own live ads (always test with `useTestAds = true` or registered test devices).
+   - Keep Anchored Adaptive Banners visually separated from buttons (already enforced in `lib/widgets/ad_banner_slot.dart`).
+   - Keep Interstitial frequency capped (max 1 per 2 shifts + 90s cooldown, never mid-gameplay).
+   - Only use transparent, opt-in Rewarded Ads (`50/50`, `Clinical Hint`, `+5 Hearts`, `2x XP`, `+30s Blitz Overtime`, `Clinical Supply Drop`).
+
+### Google Play Console App Content Declarations
+- **Target Audience & Content:** Select **16–17 and 18+** (NOT under 13 — avoids Families Policy rejection while the in-app neutral age gate protects any user under 16 via COPPA `TagForChildDirectedTreatment.yes` & G-rated non-personalized ads).
+- **Health / Medical Apps Declaration:** Declare as **Educational / Reference only** (non-diagnostic, not a medical device; FDA / EU MDR / TİTCK disclaimer shown on first launch and inside Legal Center).
+- **Türkiye 6698 KVKK:** Keep Kuralgames official contact email active on Google Play Store listing to handle any KVKK Madde 11 data-subject requests within 30 days.

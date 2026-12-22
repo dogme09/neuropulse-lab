@@ -590,5 +590,39 @@
   "badge_blitz_t": "ICU Stat Responder",
   "badge_blitz_d": "Score 250+ points in a single 90-second ICU Stat Blitz shift.",
   "badge_ncs_pro_t": "Electromyography Calculator",
-  "badge_ncs_pro_d": "Complete an NCS Velocity Lab session with 80%+ accuracy."
+  "badge_ncs_pro_d": "Complete an NCS Velocity Lab session with 80%+ accuracy.",
+
+  "game_fifty_fifty_ad": "50/50 (Watch Ad)",
+  "supply_drop_title": "Clinical Supply Drop",
+  "supply_drop_desc": "Optional Rewarded Ad • +100 XP & Full 5/5 Hearts",
+  "supply_drop_btn": "Watch Ad",
+  "supply_drop_claimed": "Supply Drop Claimed (+100 XP & 5/5 Hearts)!",
+  "supply_drop_cooldown": "Ready again in 4h",
+
+  "legal_gate_title": "Privacy, Age & Medical Notice",
+  "legal_gate_subtitle": "NeuroPulse Lab by Kuralgames complies with EU/UK GDPR, US CCPA/COPPA, and Türkiye Law No. 6698 (KVKK).",
+  "legal_age_label": "Select your age group:",
+  "legal_age_adult": "16+ Student / Technician",
+  "legal_age_minor": "Under 16 (Protected Mode)",
+  "legal_npa_title": "Non-Personalized Ads Only",
+  "legal_npa_desc": "Opt out of personalized/targeted ads (US CCPA 'Do Not Sell/Share', GDPR & KVKK Md. 9).",
+  "legal_med_ack": "I understand NeuroPulse Lab is an educational simulation only — NOT a medical device for patient diagnosis.",
+  "legal_open_center": "Read Privacy Policy, KVKK & Terms",
+  "legal_gate_continue": "Confirm & Enter Lab",
+
+  "legal_center_title": "Legal & Privacy Center",
+  "legal_minor_locked": "Protected Minor Mode active (COPPA / GDPR Art. 8): strictly non-personalized G-rated ads only.",
+  "legal_delete_data": "Delete All Local Data",
+  "legal_delete_data_desc": "Right to Erasure (GDPR Art. 17, CCPA Deletion & KVKK Md. 11)",
+  "legal_data_deleted": "All local progress data has been permanently deleted.",
+
+  "legal_sec_gdpr_t": "EU / EEA / UK Privacy (GDPR & ePrivacy)",
+  "legal_sec_gdpr_b": "NeuroPulse Lab requests consent via Google UMP SDK (IAB TCF v2.2) before serving personalized ads in the EEA/UK/CH. Local progress is stored strictly on-device. You may withdraw consent anytime via 'Manage Ad Privacy (UMP)' or switch to Non-Personalized Ads Only, and exercise your rights of access, erasure, restriction, and complaint to your supervisory authority.",
+  "legal_sec_us_t": "United States Privacy (CCPA/CPRA & COPPA)",
+  "legal_sec_us_b": "California (CCPA/CPRA) and US state residents may opt out of cross-context behavioral advertising ('Do Not Sell or Share My Personal Information') anytime using the 'Non-Personalized Ads Only' toggle above or Google UMP. Designed for 16+/18+ learners; users declaring under-16 automatically receive COPPA child-directed non-personalized G-rated ads.",
+  "legal_sec_kvkk_t": "Türkiye 6698 Sayılı KVKK Aydınlatma Metni",
+  "legal_sec_kvkk_b": "Veri Sorumlusu: Kuralgames. Eğitim verileriniz yalnızca cihazınızda yerel olarak saklanır; gerçek hasta sağlık verisi (PHI) kesinlikle toplanmaz. Reklam sunumu için Google AdMob tarafından işlenen teknik tanımlayıcılar (AD_ID) hakkında KVKK Md. 9 (yurt dışı aktarım) ve Md. 10 uyarınca bilgilendirme sunulur; kişiselleştirilmemiş reklamı her an seçebilir ve KVKK Md. 11 kapsamındaki silme/bilgi talep haklarınızı kullanabilirsiniz.",
+  "legal_sec_med_t": "Terms of Use & Medical Disclaimer (FDA / EU MDR / TİTCK)",
+  "legal_sec_med_b": "NeuroPulse Lab by Kuralgames is strictly an educational training simulator. It is NOT FDA-cleared, NOT CE-marked under EU MDR (2017/745), and NOT a clinical diagnostic tool. Never rely on simulated waveforms for real patient care. Virtual XP and badges carry zero monetary value.",
+  "legal_hosted_urls_title": "Official Web Legal Documents (Kuralgames):"
 }

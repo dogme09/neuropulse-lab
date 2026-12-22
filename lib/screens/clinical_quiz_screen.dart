@@ -35,6 +35,7 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
   int _xpEarned = 0;
   int _freeHintsLeft = 1;
   bool _hintRevealed = false;
+  final Set<int> _eliminatedOptions = {};
   int? _selectedOptionIndex;
   bool _answered = false;
 
@@ -88,6 +89,22 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
     final rewarded = await AdService.instance.showRewardedAd(context);
     if (rewarded && mounted) {
       setState(() => _hintRevealed = true);
+    }
+  }
+
+  /// Policy-safe opt-in Rewarded Ad helper: removes 2 incorrect clinical options.
+  Future<void> _useFiftyFifty() async {
+    if (_answered || _eliminatedOptions.isNotEmpty) return;
+    final rewarded = await AdService.instance.showRewardedAd(context);
+    if (rewarded && mounted) {
+      final wrongIndices = List<int>.generate(
+        _current.shuffledOptionKeys.length,
+        (i) => i,
+      )..remove(_current.correctShuffledIndex);
+      wrongIndices.shuffle(Random());
+      setState(() {
+        _eliminatedOptions.addAll(wrongIndices.take(2));
+      });
     }
   }
 
@@ -195,6 +212,7 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
       _selectedOptionIndex = null;
       _answered = false;
       _hintRevealed = false;
+      _eliminatedOptions.clear();
     });
   }
 
@@ -383,28 +401,44 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
                           ),
                         )
                       else if (!_answered)
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton.icon(
-                            onPressed: _unlockHint,
-                            icon: Icon(
-                              _freeHintsLeft > 0
-                                  ? Icons.lightbulb_outline
-                                  : Icons.play_circle_outline,
-                              size: 16,
-                              color: AppColors.amber,
-                            ),
-                            label: Text(
-                              _freeHintsLeft > 0
-                                  ? '${l10n.tr('game_hint_free')} ($_freeHintsLeft)'
-                                  : l10n.tr('game_hint_ad'),
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            if (_eliminatedOptions.isEmpty)
+                              TextButton.icon(
+                                onPressed: _useFiftyFifty,
+                                icon: const Icon(Icons.filter_2_rounded,
+                                    size: 16, color: AppColors.cyan),
+                                label: Text(
+                                  l10n.tr('game_fifty_fifty_ad'),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.cyan,
+                                  ),
+                                ),
+                              ),
+                            TextButton.icon(
+                              onPressed: _unlockHint,
+                              icon: Icon(
+                                _freeHintsLeft > 0
+                                    ? Icons.lightbulb_outline
+                                    : Icons.play_circle_outline,
+                                size: 16,
                                 color: AppColors.amber,
                               ),
+                              label: Text(
+                                _freeHintsLeft > 0
+                                    ? '${l10n.tr('game_hint_free')} ($_freeHintsLeft)'
+                                    : l10n.tr('game_hint_ad'),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.amber,
+                                ),
+                              ),
                             ),
-                          ),
+                          ],
                         ),
                     ],
                   ),
@@ -416,11 +450,13 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
                   final optKey = _current.shuffledOptionKeys[i];
                   final isSelected = _selectedOptionIndex == i;
                   final isRightOption = i == _current.correctShuffledIndex;
+                  final isEliminated = _eliminatedOptions.contains(i);
 
                   Color border = AppColors.border;
                   Color bg = AppColors.surface;
                   Color badgeColor = AppColors.surfaceElevated;
-                  Color textColor = AppColors.textPrimary;
+                  Color textColor =
+                      isEliminated ? AppColors.textMuted : AppColors.textPrimary;
 
                   if (_answered) {
                     if (isRightOption) {
@@ -434,12 +470,16 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
                     } else {
                       textColor = AppColors.textMuted;
                     }
+                  } else if (isEliminated) {
+                    bg = AppColors.bg;
                   }
 
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: InkWell(
-                      onTap: _answered ? null : () => _selectOption(i),
+                      onTap: (_answered || isEliminated)
+                          ? null
+                          : () => _selectOption(i),
                       borderRadius: BorderRadius.circular(14),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -485,6 +525,9 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w600,
                                   color: textColor,
+                                  decoration: isEliminated
+                                      ? TextDecoration.lineThrough
+                                      : TextDecoration.none,
                                   height: 1.32,
                                 ),
                               ),

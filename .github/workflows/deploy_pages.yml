@@ -33,6 +33,8 @@ jobs:
           flutter pub get
           flutter build web --release --base-href /neuropulse-lab/
           cp docs/privacy-policy.html build/web/privacy-policy.html
+          cp docs/kvkk.html build/web/kvkk.html
+          cp docs/terms-of-use.html build/web/terms-of-use.html
           cp docs/app-ads.txt.example build/web/app-ads.txt.example
           touch build/web/.nojekyll
 

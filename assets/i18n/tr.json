@@ -590,5 +590,39 @@
   "badge_blitz_t": "Acil YBÜ Uzmanı",
   "badge_blitz_d": "90 saniyelik Acil YBÜ Nöbetinde tek seferde 250+ skor yap.",
   "badge_ncs_pro_t": "EMG / SİH Hesaplayıcısı",
-  "badge_ncs_pro_d": "SİH / NCS Hesaplama Labını %80+ doğrulukla tamamla."
+  "badge_ncs_pro_d": "SİH / NCS Hesaplama Labını %80+ doğrulukla tamamla.",
+
+  "game_fifty_fifty_ad": "50/50 (Reklam İzle)",
+  "supply_drop_title": "Klinik İkmal Paketi",
+  "supply_drop_desc": "İsteğe Bağlı Ödüllü Reklam • +100 XP & 5/5 Tam Can",
+  "supply_drop_btn": "Reklam İzle",
+  "supply_drop_claimed": "İkmal Paketi Alındı (+100 XP & 5/5 Can)!",
+  "supply_drop_cooldown": "4 saat sonra tekrar hazır",
+
+  "legal_gate_title": "Gizlilik, Yaş & Tıbbi Uyarı",
+  "legal_gate_subtitle": "Kuralgames yapımı NeuroPulse Lab; Türkiye 6698 KVKK, AB/BK GDPR ve ABD CCPA/COPPA mevzuatına tam uyumludur.",
+  "legal_age_label": "Yaş grubunuzu seçin:",
+  "legal_age_adult": "16+ Öğrenci / Tekniker",
+  "legal_age_minor": "16 Yaş Altı (Korumalı Mod)",
+  "legal_npa_title": "Yalnızca Kişiselleştirilmemiş Reklam",
+  "legal_npa_desc": "Hedefli reklamları kapatır (KVKK Md. 9, AB GDPR & ABD CCPA 'Satma/Paylaşma' hakkı).",
+  "legal_med_ack": "NeuroPulse Lab'ın yalnızca eğitim simülasyonu olduğunu ve hasta tanısı için tıbbi cihaz olmadığını kabul ediyorum.",
+  "legal_open_center": "Gizlilik Politikası, KVKK & Şartları Oku",
+  "legal_gate_continue": "Onayla ve Laboratuvara Gir",
+
+  "legal_center_title": "Yasal & Gizlilik Merkezi",
+  "legal_minor_locked": "16 yaş altı korumalı mod aktif (COPPA / GDPR Md. 8): yalnızca genel izleyici (G) kişiselleştirilmemiş reklamlar gösterilir.",
+  "legal_delete_data": "Tüm Yerel Verileri Sil",
+  "legal_delete_data_desc": "Unutulma & Silme Hakkı (KVKK Md. 11, GDPR Md. 17 & CCPA)",
+  "legal_data_deleted": "Cihazdaki tüm yerel ilerleme verileri kalıcı olarak silindi.",
+
+  "legal_sec_gdpr_t": "Avrupa Birliği / BK Gizlilik (GDPR & ePrivacy)",
+  "legal_sec_gdpr_b": "NeuroPulse Lab, AEA/BK bölgelerinde kişiselleştirilmiş reklam sunmadan önce Google UMP SDK (IAB TCF v2.2) ile rıza alır. Oyun verileri yalnızca cihazda saklanır. Rızanızı dilediğiniz an 'Reklam Gizliliğini Yönet (UMP)' üzerinden geri çekebilir veya Yalnızca Kişiselleştirilmemiş Reklam moduna geçebilirsiniz.",
+  "legal_sec_us_t": "Amerika Birleşik Devletleri Mevzuatı (CCPA/CPRA & COPPA)",
+  "legal_sec_us_b": "Kaliforniya (CCPA/CPRA) ve ABD eyalet yasaları kapsamındaki 'Kişisel Verilerimi Satma veya Paylaşma' hakkınızı yukarıdaki 'Yalnızca Kişiselleştirilmemiş Reklam' anahtarı ile anında kullanabilirsiniz. Uygulama 16+/18+ öğrencilere yöneliktir; 16 yaş altı seçiminde otomatik COPPA çocuk koruması etkinleşir.",
+  "legal_sec_kvkk_t": "Türkiye 6698 Sayılı KVKK Aydınlatma Metni (Md. 9-10-11)",
+  "legal_sec_kvkk_b": "Veri Sorumlusu: Kuralgames. Eğitim ilerlemeniz cihazınızda yerel saklanır; hiçbir hasta verisi veya özel nitelikli sağlık verisi (KVKK Md. 6) toplanmaz. Google AdMob reklam sunumu kapsamındaki teknik tanımlayıcılar (AD_ID) ve yurt dışı aktarım (Md. 9) için kişiselleştirilmemiş reklam seçeneği her an açıktır. KVKK Md. 11 kapsamındaki silme ve bilgi talebi haklarınızı buradan kullanabilirsiniz.",
+  "legal_sec_med_t": "Kullanım Şartları & Tıbbi Cihaz Uyarısı (TİTCK / FDA / AB MDR)",
+  "legal_sec_med_b": "Kuralgames yapımı NeuroPulse Lab yalnızca eğitim simülasyonudur. Tıbbi cihaz değildir (FDA/CE/TİTCK onaylı tanı aracı değildir); gerçek hastaların tanı ve tedavisinde kesinlikle kullanılamaz. Sanal XP ve rozetlerin parasal karşılığı yoktur.",
+  "legal_hosted_urls_title": "Resmi Web Yasal Belgeleri (Kuralgames):"
 }

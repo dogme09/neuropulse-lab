@@ -11,6 +11,7 @@ import 'blitz_shift_screen.dart';
 import 'career_screen.dart';
 import 'clinical_quiz_screen.dart';
 import 'filter_sandbox_screen.dart';
+import 'legal_compliance_screen.dart';
 import 'montage_lab_screen.dart';
 import 'ncs_lab_screen.dart';
 import 'settings_screen.dart';
@@ -121,8 +122,13 @@ class _SplashIntroScreenState extends State<SplashIntroScreen> {
 
 class HomeShell extends StatefulWidget {
   final GameState gameState;
+  final bool skipLegalGate;
 
-  const HomeShell({super.key, required this.gameState});
+  const HomeShell({
+    super.key,
+    required this.gameState,
+    this.skipLegalGate = false,
+  });
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -130,12 +136,43 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _tabIndex = 0;
+  bool _legalPrompted = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _legalPrompted || widget.skipLegalGate) return;
+      if (!widget.gameState.legalAccepted) {
+        _legalPrompted = true;
+        showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => LegalOnboardingDialog(gameState: widget.gameState),
+        );
+      }
+    });
+  }
 
   void _toggleQuickLanguage() {
     final langs = SupportedLanguage.all;
     final idx = langs.indexWhere((e) => e.code == widget.gameState.languageCode);
     final next = langs[(idx + 1) % langs.length];
     widget.gameState.setLanguage(next.code);
+  }
+
+  Future<void> _claimSupplyDrop() async {
+    if (!widget.gameState.canClaimSupplyDrop) return;
+    final earned = await AdService.instance.showRewardedAd(context);
+    if (earned && mounted) {
+      await widget.gameState.claimSupplyDrop();
+      if (mounted) {
+        final l10n = AppLocalizations.of(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.tr('supply_drop_claimed'))),
+        );
+      }
+    }
   }
 
   Future<void> _refillHeartsWithAd() async {
@@ -684,6 +721,84 @@ class _HomeShellState extends State<HomeShell> {
                   ),
                 ),
                 child: Text(l10n.tr('blitz_start')),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Policy-Safe Opt-In Rewarded Ad: Clinical Supply Drop (+100 XP & Full Hearts)
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceElevated,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: widget.gameState.canClaimSupplyDrop
+                  ? AppColors.phosphorGreen.withValues(alpha: 0.55)
+                  : AppColors.border,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: AppColors.phosphorGreen.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.card_giftcard_rounded,
+                  color: AppColors.phosphorGreen,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.tr('supply_drop_title'),
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      widget.gameState.canClaimSupplyDrop
+                          ? l10n.tr('supply_drop_desc')
+                          : l10n.tr('supply_drop_cooldown'),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed:
+                    widget.gameState.canClaimSupplyDrop ? _claimSupplyDrop : null,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.phosphorGreen,
+                  side: BorderSide(
+                    color: widget.gameState.canClaimSupplyDrop
+                        ? AppColors.phosphorGreen
+                        : AppColors.border,
+                  ),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  textStyle: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                icon: const Icon(Icons.play_circle_outline, size: 15),
+                label: Text(l10n.tr('supply_drop_btn')),
               ),
             ],
           ),

@@ -20,6 +20,12 @@ class GameState extends ChangeNotifier {
   static const _kDailyStreak = 'np_daily_streak';
   static const _kLastDailyDate = 'np_last_daily_date';
   static const _kBestBlitzScore = 'np_best_blitz';
+  static const _kLegalAccepted = 'np_legal_accepted';
+  static const _kMinorProtected = 'np_minor_protected';
+  static const _kNonPersonalizedAds = 'np_non_personalized_ads';
+  static const _kLastSupplyDrop = 'np_last_supply_drop_ms';
+
+  static const Duration supplyDropCooldown = Duration(hours: 4);
 
   SharedPreferences? _prefs;
 
@@ -35,6 +41,10 @@ class GameState extends ChangeNotifier {
   String? _lastDailyDate;
   bool _hapticsEnabled = true;
   bool _hide1020Labels = false;
+  bool _legalAccepted = false;
+  bool _isMinorProtected = false;
+  bool _nonPersonalizedAdsOnly = false;
+  int _lastSupplyDropMs = 0;
   int _shiftsSinceInterstitial = 0;
 
   final Map<String, int> _moduleMastery = {
@@ -58,6 +68,15 @@ class GameState extends ChangeNotifier {
   bool get isDailyCompletedToday => _lastDailyDate == _todayIso();
   bool get hapticsEnabled => _hapticsEnabled;
   bool get hide1020Labels => _hide1020Labels;
+  bool get legalAccepted => _legalAccepted;
+  bool get isMinorProtected => _isMinorProtected;
+  bool get nonPersonalizedAdsOnly => _isMinorProtected || _nonPersonalizedAdsOnly;
+  bool get canClaimSupplyDrop {
+    if (_lastSupplyDropMs == 0) return true;
+    final elapsed = DateTime.now().millisecondsSinceEpoch - _lastSupplyDropMs;
+    return elapsed >= supplyDropCooldown.inMilliseconds;
+  }
+
   Set<String> get unlockedBadges => Set.unmodifiable(_unlockedBadges);
 
   static String _dateIso(DateTime dt) =>
@@ -109,6 +128,10 @@ class GameState extends ChangeNotifier {
     _lastDailyDate = _prefs?.getString(_kLastDailyDate);
     _hapticsEnabled = _prefs?.getBool(_kHaptics) ?? true;
     _hide1020Labels = _prefs?.getBool(_kHide1020) ?? false;
+    _legalAccepted = _prefs?.getBool(_kLegalAccepted) ?? false;
+    _isMinorProtected = _prefs?.getBool(_kMinorProtected) ?? false;
+    _nonPersonalizedAdsOnly = _prefs?.getBool(_kNonPersonalizedAds) ?? false;
+    _lastSupplyDropMs = _prefs?.getInt(_kLastSupplyDrop) ?? 0;
 
     for (final key in _moduleMastery.keys) {
       _moduleMastery[key] = _prefs?.getInt('$_kMasteryPrefix$key') ?? 0;
@@ -118,6 +141,36 @@ class GameState extends ChangeNotifier {
     _unlockedBadges
       ..clear()
       ..addAll(savedBadges);
+    notifyListeners();
+  }
+
+  Future<void> completeLegalOnboarding({
+    required bool isMinor,
+    required bool nonPersonalizedAds,
+  }) async {
+    _legalAccepted = true;
+    _isMinorProtected = isMinor;
+    _nonPersonalizedAdsOnly = isMinor ? true : nonPersonalizedAds;
+    await _prefs?.setBool(_kLegalAccepted, true);
+    await _prefs?.setBool(_kMinorProtected, _isMinorProtected);
+    await _prefs?.setBool(_kNonPersonalizedAds, _nonPersonalizedAdsOnly);
+    notifyListeners();
+  }
+
+  Future<void> setNonPersonalizedAds(bool value) async {
+    // Minor-protected users are always locked to non-personalized ads (COPPA/GDPR Art. 8)
+    _nonPersonalizedAdsOnly = _isMinorProtected ? true : value;
+    await _prefs?.setBool(_kNonPersonalizedAds, _nonPersonalizedAdsOnly);
+    notifyListeners();
+  }
+
+  Future<void> claimSupplyDrop() async {
+    _lastSupplyDropMs = DateTime.now().millisecondsSinceEpoch;
+    _totalXp += 100;
+    _hearts = maxHearts;
+    await _prefs?.setInt(_kLastSupplyDrop, _lastSupplyDropMs);
+    await _prefs?.setInt(_kXp, _totalXp);
+    await _prefs?.setInt(_kHearts, _hearts);
     notifyListeners();
   }
 
