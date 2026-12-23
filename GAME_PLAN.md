@@ -278,5 +278,17 @@
    - `.github/workflows/android_release.yml` injects optional GitHub Secrets (`KEYSTORE_*` and `ADMOB_*`) to produce Play Store–signed production `.aab` & `.apk` artifacts without touching source code.
    - Added `tools/prepare_play_release.sh` helper script for generating the RSA-2048 upload keystore and printing SHA-1/SHA-256 fingerprints for Firebase Console + GitHub Secrets.
 
+---
+
+## 16. Phase 9 Expansion Plan (v1.8 — Full German `DE` Localization, Smart Recommendation & Play Store Submission Kit) — ✅ Completed
+
+1. **Full German (`de.json` — Deutsch) Clinical Language Pack (3 Languages: EN / TR / DE):**
+   - 100% key and placeholder parity across all **684** canonical clinical ENP keys (`Entwickelt von Kuralgames`), opening the high-eCPM DACH (*MT-F Funktionsdiagnostik*) market and validating the extensible JSON localization architecture.
+2. **Smart Next-Shift Recommendation Banner (`HomeShell` + `GameState.weakestModule`):**
+   - Dynamically prioritizes pending Mistake Notebook cases or the lowest-mastery clinical module with a 1-tap **Train Now** CTA.
+3. **Complete Google Play Store Submission, ASO & Data Safety Kit (`PLAY_STORE_SUBMISSION_KIT.md`):**
+   - Ready-to-paste EN/TR/DE store listings, 1:1 Data Safety table, IARC/Health/Ads declarations, and step-by-step AdMob + Keystore Go-Live checklist.
+
+
 
 

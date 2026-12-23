@@ -757,5 +757,10 @@
   "atlas_ac_1_t": "Klasik İğne EMG Hoparlör Ses İmzaları",
   "atlas_ac_1_b": "• Fibrilasyonlar: Keskin tiz 'teneke çatıya düşen yağmur' (denervasyon).\n• Pozitif Keskin Dalgalar: Tok 'pat/vuruş' sesi (denervasyon).\n• Miyotonik Deşarjlar: Frekans ve genliği artıp azalan 'dalış bombardıman uçağı' (20–150 Hz).\n• KRD: Aniden başlayıp kesilen 'makineli tüfek / dikiş makinesi'.\n• Miyopatik MÜAP: Erken katılımlı tiz çıtırtı ('uzak gök gürültüsü').\n• Nörojenik MÜAP: Azalmış katılımlı tok 'uygun adım yürüyen askerler'.",
   "atlas_ac_2_t": "ACNS Elektroserebral İnaktivite (ECI / Beyin Ölümü) Kontrol Listesi",
-  "atlas_ac_2_b": "Zorunlu ACNS teknik şartları: ≥8 skalp elektrotu + kulak referansları, elektrotlar arası mesafe ≥10 cm, empedanslar 100 Ω–10 kΩ, duyarlılık 2 µV/mm (>2 µV serebral aktivite yokluğu), LFF ≤1 Hz / HFF ≥30 Hz, eş zamanlı EKG kanalı, elektrot bütünlük testi ve en az 30 dk kayıt."
+  "atlas_ac_2_b": "Zorunlu ACNS teknik şartları: ≥8 skalp elektrotu + kulak referansları, elektrotlar arası mesafe ≥10 cm, empedanslar 100 Ω–10 kΩ, duyarlılık 2 µV/mm (>2 µV serebral aktivite yokluğu), LFF ≤1 Hz / HFF ≥30 Hz, eş zamanlı EKG kanalı, elektrot bütünlük testi ve en az 30 dk kayıt.",
+
+  "smart_rec_title": "Sıradaki Akıllı Nöbet Önerisi",
+  "smart_rec_mistakes_desc": "Hata Defterindeki {count} zayıf vakayı temizleyerek her biri için +25 XP kazan!",
+  "smart_rec_module_desc": "Klinik rozetleri açmak için {module} ustalığını artır (şu an %{pct}).",
+  "smart_rec_go_btn": "Hemen Çalış"
 }

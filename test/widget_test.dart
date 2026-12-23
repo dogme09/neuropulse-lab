@@ -217,6 +217,8 @@ void main() {
       });
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(find.text('Open Live Lab'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Open Live Lab'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
@@ -271,6 +273,8 @@ void main() {
       });
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(find.text('Polarity Lab'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Polarity Lab'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
@@ -361,11 +365,8 @@ void main() {
       });
       await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(
-        find.text('NCV Calc Lab'),
-        150,
-        scrollable: find.byType(Scrollable).first,
-      );
+      await tester.ensureVisible(find.text('NCV Calc Lab'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('NCV Calc Lab'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
@@ -671,6 +672,41 @@ void main() {
       await tester.pump(const Duration(milliseconds: 150));
       expect(find.text('Mistake Mastery Drill'), findsOneWidget);
       expect(find.text('1/1'), findsOneWidget);
+    });
+
+    test('German (de.json) has 100% key parity with en.json and weakestModule picks lowest mastery',
+        () async {
+      final enRaw = await rootBundle.loadString('assets/i18n/en.json');
+      final deRaw = await rootBundle.loadString('assets/i18n/de.json');
+      final enMap = (json.decode(enRaw) as Map<String, dynamic>);
+      final deMap = (json.decode(deRaw) as Map<String, dynamic>);
+
+      expect(deMap.keys.toSet(), equals(enMap.keys.toSet()));
+      expect(deMap['developed_by'], 'Entwickelt von Kuralgames');
+
+      final deLoc = await AppLocalizations.load(const Locale('de'));
+      expect(deLoc.tr('developed_by'), 'Entwickelt von Kuralgames');
+      expect(SupportedLanguage.all.length, 3);
+
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+      await state.recordShiftResult(
+        module: GameModuleId.tenTwenty,
+        totalQuestions: 5,
+        correctAnswers: 5,
+        earnedXp: 100,
+        sessionBestStreak: 5,
+      );
+      await state.recordShiftResult(
+        module: GameModuleId.eegLab,
+        totalQuestions: 5,
+        correctAnswers: 4,
+        earnedXp: 80,
+        sessionBestStreak: 4,
+      );
+      // emgNcs and psgSafety are still at 0%, so weakestModule should be emgNcs
+      expect(state.weakestModule, GameModuleId.emgNcs);
     });
   });
 }

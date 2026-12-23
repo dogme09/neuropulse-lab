@@ -120,6 +120,26 @@ class GameState extends ChangeNotifier {
   int masteryFor(GameModuleId module) =>
       _moduleMastery[module.storageKey] ?? 0;
 
+  /// Returns the core diagnostic module with the lowest mastery percentage.
+  GameModuleId get weakestModule {
+    const coreModules = [
+      GameModuleId.tenTwenty,
+      GameModuleId.eegLab,
+      GameModuleId.emgNcs,
+      GameModuleId.psgSafety,
+    ];
+    GameModuleId weakest = coreModules.first;
+    int lowestPct = masteryFor(weakest);
+    for (final m in coreModules.skip(1)) {
+      final pct = masteryFor(m);
+      if (pct < lowestPct) {
+        lowestPct = pct;
+        weakest = m;
+      }
+    }
+    return weakest;
+  }
+
   /// Rank levels: 1 (0), 2 (250), 3 (600), 4 (1200), 5 (2500)
   static const List<int> rankThresholds = [0, 250, 600, 1200, 2500];
 

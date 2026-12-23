@@ -757,5 +757,10 @@
   "atlas_ac_1_t": "Classic Needle EMG Loudspeaker Signatures",
   "atlas_ac_1_b": "• Fibrillations: Crisp high-pitched 'rain on a tin roof' (denervation).\n• Positive Sharp Waves: Dull thud/pop (denervation).\n• Myotonic Discharges: Waxing & waning 'dive-bomber' (20–150 Hz).\n• CRDs: Abrupt start/stop 'machine gun' or 'sewing machine'.\n• Myopathic MUAPs: High-pitched crackling 'distant thunder' with early recruitment.\n• Neurogenic MUAPs: Loud low-pitched 'marching soldiers' with reduced recruitment.",
   "atlas_ac_2_t": "ACNS Electrocerebral Inactivity (ECI / Brain Death) Checklist",
-  "atlas_ac_2_b": "Mandatory ACNS technical criteria: ≥8 scalp electrodes + ear references, inter-electrode distance ≥10 cm, impedances 100 Ω–10 kΩ, sensitivity 2 µV/mm (confirming no cerebral activity >2 µV), LFF ≤1 Hz / HFF ≥30 Hz, simultaneous EKG channel, electrode-tap integrity check, and ≥30 minutes of recording."
+  "atlas_ac_2_b": "Mandatory ACNS technical criteria: ≥8 scalp electrodes + ear references, inter-electrode distance ≥10 cm, impedances 100 Ω–10 kΩ, sensitivity 2 µV/mm (confirming no cerebral activity >2 µV), LFF ≤1 Hz / HFF ≥30 Hz, simultaneous EKG channel, electrode-tap integrity check, and ≥30 minutes of recording.",
+
+  "smart_rec_title": "Recommended Next Shift",
+  "smart_rec_mistakes_desc": "Clear {count} weak cases in your Mistake Notebook for +25 XP each!",
+  "smart_rec_module_desc": "Boost {module} mastery (currently {pct}%) to unlock clinical badges.",
+  "smart_rec_go_btn": "Train Now"
 }

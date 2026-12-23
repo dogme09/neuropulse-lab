@@ -676,6 +676,10 @@ class _HomeShellState extends State<HomeShell> {
         _DailyQuestsCard(gameState: widget.gameState),
         const SizedBox(height: 12),
 
+        // Smart Next-Shift Recommendation Banner
+        _buildSmartRecommendationCard(l10n),
+        const SizedBox(height: 12),
+
         // 90-Second ICU Stat Blitz Arcade Card
         Container(
           padding: const EdgeInsets.all(15),
@@ -919,6 +923,113 @@ class _HomeShellState extends State<HomeShell> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildSmartRecommendationCard(AppLocalizations l10n) {
+    final hasMistakes = widget.gameState.mistakeQuestionIds.isNotEmpty;
+    final weakest = widget.gameState.weakestModule;
+    final weakestPct = widget.gameState.masteryFor(weakest);
+
+    String moduleNameKey(GameModuleId id) {
+      switch (id) {
+        case GameModuleId.tenTwenty:
+          return 'mod_ten_twenty_short';
+        case GameModuleId.eegLab:
+          return 'mod_eeg_short';
+        case GameModuleId.emgNcs:
+          return 'mod_emg_short';
+        case GameModuleId.psgSafety:
+          return 'mod_psg_short';
+        default:
+          return 'mod_eeg_short';
+      }
+    }
+
+    final accent = hasMistakes ? AppColors.coral : AppColors.cyan;
+    final desc = hasMistakes
+        ? l10n.tr('smart_rec_mistakes_desc', {
+            'count': '${widget.gameState.mistakeQuestionIds.length}',
+          })
+        : l10n.tr('smart_rec_module_desc', {
+            'module': l10n.tr(moduleNameKey(weakest)),
+            'pct': '$weakestPct',
+          });
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: accent.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              hasMistakes ? Icons.auto_fix_high_rounded : Icons.auto_awesome,
+              color: accent,
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.tr('smart_rec_title'),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: accent,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  desc,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.textPrimary,
+                    height: 1.32,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton(
+            onPressed: () {
+              if (hasMistakes) {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        MistakeReviewScreen(gameState: widget.gameState),
+                  ),
+                );
+              } else {
+                _launchModule(weakest);
+              }
+            },
+            style: OutlinedButton.styleFrom(
+              foregroundColor: accent,
+              side: BorderSide(color: accent),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              textStyle: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            child: Text(l10n.tr('smart_rec_go_btn')),
+          ),
+        ],
+      ),
     );
   }
 }

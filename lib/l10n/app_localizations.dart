@@ -32,10 +32,17 @@ class SupportedLanguage {
     flagLabel: 'TR',
   );
 
+  static const german = SupportedLanguage(
+    code: 'de',
+    nativeName: 'Deutsch',
+    flagLabel: 'DE',
+  );
+
   /// Registry of all bundled languages. English ('en') is always the canonical base.
   static const List<SupportedLanguage> all = [
     english,
     turkish,
+    german,
   ];
 
   static SupportedLanguage fromCode(String code) {
