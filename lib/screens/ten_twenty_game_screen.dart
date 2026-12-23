@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../l10n/app_localizations.dart';
 import '../models/clinical_models.dart';
 import '../services/ad_service.dart';
+import '../services/sound_service.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ten_twenty_head_canvas.dart';
@@ -51,6 +52,12 @@ class _TenTwentyGameScreenState extends State<TenTwentyGameScreen> {
   Future<void> _onTapElectrode(ElectrodeNode tapped) async {
     if (_answered) return;
     final isHit = tapped.id == _currentTarget.id;
+
+    if (isHit) {
+      SoundService.instance.playCorrect(fever: _streak + 1 >= 3);
+    } else {
+      SoundService.instance.playWrong();
+    }
 
     if (widget.gameState.hapticsEnabled) {
       if (isHit) {

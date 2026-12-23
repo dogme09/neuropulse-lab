@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../l10n/app_localizations.dart';
 import '../models/clinical_models.dart';
 import '../services/ad_service.dart';
+import '../services/sound_service.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/neuro_waveform_canvas.dart';
@@ -472,6 +473,12 @@ class _PatientWorkupScreenState extends State<_PatientWorkupScreen> {
     if (_stageAnswered) return;
     final isCorrect = idx == _correctShuffledIdx;
 
+    if (isCorrect) {
+      SoundService.instance.playCorrect();
+    } else {
+      SoundService.instance.playWrong();
+    }
+
     if (widget.gameState.hapticsEnabled) {
       if (isCorrect) {
         HapticFeedback.lightImpact();
@@ -491,6 +498,7 @@ class _PatientWorkupScreenState extends State<_PatientWorkupScreen> {
 
   Future<void> _advance() async {
     if (_stageIdx + 1 < widget.caseDef.stages.length) {
+      SoundService.instance.playClick();
       setState(() {
         _stageIdx++;
         _selectedIdx = null;
@@ -508,6 +516,7 @@ class _PatientWorkupScreenState extends State<_PatientWorkupScreen> {
       earnedXp: _earnedXp,
       earnedCoins: _earnedCoins,
     );
+    SoundService.instance.playVictory();
     if (mounted) {
       setState(() => _completed = true);
     }
@@ -519,6 +528,7 @@ class _PatientWorkupScreenState extends State<_PatientWorkupScreen> {
     if (earned && mounted) {
       await widget.gameState.addBonusXp(_earnedXp);
       await widget.gameState.grantCoinChestFromAd();
+      SoundService.instance.playCoin();
       setState(() => _doubledReward = true);
     }
   }

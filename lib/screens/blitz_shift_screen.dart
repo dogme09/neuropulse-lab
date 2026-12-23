@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import '../models/clinical_models.dart';
 import '../services/ad_service.dart';
+import '../services/sound_service.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/neuro_waveform_canvas.dart';
@@ -66,6 +67,9 @@ class _BlitzShiftScreenState extends State<BlitzShiftScreen> {
       setState(() {
         if (_secondsLeft > 0) _secondsLeft--;
       });
+      if (_secondsLeft == 10) {
+        SoundService.instance.playAlarm();
+      }
       if (_secondsLeft <= 0) {
         timer.cancel();
         _onTimeUp();
@@ -85,6 +89,12 @@ class _BlitzShiftScreenState extends State<BlitzShiftScreen> {
   void _answer(int idx) {
     if (_finished || _flashChoiceIdx != null) return;
     final isCorrect = idx == _current.correctShuffledIndex;
+
+    if (isCorrect) {
+      SoundService.instance.playCorrect(fever: _streak + 1 >= 3);
+    } else {
+      SoundService.instance.playWrong();
+    }
 
     if (widget.gameState.hapticsEnabled) {
       if (isCorrect) {

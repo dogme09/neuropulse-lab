@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/clinical_models.dart';
+import '../services/sound_service.dart';
 
 class GameState extends ChangeNotifier {
   static const int maxHearts = 5;
@@ -14,6 +15,7 @@ class GameState extends ChangeNotifier {
   static const _kShifts = 'np_shifts';
   static const _kBestStreak = 'np_best_streak';
   static const _kHaptics = 'np_haptics';
+  static const _kSound = 'np_sound';
   static const _kHide1020 = 'np_hide_1020';
   static const _kBadges = 'np_badges';
   static const _kMasteryPrefix = 'np_mastery_';
@@ -68,6 +70,7 @@ class GameState extends ChangeNotifier {
   int _bestBlitzScore = 0;
   String? _lastDailyDate;
   bool _hapticsEnabled = true;
+  bool _soundEnabled = true;
   bool _hide1020Labels = false;
   bool _legalAccepted = false;
   bool _isMinorProtected = false;
@@ -114,6 +117,7 @@ class GameState extends ChangeNotifier {
   int get bestBlitzScore => _bestBlitzScore;
   bool get isDailyCompletedToday => _lastDailyDate == _todayIso();
   bool get hapticsEnabled => _hapticsEnabled;
+  bool get soundEnabled => _soundEnabled;
   bool get hide1020Labels => _hide1020Labels;
   bool get legalAccepted => _legalAccepted;
   bool get isMinorProtected => _isMinorProtected;
@@ -241,6 +245,8 @@ class GameState extends ChangeNotifier {
     _bestBlitzScore = _prefs?.getInt(_kBestBlitzScore) ?? 0;
     _lastDailyDate = _prefs?.getString(_kLastDailyDate);
     _hapticsEnabled = _prefs?.getBool(_kHaptics) ?? true;
+    _soundEnabled = _prefs?.getBool(_kSound) ?? true;
+    SoundService.instance.setEnabled(_soundEnabled);
     _hide1020Labels = _prefs?.getBool(_kHide1020) ?? false;
     _legalAccepted = _prefs?.getBool(_kLegalAccepted) ?? false;
     _isMinorProtected = _prefs?.getBool(_kMinorProtected) ?? false;
@@ -321,6 +327,16 @@ class GameState extends ChangeNotifier {
   Future<void> setHapticsEnabled(bool value) async {
     _hapticsEnabled = value;
     await _prefs?.setBool(_kHaptics, value);
+    notifyListeners();
+  }
+
+  Future<void> setSoundEnabled(bool value) async {
+    _soundEnabled = value;
+    SoundService.instance.setEnabled(value);
+    await _prefs?.setBool(_kSound, value);
+    if (value) {
+      SoundService.instance.playCorrect();
+    }
     notifyListeners();
   }
 

@@ -99,6 +99,24 @@ class SettingsScreen extends StatelessWidget {
           child: Column(
             children: [
               SwitchListTile(
+                key: const Key('settings_sound_switch'),
+                value: gameState.soundEnabled,
+                onChanged: gameState.setSoundEnabled,
+                activeThumbColor: AppColors.phosphorGreen,
+                title: Text(
+                  l10n.tr('settings_sound'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  l10n.tr('settings_sound_desc'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+              SwitchListTile(
                 value: gameState.hapticsEnabled,
                 onChanged: gameState.setHapticsEnabled,
                 activeThumbColor: AppColors.teal,

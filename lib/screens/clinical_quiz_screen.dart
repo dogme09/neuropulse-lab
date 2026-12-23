@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../l10n/app_localizations.dart';
 import '../models/clinical_models.dart';
 import '../services/ad_service.dart';
+import '../services/sound_service.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/neuro_waveform_canvas.dart';
@@ -81,6 +82,7 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
   Future<void> _unlockHint() async {
     if (_hintRevealed || _answered) return;
     if (_freeHintsLeft > 0) {
+      SoundService.instance.playClick();
       setState(() {
         _freeHintsLeft--;
         _hintRevealed = true;
@@ -90,6 +92,7 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
 
     final rewarded = await AdService.instance.showRewardedAd(context);
     if (rewarded && mounted) {
+      SoundService.instance.playLifeline();
       setState(() => _hintRevealed = true);
     }
   }
@@ -103,6 +106,7 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
       granted = await AdService.instance.showRewardedAd(context);
     }
     if (granted && mounted) {
+      SoundService.instance.playLifeline();
       final wrongIndices = List<int>.generate(
         _current.shuffledOptionKeys.length,
         (i) => i,
@@ -117,6 +121,12 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
   Future<void> _selectOption(int idx) async {
     if (_answered) return;
     final isCorrect = idx == _current.correctShuffledIndex;
+
+    if (isCorrect) {
+      SoundService.instance.playCorrect(fever: _streak + 1 >= 3);
+    } else {
+      SoundService.instance.playWrong();
+    }
 
     if (widget.gameState.hapticsEnabled) {
       if (isCorrect) {

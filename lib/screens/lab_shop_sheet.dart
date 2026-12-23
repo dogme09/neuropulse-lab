@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import '../services/ad_service.dart';
+import '../services/sound_service.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
 
@@ -107,6 +108,7 @@ class LabShopSheet extends StatelessWidget {
                     onBuy: () async {
                       final ok = await gameState.buyStreakFreeze();
                       if (ok && context.mounted) {
+                        SoundService.instance.playCoin();
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(content: Text(l10n.tr('shop_bought_toast'))),
                         );
@@ -129,6 +131,7 @@ class LabShopSheet extends StatelessWidget {
                     onBuy: () async {
                       final ok = await gameState.buyXpBooster();
                       if (ok && context.mounted) {
+                        SoundService.instance.playCoin();
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(content: Text(l10n.tr('shop_bought_toast'))),
                         );
@@ -150,6 +153,7 @@ class LabShopSheet extends StatelessWidget {
                     onBuy: () async {
                       final ok = await gameState.buyFiftyFiftyPack();
                       if (ok && context.mounted) {
+                        SoundService.instance.playCoin();
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(content: Text(l10n.tr('shop_bought_toast'))),
                         );
@@ -172,6 +176,7 @@ class LabShopSheet extends StatelessWidget {
                     onBuy: () async {
                       final ok = await gameState.buyHeartRefillWithCoins();
                       if (ok && context.mounted) {
+                        SoundService.instance.playCoin();
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(content: Text(l10n.tr('shop_bought_toast'))),
                         );
@@ -189,6 +194,7 @@ class LabShopSheet extends StatelessWidget {
                             await AdService.instance.showRewardedAd(context);
                         if (earned) {
                           await gameState.grantCoinChestFromAd();
+                          SoundService.instance.playCoin();
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(

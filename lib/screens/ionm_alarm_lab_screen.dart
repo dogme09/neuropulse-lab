@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../l10n/app_localizations.dart';
 import '../models/clinical_models.dart';
 import '../services/ad_service.dart';
+import '../services/sound_service.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
 import 'shift_summary_screen.dart';
@@ -211,6 +212,12 @@ class _IonmAlarmLabScreenState extends State<IonmAlarmLabScreen>
     final isCorrect = shuffledIdx == _correctShuffledIdx;
     final l10n = AppLocalizations.of(context);
 
+    if (isCorrect) {
+      SoundService.instance.playCorrect(fever: _streak + 1 >= 3);
+    } else {
+      SoundService.instance.playAlarm();
+    }
+
     if (widget.gameState.hapticsEnabled) {
       if (isCorrect) {
         HapticFeedback.lightImpact();
@@ -247,6 +254,7 @@ class _IonmAlarmLabScreenState extends State<IonmAlarmLabScreen>
     if (_hintShown || _answered) return;
     final earned = await AdService.instance.showRewardedAd(context);
     if (earned && mounted) {
+      SoundService.instance.playLifeline();
       setState(() => _hintShown = true);
     }
   }
@@ -262,6 +270,11 @@ class _IonmAlarmLabScreenState extends State<IonmAlarmLabScreen>
       _answered = false;
       _hintShown = false;
     });
+    if (_current.redAlarm) {
+      SoundService.instance.playAlarm();
+    } else {
+      SoundService.instance.playClick();
+    }
   }
 
   Future<void> _finishLab() async {

@@ -346,10 +346,15 @@
 3. **Quiz Lifelines & Combo Fever Mode (`ClinicalQuizScreen`):**
    - Upgraded **`50:50` Lifeline** to consume stored kits or 25 NP Coins immediately (with optional Rewarded Ad fallback), plus **Combo Fever (`FEVER 2.5× 🔥`)** flame styling at streak ≥ 3 and live **`2× XP`** booster indicators across **1,007 localized keys (`EN` / `TR` / `DE`)**.
 
+---
 
+## 21. Phase 14 Expansion Plan (v2.3 — Real Recorded CC0 1.0 Audio Effects System) — ✅ Completed
 
-
-
-
-
-
+1. **8 Real Pre-Recorded CC0 1.0 Audio Files (`assets/audio/*.mp3`, 68 KB total, zero procedural/code synthesis):**
+   - Bundled universal Android + Web `.mp3` studio recordings from Kenney, Freesound, and OpenGameArt under Public Domain **CC0 1.0** (`assets/audio/ATTRIBUTION.md`) for zero Google Play copyright risk:
+     - `sfx_click.mp3` (UI tap), `sfx_correct.mp3` (clinical confirmation chime), `sfx_wrong.mp3` (soft error thud), `sfx_fever.mp3` (Combo Fever streak power-up), `sfx_coin.mp3` (NP Coin chime), `sfx_victory.mp3` (Shift / Patient Case completion fanfare), `sfx_lifeline.mp3` (50:50 lifeline / OR cue), and `sfx_alarm.mp3` (IONM OR alarm & ICU Blitz 10s warning).
+2. **Cross-Platform `SoundService` (`lib/services/sound_service.dart` + `audioplayers ^6.1.0`):**
+   - 2-player round-robin `AudioPlayer` pool (`PlayerMode.lowLatency` on Android, `PlayerMode.mediaPlayer` on Web) with graceful headless-test and browser-autoplay safety.
+   - Persisted `GameState.soundEnabled` preference and live **`Real Audio Effects (CC0)`** toggle in `SettingsScreen` (`EN` / `TR` / `DE` — **1,009 canonical keys**).
+3. **Full Gameplay & Lab Audio Integration:**
+   - Wired authentic sound cues across `ClinicalQuizScreen`, `TenTwentyGameScreen`, `PatientCaseSimScreen`, `IonmAlarmLabScreen`, `PsgStagingLabScreen`, `BlitzShiftScreen`, `LabShopSheet`, and `ShiftSummaryScreen`.

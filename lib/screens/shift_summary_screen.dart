@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import '../models/clinical_models.dart';
 import '../services/ad_service.dart';
+import '../services/sound_service.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
 import 'clinical_quiz_screen.dart';
@@ -55,6 +56,7 @@ class _ShiftSummaryScreenState extends State<ShiftSummaryScreen> {
   void initState() {
     super.initState();
     _displayedXp = widget.earnedXp;
+    SoundService.instance.playVictory();
   }
 
   double get _accuracyPct => widget.totalQuestions == 0

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import '../models/clinical_models.dart';
 import '../services/ad_service.dart';
+import '../services/sound_service.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
 import 'shift_summary_screen.dart';
@@ -157,6 +158,12 @@ class _PsgStagingLabScreenState extends State<PsgStagingLabScreen>
   void _selectStage(PsgSleepStage picked, AppLocalizations l10n) {
     if (_answered) return;
     final isCorrect = picked == _current.stage;
+
+    if (isCorrect) {
+      SoundService.instance.playCorrect(fever: _streak + 1 >= 3);
+    } else {
+      SoundService.instance.playWrong();
+    }
 
     if (widget.gameState.hapticsEnabled) {
       isCorrect ? HapticFeedback.lightImpact() : HapticFeedback.heavyImpact();

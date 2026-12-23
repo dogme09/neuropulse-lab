@@ -19,9 +19,11 @@ import 'package:neuropulse_lab/screens/montage_lab_screen.dart';
 import 'package:neuropulse_lab/screens/ncs_lab_screen.dart';
 import 'package:neuropulse_lab/screens/patient_case_sim_screen.dart';
 import 'package:neuropulse_lab/screens/psg_staging_lab_screen.dart';
+import 'package:neuropulse_lab/screens/settings_screen.dart';
 import 'package:neuropulse_lab/screens/shift_summary_screen.dart';
 import 'package:neuropulse_lab/screens/ten_twenty_game_screen.dart';
 import 'package:neuropulse_lab/services/firebase_cloud_service.dart';
+import 'package:neuropulse_lab/services/sound_service.dart';
 import 'package:neuropulse_lab/state/game_state.dart';
 import 'package:neuropulse_lab/widgets/neuro_waveform_canvas.dart';
 
@@ -1146,6 +1148,75 @@ void main() {
 
       expect(find.text('Patient Workup Complete!'), findsOneWidget);
       expect(state.caseStarsFor('pcase_1'), 3);
+    });
+
+    testWidgets(
+        'Real CC0 audio assets load from bundle and SettingsScreen toggles SoundService cleanly',
+        (tester) async {
+      // Verify all 8 real CC0 recorded MP3 files exist and are non-empty in asset bundle
+      await tester.runAsync(() async {
+        for (final cue in SoundCue.values) {
+          final data = await rootBundle.load('assets/${cue.assetPath}');
+          expect(
+            data.lengthInBytes,
+            greaterThan(1000),
+            reason: 'Expected real recorded audio bytes for ${cue.assetPath}',
+          );
+        }
+      });
+
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      expect(state.soundEnabled, isTrue);
+      expect(SoundService.instance.enabled, isTrue);
+
+      SoundService.instance.lastPlayedCue = null;
+      await SoundService.instance.play(SoundCue.coin);
+      expect(SoundService.instance.lastPlayedCue, SoundCue.coin);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: Scaffold(
+            body: ListenableBuilder(
+              listenable: state,
+              builder: (_, _) => SettingsScreen(gameState: state),
+            ),
+          ),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      final soundSwitch = find.byKey(const Key('settings_sound_switch'));
+      await tester.ensureVisible(soundSwitch);
+      await tester.pumpAndSettle();
+      expect(find.text('Real Audio Effects (CC0)'), findsOneWidget);
+
+      // Toggle OFF -> persists to GameState and suppresses SoundService playback
+      await tester.tap(soundSwitch);
+      await tester.pumpAndSettle();
+      expect(state.soundEnabled, isFalse);
+      expect(SoundService.instance.enabled, isFalse);
+
+      SoundService.instance.lastPlayedCue = null;
+      await SoundService.instance.play(SoundCue.victory);
+      expect(SoundService.instance.lastPlayedCue, isNull);
+
+      // Toggle back ON -> re-enables SoundService
+      await tester.tap(soundSwitch);
+      await tester.pumpAndSettle();
+      expect(state.soundEnabled, isTrue);
+      expect(SoundService.instance.enabled, isTrue);
     });
   });
 }
