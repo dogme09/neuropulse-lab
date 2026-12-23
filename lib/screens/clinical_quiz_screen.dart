@@ -94,11 +94,15 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
     }
   }
 
-  /// Policy-safe opt-in Rewarded Ad helper: removes 2 incorrect clinical options.
+  /// Clinical 50:50 Lifeline: consumes 1 stored kit or 25 NP Coins first,
+  /// with optional policy-safe Rewarded Ad fallback when depleted.
   Future<void> _useFiftyFifty() async {
     if (_answered || _eliminatedOptions.isNotEmpty) return;
-    final rewarded = await AdService.instance.showRewardedAd(context);
-    if (rewarded && mounted) {
+    bool granted = await widget.gameState.consumeFiftyFifty();
+    if (!granted && mounted) {
+      granted = await AdService.instance.showRewardedAd(context);
+    }
+    if (granted && mounted) {
       final wrongIndices = List<int>.generate(
         _current.shuffledOptionKeys.length,
         (i) => i,
@@ -266,8 +270,27 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
           appBar: AppBar(
             title: Text(l10n.tr(_titleKeyFor(widget.module))),
             actions: [
+              // NP Coins counter
               Padding(
-                padding: const EdgeInsets.only(right: 16),
+                padding: const EdgeInsets.only(right: 10),
+                child: Row(
+                  children: [
+                    const Icon(Icons.monetization_on_rounded,
+                        color: AppColors.gold, size: 17),
+                    const SizedBox(width: 3),
+                    Text(
+                      '${widget.gameState.clinicalCoins}',
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.gold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(right: 14),
                 child: Row(
                   children: [
                     const Icon(Icons.favorite,
@@ -289,7 +312,7 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
               children: [
-                // Shift progress bar
+                // Shift progress bar + Combo Fever & Active 2x XP Booster
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -309,28 +332,80 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: AppColors.amber.withValues(alpha: 0.16),
+                          color: (_streak >= 3
+                                  ? AppColors.coral
+                                  : AppColors.amber)
+                              .withValues(alpha: 0.18),
                           borderRadius: BorderRadius.circular(8),
+                          border: _streak >= 3
+                              ? Border.all(
+                                  color: AppColors.coral.withValues(alpha: 0.7),
+                                )
+                              : null,
                         ),
-                        child: Text(
-                          l10n.tr('game_streak', {
-                            'mult': _comboMultiplier.toStringAsFixed(1),
-                          }),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (_streak >= 3) ...[
+                              const Icon(Icons.local_fire_department_rounded,
+                                  size: 13, color: AppColors.coral),
+                              const SizedBox(width: 3),
+                            ],
+                            Text(
+                              _streak >= 3
+                                  ? l10n.tr('game_fever_streak', {
+                                      'mult':
+                                          _comboMultiplier.toStringAsFixed(1),
+                                    })
+                                  : l10n.tr('game_streak', {
+                                      'mult':
+                                          _comboMultiplier.toStringAsFixed(1),
+                                    }),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: _streak >= 3
+                                    ? AppColors.coral
+                                    : AppColors.amber,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (widget.gameState.hasActiveXpBooster) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: AppColors.phosphorGreen
+                                  .withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: const Text(
+                              '2× XP',
+                              style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 10,
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.phosphorGreen,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Text(
+                          '+$_xpEarned XP',
                           style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.amber,
+                            fontFamily: 'monospace',
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.teal,
+                            fontSize: 13,
                           ),
                         ),
-                      ),
-                    Text(
-                      '+$_xpEarned XP',
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.teal,
-                        fontSize: 13,
-                      ),
+                      ],
                     ),
                   ],
                 ),
@@ -340,8 +415,9 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
                   child: LinearProgressIndicator(
                     value: (_index + (_answered ? 1 : 0)) / _questions.length,
                     backgroundColor: AppColors.surfaceElevated,
-                    valueColor:
-                        const AlwaysStoppedAnimation<Color>(AppColors.teal),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      _streak >= 3 ? AppColors.coral : AppColors.teal,
+                    ),
                     minHeight: 6,
                   ),
                 ),
@@ -412,11 +488,17 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
                           children: [
                             if (_eliminatedOptions.isEmpty)
                               TextButton.icon(
+                                key: const Key('quiz_fifty_fifty_btn'),
                                 onPressed: _useFiftyFifty,
                                 icon: const Icon(Icons.filter_2_rounded,
                                     size: 16, color: AppColors.cyan),
                                 label: Text(
-                                  l10n.tr('game_fifty_fifty_ad'),
+                                  widget.gameState.fiftyFiftyCount > 0
+                                      ? '50:50 (${widget.gameState.fiftyFiftyCount})'
+                                      : (widget.gameState.clinicalCoins >=
+                                              GameState.costDirectFiftyFifty
+                                          ? '50:50 (${GameState.costDirectFiftyFifty})'
+                                          : l10n.tr('game_fifty_fifty_ad')),
                                   style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,

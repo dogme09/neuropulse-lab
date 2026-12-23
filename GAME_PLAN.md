@@ -333,6 +333,20 @@
 3. **Atlas Expansion (+4 Live-Waveform Clinical Reference Categories):**
    - Added **IONM**, **Autonomic & Cranial Reflexes**, **Vestibular VNG/ENG & MSLT**, and **SFEMG, TMS & Neonatal EEG** with 11 embedded live waveform monitors across **EN / TR / DE (887 canonical keys)**.
 
+---
+
+## 20. Phase 13 Expansion Plan (v2.2 — Gamified Core Loop Inspired by Duolingo, Full Code & Trivia Crack) — ✅ Completed
+
+1. **Clinical Coins Economy (`NP Coins`), Streak Freeze Shields, 2× XP Boosters & 5 Competitive Leagues (`GameState` + `LabShopSheet`):**
+   - Players earn **NP Coins (`🪙`)** from shifts, ICU Blitz, Daily Shifts, Supply Drops, and Patient Case workups (plus an optional **+50 NP Coins** Rewarded Ad Chest).
+   - **Lab Supply Shop (`LabShopSheet`)** accessible from the Home AppBar Coins pill lets players buy **Streak Freeze Shields** (auto-protects a 1-day missed Daily Streak), **2× XP Shift Boosters**, **50:50 Clinical Filter Packs (×3)**, and **Full Heart Refills**.
+   - **5 Competitive ENP League Tiers** (`Bronze → Silver → Gold → Platinum → Diamond Chief League`) displayed on the Home Hub status strip.
+2. **3-Stage Hospital Patient Case Simulator (`PatientCaseSimScreen` — Full Code / Prognosis Style):**
+   - 5 unfolding clinical storylines (Pediatric Absence EEG, Carpal Tunnel NCS, Severe OSA PSG, Myasthenia Gravis RNS/SFEMG, Vestibular Schwannoma BAEP/IONM) with **Diagnostic Stability (`100%` HP bar)**, embedded live `NeuroWaveformMonitor` stages, **1–3 Star Ratings (`★★★`)**, **+XP/+Coins**, and the **13th Career Badge (`badge_case_master`)**.
+3. **Quiz Lifelines & Combo Fever Mode (`ClinicalQuizScreen`):**
+   - Upgraded **`50:50` Lifeline** to consume stored kits or 25 NP Coins immediately (with optional Rewarded Ad fallback), plus **Combo Fever (`FEVER 2.5× 🔥`)** flame styling at streak ≥ 3 and live **`2× XP`** booster indicators across **1,007 localized keys (`EN` / `TR` / `DE`)**.
+
+
 
 
 

@@ -36,6 +36,8 @@ class CareerScreen extends StatelessWidget {
         Icons.waves_rounded, AppColors.gold),
     _BadgeDef('badge_or_guardian', 'badge_or_guardian_t', 'badge_or_guardian_d',
         Icons.monitor_heart_rounded, AppColors.coral),
+    _BadgeDef('badge_case_master', 'badge_case_master_t', 'badge_case_master_d',
+        Icons.local_hospital_rounded, AppColors.gold),
   ];
 
   @override

@@ -12,11 +12,13 @@ import 'career_screen.dart';
 import 'clinical_quiz_screen.dart';
 import 'filter_sandbox_screen.dart';
 import 'ionm_alarm_lab_screen.dart';
+import 'lab_shop_sheet.dart';
 import 'leaderboard_screen.dart';
 import 'legal_compliance_screen.dart';
 import 'mistake_review_screen.dart';
 import 'montage_lab_screen.dart';
 import 'ncs_lab_screen.dart';
+import 'patient_case_sim_screen.dart';
 import 'psg_staging_lab_screen.dart';
 import 'settings_screen.dart';
 import 'ten_twenty_game_screen.dart';
@@ -232,6 +234,39 @@ class _HomeShellState extends State<HomeShell> {
           ],
         ),
         actions: [
+          // NP Coins pill (tap to open Lab Supply Shop)
+          GestureDetector(
+            key: const Key('home_coins_pill'),
+            onTap: () => LabShopSheet.open(context, widget.gameState),
+            child: Container(
+              margin: const EdgeInsets.symmetric(vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.gold.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: AppColors.gold.withValues(alpha: 0.55),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.monetization_on_rounded,
+                      color: AppColors.gold, size: 15),
+                  const SizedBox(width: 3),
+                  Text(
+                    '${widget.gameState.clinicalCoins}',
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.gold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
           // Hearts pill (tap to refill via Rewarded Ad when < 5)
           GestureDetector(
             onTap: widget.gameState.hearts < GameState.maxHearts
@@ -239,7 +274,7 @@ class _HomeShellState extends State<HomeShell> {
                 : null,
             child: Container(
               margin: const EdgeInsets.symmetric(vertical: 10),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
               decoration: BoxDecoration(
                 color: AppColors.surface,
                 borderRadius: BorderRadius.circular(12),
@@ -270,16 +305,16 @@ class _HomeShellState extends State<HomeShell> {
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          // Quick EN / TR language toggle button
+          const SizedBox(width: 6),
+          // Quick EN / TR / DE language toggle button
           Padding(
-            padding: const EdgeInsets.only(right: 12),
+            padding: const EdgeInsets.only(right: 10),
             child: InkWell(
               onTap: _toggleQuickLanguage,
               borderRadius: BorderRadius.circular(10),
               child: Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
                 decoration: BoxDecoration(
                   color: AppColors.teal.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(10),
@@ -348,7 +383,7 @@ class _HomeShellState extends State<HomeShell> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
       children: [
-        // Technician Status Header Card
+        // Technician Status, Clinical League & Active Boosters Card
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -356,76 +391,189 @@ class _HomeShellState extends State<HomeShell> {
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: AppColors.border),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.tr('home_welcome'),
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.teal,
-                        letterSpacing: 0.6,
-                      ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.tr('home_welcome'),
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.teal,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          l10n.tr(widget.gameState.rankTitleKey),
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(5),
+                          child: LinearProgressIndicator(
+                            value: widget.gameState.rankProgress,
+                            minHeight: 6,
+                            backgroundColor: AppColors.bg,
+                            valueColor: const AlwaysStoppedAnimation<Color>(
+                                AppColors.phosphorGreen),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      l10n.tr(widget.gameState.rankTitleKey),
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                      ),
+                  ),
+                  const SizedBox(width: 14),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppColors.bg,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.border),
                     ),
-                    const SizedBox(height: 6),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(5),
-                      child: LinearProgressIndicator(
-                        value: widget.gameState.rankProgress,
-                        minHeight: 6,
-                        backgroundColor: AppColors.bg,
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                            AppColors.phosphorGreen),
-                      ),
+                    child: Column(
+                      children: [
+                        Text(
+                          l10n.tr('home_xp_label',
+                              {'xp': '${widget.gameState.totalXp}'}),
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.teal,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          l10n.tr('home_streak_label',
+                              {'streak': '${widget.gameState.bestStreak}'}),
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 14),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: AppColors.bg,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      l10n.tr('home_xp_label',
-                          {'xp': '${widget.gameState.totalXp}'}),
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.teal,
+              const SizedBox(height: 10),
+              // Competitive League Tier + Streak Freeze + 2x XP Booster micro-strip
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: AppColors.gold.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                          color: AppColors.gold.withValues(alpha: 0.45)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.shield_rounded,
+                            size: 13, color: AppColors.gold),
+                        const SizedBox(width: 4),
+                        Text(
+                          l10n.tr(widget.gameState.leagueTitleKey),
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.gold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (widget.gameState.streakFreezes > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: AppColors.cyan.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.ac_unit_rounded,
+                              size: 12, color: AppColors.cyan),
+                          const SizedBox(width: 3),
+                          Text(
+                            '${widget.gameState.streakFreezes}',
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.cyan,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      l10n.tr('home_streak_label',
-                          {'streak': '${widget.gameState.bestStreak}'}),
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        color: AppColors.textSecondary,
+                  if (widget.gameState.hasActiveXpBooster)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: AppColors.phosphorGreen.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '2× XP (${widget.gameState.xpBoostShiftsLeft})',
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.phosphorGreen,
+                        ),
                       ),
                     ),
-                  ],
-                ),
+                  InkWell(
+                    onTap: () => LabShopSheet.open(context, widget.gameState),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceElevated,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.storefront_rounded,
+                              size: 12, color: AppColors.teal),
+                          const SizedBox(width: 4),
+                          Text(
+                            l10n.tr('shop_open_btn'),
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.teal,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -648,6 +796,21 @@ class _HomeShellState extends State<HomeShell> {
                     icon: const Icon(Icons.monitor_heart_rounded,
                         size: 18, color: AppColors.coral),
                     label: Text(l10n.tr('ionm_lab_open_btn')),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              PatientCaseSimScreen(gameState: widget.gameState),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.local_hospital_rounded,
+                        size: 18, color: AppColors.gold),
+                    label: Text(
+                      '${l10n.tr('casesim_open_btn')} (${widget.gameState.totalCaseStars}★)',
+                    ),
                   ),
                   OutlinedButton.icon(
                     onPressed: () {

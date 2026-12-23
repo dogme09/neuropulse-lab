@@ -31,6 +31,27 @@ class GameState extends ChangeNotifier {
   static const _kQuestBonusClaimed = 'np_q_claimed';
   static const _kMistakes = 'np_mistakes';
   static const _kMistakesCleared = 'np_mistakes_cleared';
+  static const _kCoins = 'np_coins';
+  static const _kStreakFreezes = 'np_streak_freezes';
+  static const _kXpBoostShifts = 'np_xp_boost_shifts';
+  static const _kFiftyFifty = 'np_fifty_fifty';
+  static const _kCaseStarPrefix = 'np_case_star_';
+
+  static const int maxStreakFreezes = 3;
+  static const int costStreakFreeze = 50;
+  static const int costXpBooster = 40;
+  static const int costFiftyFiftyPack = 45;
+  static const int costHeartRefill = 35;
+  static const int costDirectFiftyFifty = 25;
+  static const int adCoinChestReward = 50;
+
+  static const List<String> patientCaseIds = [
+    'pcase_1',
+    'pcase_2',
+    'pcase_3',
+    'pcase_4',
+    'pcase_5',
+  ];
 
   static const Duration supplyDropCooldown = Duration(hours: 4);
 
@@ -59,6 +80,10 @@ class GameState extends ChangeNotifier {
   bool _questLabDone = false;
   bool _questBonusClaimed = false;
   int _mistakesClearedCount = 0;
+  int _clinicalCoins = 60; // Welcome starter coins for 50:50 & Lab Shop
+  int _streakFreezes = 0;
+  int _xpBoostShiftsLeft = 0;
+  int _fiftyFiftyCount = 2; // 2 free starter 50:50 lifeline kits
 
   final Map<String, int> _moduleMastery = {
     GameModuleId.tenTwenty.storageKey: 0,
@@ -66,6 +91,10 @@ class GameState extends ChangeNotifier {
     GameModuleId.emgNcs.storageKey: 0,
     GameModuleId.psgSafety.storageKey: 0,
     GameModuleId.epIonm.storageKey: 0,
+  };
+
+  final Map<String, int> _caseStars = {
+    for (final id in patientCaseIds) id: 0,
   };
 
   final Set<String> _unlockedBadges = {};
@@ -109,6 +138,15 @@ class GameState extends ChangeNotifier {
   Set<String> get unlockedBadges => Set.unmodifiable(_unlockedBadges);
   List<String> get mistakeQuestionIds => List.unmodifiable(_mistakeIds);
   int get mistakesClearedCount => _mistakesClearedCount;
+  int get clinicalCoins => _clinicalCoins;
+  int get streakFreezes => _streakFreezes;
+  int get xpBoostShiftsLeft => _xpBoostShiftsLeft;
+  bool get hasActiveXpBooster => _xpBoostShiftsLeft > 0;
+  int get fiftyFiftyCount => _fiftyFiftyCount;
+  int caseStarsFor(String caseId) => _caseStars[caseId] ?? 0;
+  int get totalCaseStars =>
+      _caseStars.values.fold<int>(0, (sum, s) => sum + s);
+  int get maxTotalCaseStars => patientCaseIds.length * 3;
 
   static String _dateIso(DateTime dt) =>
       '${dt.year.toString().padLeft(4, '0')}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
@@ -166,6 +204,30 @@ class GameState extends ChangeNotifier {
     return ((_totalXp - start) / (end - start)).clamp(0.0, 1.0);
   }
 
+  /// Competitive ENP League Tiers (Duolingo-inspired): Bronze → Silver → Gold → Platinum → Diamond
+  static const List<int> leagueThresholds = [0, 400, 1000, 2200, 4500];
+
+  int get leagueIndex {
+    for (int i = leagueThresholds.length - 1; i >= 0; i--) {
+      if (_totalXp >= leagueThresholds[i]) return i;
+    }
+    return 0;
+  }
+
+  String get leagueTitleKey => 'league_${leagueIndex + 1}';
+
+  int? get xpToNextLeague {
+    if (leagueIndex >= leagueThresholds.length - 1) return null;
+    return leagueThresholds[leagueIndex + 1] - _totalXp;
+  }
+
+  double get leagueProgress {
+    if (leagueIndex >= leagueThresholds.length - 1) return 1.0;
+    final start = leagueThresholds[leagueIndex];
+    final end = leagueThresholds[leagueIndex + 1];
+    return ((_totalXp - start) / (end - start)).clamp(0.0, 1.0);
+  }
+
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
     _languageCode = _prefs?.getString(_kLang) ?? 'en';
@@ -190,9 +252,18 @@ class GameState extends ChangeNotifier {
     _questLabDone = _prefs?.getBool(_kQuestLabDone) ?? false;
     _questBonusClaimed = _prefs?.getBool(_kQuestBonusClaimed) ?? false;
     _mistakesClearedCount = _prefs?.getInt(_kMistakesCleared) ?? 0;
+    _clinicalCoins = _prefs?.getInt(_kCoins) ?? 60;
+    _streakFreezes =
+        (_prefs?.getInt(_kStreakFreezes) ?? 0).clamp(0, maxStreakFreezes);
+    _xpBoostShiftsLeft = (_prefs?.getInt(_kXpBoostShifts) ?? 0).clamp(0, 5);
+    _fiftyFiftyCount = (_prefs?.getInt(_kFiftyFifty) ?? 2).clamp(0, 99);
 
     for (final key in _moduleMastery.keys) {
       _moduleMastery[key] = _prefs?.getInt('$_kMasteryPrefix$key') ?? 0;
+    }
+
+    for (final id in patientCaseIds) {
+      _caseStars[id] = (_prefs?.getInt('$_kCaseStarPrefix$id') ?? 0).clamp(0, 3);
     }
 
     final savedBadges = _prefs?.getStringList(_kBadges) ?? [];
@@ -230,9 +301,11 @@ class GameState extends ChangeNotifier {
   Future<void> claimSupplyDrop() async {
     _lastSupplyDropMs = DateTime.now().millisecondsSinceEpoch;
     _totalXp += 100;
+    _clinicalCoins += 50;
     _hearts = maxHearts;
     await _prefs?.setInt(_kLastSupplyDrop, _lastSupplyDropMs);
     await _prefs?.setInt(_kXp, _totalXp);
+    await _prefs?.setInt(_kCoins, _clinicalCoins);
     await _prefs?.setInt(_kHearts, _hearts);
     notifyListeners();
     onProgressChanged?.call();
@@ -288,21 +361,41 @@ class GameState extends ChangeNotifier {
     required int sessionBestStreak,
     DateTime? nowOverride,
   }) async {
-    _totalXp += earnedXp;
+    int effectiveXp = earnedXp;
+    if (_xpBoostShiftsLeft > 0) {
+      effectiveXp = earnedXp * 2;
+      _xpBoostShiftsLeft = max(0, _xpBoostShiftsLeft - 1);
+      await _prefs?.setInt(_kXpBoostShifts, _xpBoostShiftsLeft);
+    }
+
+    final earnedCoins = (correctAnswers * 5) + (totalQuestions > 0 ? 15 : 0);
+    _totalXp += effectiveXp;
+    _clinicalCoins += earnedCoins;
     _casesSolved += totalQuestions;
     _casesCorrect += correctAnswers;
     _shiftsCompleted += 1;
     _bestStreak = max(_bestStreak, sessionBestStreak);
 
-    // Handle Daily Clinical Shift streak & +100 XP bonus
+    // Handle Daily Clinical Shift streak, auto Streak Freeze shield & +100 XP bonus
     if (module == GameModuleId.dailyChallenge) {
       final now = nowOverride ?? DateTime.now();
       final today = _todayIso(now);
       final yesterday = _dateIso(now.subtract(const Duration(days: 1)));
+      final twoDaysAgo = _dateIso(now.subtract(const Duration(days: 2)));
       if (_lastDailyDate != today) {
-        _dailyStreak = (_lastDailyDate == yesterday) ? _dailyStreak + 1 : 1;
+        if (_lastDailyDate == yesterday) {
+          _dailyStreak += 1;
+        } else if (_lastDailyDate == twoDaysAgo && _streakFreezes > 0) {
+          // Duolingo-style Streak Freeze automatically saves a 1-day gap!
+          _streakFreezes -= 1;
+          _dailyStreak += 1;
+          await _prefs?.setInt(_kStreakFreezes, _streakFreezes);
+        } else {
+          _dailyStreak = 1;
+        }
         _lastDailyDate = today;
         _totalXp += 100;
+        _clinicalCoins += 25;
         await _prefs?.setInt(_kDailyStreak, _dailyStreak);
         await _prefs?.setString(_kLastDailyDate, today);
       }
@@ -351,6 +444,7 @@ class GameState extends ChangeNotifier {
     }
 
     await _prefs?.setInt(_kXp, _totalXp);
+    await _prefs?.setInt(_kCoins, _clinicalCoins);
     await _prefs?.setInt(_kHearts, _hearts);
     await _prefs?.setInt(_kSolved, _casesSolved);
     await _prefs?.setInt(_kCorrect, _casesCorrect);
@@ -385,6 +479,7 @@ class GameState extends ChangeNotifier {
   }) async {
     _bestBlitzScore = max(_bestBlitzScore, score);
     _totalXp += max(20, score ~/ 2);
+    _clinicalCoins += max(10, (correct * 4) + (score >= 250 ? 20 : 0));
     _casesSolved += solved;
     _casesCorrect += correct;
     _shiftsCompleted += 1;
@@ -395,6 +490,7 @@ class GameState extends ChangeNotifier {
     }
     await _prefs?.setInt(_kBestBlitzScore, _bestBlitzScore);
     await _prefs?.setInt(_kXp, _totalXp);
+    await _prefs?.setInt(_kCoins, _clinicalCoins);
     await _prefs?.setInt(_kSolved, _casesSolved);
     await _prefs?.setInt(_kCorrect, _casesCorrect);
     await _prefs?.setInt(_kShifts, _shiftsCompleted);
@@ -596,6 +692,122 @@ class GameState extends ChangeNotifier {
     }
   }
 
+  Future<bool> buyStreakFreeze() async {
+    if (_clinicalCoins < costStreakFreeze ||
+        _streakFreezes >= maxStreakFreezes) {
+      return false;
+    }
+    _clinicalCoins -= costStreakFreeze;
+    _streakFreezes += 1;
+    await _prefs?.setInt(_kCoins, _clinicalCoins);
+    await _prefs?.setInt(_kStreakFreezes, _streakFreezes);
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> buyXpBooster() async {
+    if (_clinicalCoins < costXpBooster || _xpBoostShiftsLeft >= 5) {
+      return false;
+    }
+    _clinicalCoins -= costXpBooster;
+    _xpBoostShiftsLeft += 1;
+    await _prefs?.setInt(_kCoins, _clinicalCoins);
+    await _prefs?.setInt(_kXpBoostShifts, _xpBoostShiftsLeft);
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> buyFiftyFiftyPack() async {
+    if (_clinicalCoins < costFiftyFiftyPack) return false;
+    _clinicalCoins -= costFiftyFiftyPack;
+    _fiftyFiftyCount = min(99, _fiftyFiftyCount + 3);
+    await _prefs?.setInt(_kCoins, _clinicalCoins);
+    await _prefs?.setInt(_kFiftyFifty, _fiftyFiftyCount);
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> buyHeartRefillWithCoins() async {
+    if (_clinicalCoins < costHeartRefill || _hearts >= maxHearts) {
+      return false;
+    }
+    _clinicalCoins -= costHeartRefill;
+    _hearts = maxHearts;
+    await _prefs?.setInt(_kCoins, _clinicalCoins);
+    await _prefs?.setInt(_kHearts, _hearts);
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> grantCoinChestFromAd() async {
+    _clinicalCoins += adCoinChestReward;
+    await _prefs?.setInt(_kCoins, _clinicalCoins);
+    notifyListeners();
+  }
+
+  /// Uses 1 stored 50:50 lifeline kit, or spends 25 Coins if no kits remain.
+  Future<bool> consumeFiftyFifty() async {
+    if (_fiftyFiftyCount > 0) {
+      _fiftyFiftyCount -= 1;
+      await _prefs?.setInt(_kFiftyFifty, _fiftyFiftyCount);
+      notifyListeners();
+      return true;
+    }
+    if (_clinicalCoins >= costDirectFiftyFifty) {
+      _clinicalCoins -= costDirectFiftyFifty;
+      await _prefs?.setInt(_kCoins, _clinicalCoins);
+      notifyListeners();
+      return true;
+    }
+    return false;
+  }
+
+  /// Records a completed 3-stage Patient Case Simulator workup with 1-3 stars.
+  Future<void> recordPatientCaseResult({
+    required String caseId,
+    required int stars,
+    required int earnedXp,
+    required int earnedCoins,
+  }) async {
+    final clampedStars = stars.clamp(1, 3);
+    final prev = _caseStars[caseId] ?? 0;
+    if (clampedStars > prev) {
+      _caseStars[caseId] = clampedStars;
+      await _prefs?.setInt('$_kCaseStarPrefix$caseId', clampedStars);
+    }
+
+    int effectiveXp = earnedXp;
+    if (_xpBoostShiftsLeft > 0) {
+      effectiveXp = earnedXp * 2;
+      _xpBoostShiftsLeft = max(0, _xpBoostShiftsLeft - 1);
+      await _prefs?.setInt(_kXpBoostShifts, _xpBoostShiftsLeft);
+    }
+
+    _totalXp += effectiveXp;
+    _clinicalCoins += earnedCoins;
+    _shiftsCompleted += 1;
+    _unlockedBadges.add('badge_first_shift');
+    if (totalCaseStars >= 9) {
+      _unlockedBadges.add('badge_case_master');
+    }
+
+    await _prefs?.setInt(_kXp, _totalXp);
+    await _prefs?.setInt(_kCoins, _clinicalCoins);
+    await _prefs?.setInt(_kShifts, _shiftsCompleted);
+    await _prefs?.setStringList(_kBadges, _unlockedBadges.toList());
+
+    _rolloverQuestsIfNeeded();
+    _questShiftDone = true;
+    _questLabDone = true;
+    if (clampedStars >= 2) {
+      _questHighAccDone = true;
+    }
+    await _persistQuests();
+
+    notifyListeners();
+    onProgressChanged?.call();
+  }
+
   Future<void> resetAllProgress() async {
     _totalXp = 0;
     _hearts = maxHearts;
@@ -607,11 +819,19 @@ class GameState extends ChangeNotifier {
     _bestBlitzScore = 0;
     _lastDailyDate = null;
     _mistakesClearedCount = 0;
+    _clinicalCoins = 60;
+    _streakFreezes = 0;
+    _xpBoostShiftsLeft = 0;
+    _fiftyFiftyCount = 2;
     _unlockedBadges.clear();
     _mistakeIds.clear();
     for (final key in _moduleMastery.keys) {
       _moduleMastery[key] = 0;
       await _prefs?.remove('$_kMasteryPrefix$key');
+    }
+    for (final id in patientCaseIds) {
+      _caseStars[id] = 0;
+      await _prefs?.remove('$_kCaseStarPrefix$id');
     }
     await _prefs?.remove(_kXp);
     await _prefs?.remove(_kHearts);
@@ -625,6 +845,10 @@ class GameState extends ChangeNotifier {
     await _prefs?.remove(_kBadges);
     await _prefs?.remove(_kMistakes);
     await _prefs?.remove(_kMistakesCleared);
+    await _prefs?.remove(_kCoins);
+    await _prefs?.remove(_kStreakFreezes);
+    await _prefs?.remove(_kXpBoostShifts);
+    await _prefs?.remove(_kFiftyFifty);
     notifyListeners();
   }
 }

@@ -9,12 +9,15 @@ import 'package:neuropulse_lab/l10n/app_localizations.dart';
 import 'package:neuropulse_lab/main.dart';
 import 'package:neuropulse_lab/models/clinical_models.dart';
 import 'package:neuropulse_lab/screens/career_screen.dart';
+import 'package:neuropulse_lab/screens/clinical_quiz_screen.dart';
 import 'package:neuropulse_lab/screens/filter_sandbox_screen.dart';
 import 'package:neuropulse_lab/screens/ionm_alarm_lab_screen.dart';
+import 'package:neuropulse_lab/screens/lab_shop_sheet.dart';
 import 'package:neuropulse_lab/screens/leaderboard_screen.dart';
 import 'package:neuropulse_lab/screens/mistake_review_screen.dart';
 import 'package:neuropulse_lab/screens/montage_lab_screen.dart';
 import 'package:neuropulse_lab/screens/ncs_lab_screen.dart';
+import 'package:neuropulse_lab/screens/patient_case_sim_screen.dart';
 import 'package:neuropulse_lab/screens/psg_staging_lab_screen.dart';
 import 'package:neuropulse_lab/screens/shift_summary_screen.dart';
 import 'package:neuropulse_lab/screens/ten_twenty_game_screen.dart';
@@ -941,6 +944,208 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text('Clinically Accurate!'), findsOneWidget);
       expect(find.text('Next Case'), findsOneWidget);
+    });
+
+    test(
+        'Coins economy, Streak Freeze auto-save, 2x XP Booster, Leagues & Case Stars work end-to-end',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      expect(state.clinicalCoins, 60);
+      expect(state.fiftyFiftyCount, 2);
+      expect(state.leagueTitleKey, 'league_1');
+
+      // Buy Streak Freeze (50 coins -> 10 coins left)
+      expect(await state.buyStreakFreeze(), isTrue);
+      expect(state.streakFreezes, 1);
+      expect(state.clinicalCoins, 10);
+
+      // Day 1 daily shift builds streak=1 & earns coins
+      final d1 = DateTime(2026, 6, 1, 10, 0);
+      await state.recordShiftResult(
+        module: GameModuleId.dailyChallenge,
+        totalQuestions: 5,
+        correctAnswers: 5,
+        earnedXp: 100,
+        sessionBestStreak: 5,
+        nowOverride: d1,
+      );
+      expect(state.dailyStreak, 1);
+
+      // Skip Day 2, play Day 3 -> Streak Freeze automatically saves streak (1 -> 2)!
+      final d3 = DateTime(2026, 6, 3, 10, 0);
+      await state.recordShiftResult(
+        module: GameModuleId.dailyChallenge,
+        totalQuestions: 5,
+        correctAnswers: 5,
+        earnedXp: 100,
+        sessionBestStreak: 5,
+        nowOverride: d3,
+      );
+      expect(state.dailyStreak, 2);
+      expect(state.streakFreezes, 0);
+
+      // Buy 2x XP Booster (40 coins) and verify next shift doubles XP!
+      expect(await state.buyXpBooster(), isTrue);
+      expect(state.hasActiveXpBooster, isTrue);
+      final xpBefore = state.totalXp;
+      await state.recordShiftResult(
+        module: GameModuleId.eegLab,
+        totalQuestions: 5,
+        correctAnswers: 4,
+        earnedXp: 100,
+        sessionBestStreak: 4,
+      );
+      expect(state.totalXp, xpBefore + 200);
+      expect(state.hasActiveXpBooster, isFalse);
+      // Total XP >= 400 promotes to Silver ENP League (league_2)
+      expect(state.leagueTitleKey, 'league_2');
+
+      // Record 3-star finishes across 3 patient cases (9 stars) -> unlocks badge_case_master
+      for (final id in ['pcase_1', 'pcase_2', 'pcase_3']) {
+        await state.recordPatientCaseResult(
+          caseId: id,
+          stars: 3,
+          earnedXp: 135,
+          earnedCoins: 55,
+        );
+      }
+      expect(state.totalCaseStars, 9);
+      expect(state.unlockedBadges.contains('badge_case_master'), isTrue);
+    });
+
+    testWidgets(
+        'LabShopSheet buys 2x XP Booster and ClinicalQuizScreen 50:50 lifeline consumes starter kit',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: Scaffold(body: LabShopSheet(gameState: state)),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.text('Lab Supply Shop'), findsOneWidget);
+      expect(find.text('2× XP Shift Booster'), findsOneWidget);
+      // Buy 2x XP Shift Booster (cost 40)
+      await tester.tap(find.text('40'));
+      await tester.pumpAndSettle();
+      expect(state.xpBoostShiftsLeft, 1);
+      expect(state.clinicalCoins, 20);
+
+      // Launch ClinicalQuizScreen and verify 2x XP pill + 50:50 kit consumption
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: ClinicalQuizScreen(
+            gameState: state,
+            module: GameModuleId.eegLab,
+          ),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump(const Duration(milliseconds: 120));
+
+      expect(find.text('2× XP'), findsOneWidget);
+      expect(find.byKey(const Key('quiz_fifty_fifty_btn')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('quiz_fifty_fifty_btn')));
+      await tester.pump(const Duration(milliseconds: 80));
+      await tester.tap(find.byKey(const Key('quiz_fifty_fifty_btn')));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(state.fiftyFiftyCount, 1);
+      expect(find.byKey(const Key('quiz_fifty_fifty_btn')), findsNothing);
+    });
+
+    testWidgets(
+        'PatientCaseSimScreen completes Maya 8F 3-stage hospital workup and awards 3 stars',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: PatientCaseSimScreen(gameState: state),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.text('Patient Case Simulator'), findsOneWidget);
+      expect(find.text('Maya, 8F — Classroom Staring Spells'), findsOneWidget);
+
+      await tester.tap(find.text('Maya, 8F — Classroom Staring Spells'));
+      await tester.pumpAndSettle();
+
+      // Stage 1: Order EEG + Hyperventilation
+      const s1Ans =
+          'Routine 10-20 Scalp EEG with 3-minute Hyperventilation (HV) & Photic Stimulation';
+      await tester.ensureVisible(find.text(s1Ans));
+      await tester.tap(find.text(s1Ans));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.text('Proceed to Next Stage'));
+      await tester.pump(const Duration(milliseconds: 150));
+
+      // Stage 2: Read live 3 Hz Spike-and-Wave monitor
+      const s2Ans =
+          'Abrupt Generalized 3 Hz Spike-and-Wave Discharge (Frontal Maximal)';
+      await tester.drag(find.byType(ListView), const Offset(0, -320));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.ensureVisible(find.text(s2Ans));
+      await tester.tap(find.text(s2Ans));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.drag(find.byType(ListView), const Offset(0, -320));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.text('Proceed to Next Stage'));
+      await tester.pump(const Duration(milliseconds: 150));
+
+      // Stage 3: Test responsiveness & annotate video-EEG
+      const s3Ans =
+          'Test responsiveness (call name / give a recall word) & annotate video-EEG';
+      await tester.drag(find.byType(ListView), const Offset(0, -320));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.ensureVisible(find.text(s3Ans));
+      await tester.tap(find.text(s3Ans));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.drag(find.byType(ListView), const Offset(0, -320));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.text('Complete Patient Workup'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Patient Workup Complete!'), findsOneWidget);
+      expect(state.caseStarsFor('pcase_1'), 3);
     });
   });
 }
