@@ -173,7 +173,7 @@
   "settings_confirm": "Sıfırla",
   "settings_about_title": "NeuroPulse Lab Hakkında",
   "settings_about_body": "Kuralgames tarafından elektronörofizyoloji öğrencileri ve klinik teknikerleri için geliştirildi. Yalnızca eğitim simülasyonudur; doğrudan hasta tanısı amacıyla kullanılamaz.",
-  "settings_version": "Sürüm 1.0.0 • Google Play Hazır",
+  "settings_version": "Sürüm 2.0.0 • Google Play Hazır",
 
   "el_fp1_clue": "Sol frontopolar elektrot — göz kırpma artefaktının en belirgin olduğu bölge",
   "el_fp1_pearl": "Fp1, sol tarafta Nasion'un %10 yukarısındadır. Göz kırpmada pozitif kornea yukarı döndüğünden burada büyük yavaş sapma görülür.",
@@ -762,5 +762,11 @@
   "smart_rec_title": "Sıradaki Akıllı Nöbet Önerisi",
   "smart_rec_mistakes_desc": "Hata Defterindeki {count} zayıf vakayı temizleyerek her biri için +25 XP kazan!",
   "smart_rec_module_desc": "Klinik rozetleri açmak için {module} ustalığını artır (şu an %{pct}).",
-  "smart_rec_go_btn": "Hemen Çalış"
+  "smart_rec_go_btn": "Hemen Çalış",
+
+  "lobe_frontal": "Frontal",
+  "lobe_temporal": "Temporal",
+  "lobe_occipital": "Oksipital",
+  "lobe_hemisphere_rule": "Tek=Sol • Çift=Sağ • z=Orta",
+  "career_radar_badge": "4 Eksenli ENF Radarı"
 }

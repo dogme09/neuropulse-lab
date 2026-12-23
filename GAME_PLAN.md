@@ -303,6 +303,21 @@
 3. **`PsgStagingLabScreen` & `MontageLabScreen` (Visbrain / EDFbrowser Pro):**
    - Color-filled AASM sleep hypnogram with glowing coral REM blocks, phosphor-glow 3-channel PSG monitor with `75 µV • 1s` N3 reference scale, and phosphor-glow Double Banana phase reversal monitor.
 
+---
+
+## 18. Phase 11 Expansion Plan (v2.0 — Clinical Precision Workstation & Interactive Diagnostics) — ✅ Completed
+
+1. **Interactive Clinical Caliper, Freeze/Resume & Quick Sensitivity Gain (`NeuroWaveformMonitor`):**
+   - Added one-tap **`LIVE` / `FREEZE`** waveform pause toggle, **`5 µV / 7 µV / 10 µV`** quick sensitivity cycling (dynamically scaling waveform amplitude and calibration bracket), and horizontal drag-to-measure **Clinical Caliper** (`Δt ms • Hz` for EEG/PSG, `Δt ms` for NCS/EP) with clear button (`×`) and double-tap reset.
+   - Automatically shown on full clinical monitors (`height ≥ 165`) while keeping compact Atlas/Splash previews clean.
+2. **Real-Time Logarithmic Filter Transfer (Bode) Curve & Phosphor Upgrade (`FilterSandboxScreen`):**
+   - Added live logarithmic **Bandpass + Notch Frequency Response (`0.2 Hz → 120 Hz`)** transfer curve with `-3 dB` reference line, LFF/HFF roll-off shading, and sharp 55/60 Hz Notch dip directly beneath the 2-channel EEG monitor.
+   - Upgraded `FilterSandboxScreen` traces with 200ms/1s medical grid, dual-layer phosphor CRT glow, and dynamic `50 µV @ $_sensitivityUvMm µV/mm` calibration bracket.
+3. **10-20 Anatomical Landmarks & 4-Axis Clinical Competency Radar (`TenTwentyHeadMap` & `CareerScreen`):**
+   - Added crisp **`A1`/`A2`** auricular reference labels, midline **`10%–20%`** sagittal measurement ticks, and localized cortical lobe + odd/even hemisphere legend strip (`EN`/`TR`/`DE`).
+   - Added glowing **4-Axis Clinical ENP Competency Radar Chart** (`10-20`, `EEG`, `EMG/NCS`, `PSG`) inside the Career screen's Module Mastery card.
+
+
 
 
 

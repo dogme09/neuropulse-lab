@@ -5,11 +5,14 @@ import '../theme/app_theme.dart';
 
 /// Live animated multi-channel neurodiagnostic monitor (EEG, EMG/NCS, EP & PSG)
 /// inspired by OpenBCI GUI, MNE-Python, and clinical oscilloscope monitors.
+/// Supports Freeze/Resume, Gain toggle (5/7/10 µV/mm), and drag-to-measure
+/// Clinical Caliper (`Δt ms` & `Hz`).
 class NeuroWaveformMonitor extends StatefulWidget {
   final WaveformVisualType visual;
   final String? readoutTag;
   final double height;
   final bool? showSpectrumBar;
+  final bool? enableControls;
 
   const NeuroWaveformMonitor({
     super.key,
@@ -17,6 +20,7 @@ class NeuroWaveformMonitor extends StatefulWidget {
     this.readoutTag,
     this.height = 196,
     this.showSpectrumBar,
+    this.enableControls,
   });
 
   @override
@@ -25,7 +29,15 @@ class NeuroWaveformMonitor extends StatefulWidget {
 
 class _NeuroWaveformMonitorState extends State<NeuroWaveformMonitor>
     with SingleTickerProviderStateMixin {
+  static const List<int> _gainSteps = [5, 7, 10];
+
   late final AnimationController _controller;
+  bool _isPaused = false;
+  int _gainIndex = 1; // default 7 µV/mm (1.0x reference)
+  double? _caliperStartU;
+  double? _caliperEndU;
+
+  int get _sensitivityUvMm => _gainSteps[_gainIndex];
 
   @override
   void initState() {
@@ -37,14 +49,60 @@ class _NeuroWaveformMonitorState extends State<NeuroWaveformMonitor>
   }
 
   @override
+  void didUpdateWidget(covariant NeuroWaveformMonitor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.visual != widget.visual) {
+      _caliperStartU = null;
+      _caliperEndU = null;
+      if (_isPaused) {
+        _isPaused = false;
+        _controller.repeat();
+      }
+    }
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();
   }
 
+  void _togglePause() {
+    setState(() {
+      _isPaused = !_isPaused;
+      if (_isPaused) {
+        _controller.stop();
+      } else {
+        _controller.repeat();
+      }
+    });
+  }
+
+  void _cycleGain() {
+    setState(() {
+      _gainIndex = (_gainIndex + 1) % _gainSteps.length;
+    });
+  }
+
+  void _clearCaliper() {
+    if (_caliperStartU == null && _caliperEndU == null) return;
+    setState(() {
+      _caliperStartU = null;
+      _caliperEndU = null;
+    });
+  }
+
+  double _xToTraceU(double localX, double totalWidth) {
+    const leftLabelWidth = 58.0;
+    final traceWidth = max(40.0, totalWidth - leftLabelWidth - 10);
+    return ((localX - leftLabelWidth) / traceWidth).clamp(0.0, 1.0);
+  }
+
   @override
   Widget build(BuildContext context) {
     final displayFft = widget.showSpectrumBar ?? (widget.height >= 150);
+    final interactive = widget.enableControls ?? (widget.height >= 165);
+    final gainMultiplier = 7.0 / _sensitivityUvMm;
 
     return Container(
       height: widget.height,
@@ -57,7 +115,8 @@ class _NeuroWaveformMonitorState extends State<NeuroWaveformMonitor>
         ),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: AppColors.teal.withValues(alpha: 0.35),
+          color: (_isPaused ? AppColors.amber : AppColors.teal)
+              .withValues(alpha: 0.42),
           width: 1.25,
         ),
         boxShadow: [
@@ -70,102 +129,211 @@ class _NeuroWaveformMonitorState extends State<NeuroWaveformMonitor>
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(15),
-        child: Stack(
-          children: [
-            AnimatedBuilder(
-              animation: _controller,
-              builder: (context, _) {
-                return CustomPaint(
-                  size: Size.infinite,
-                  painter: _NeuroWaveformPainter(
-                    visual: widget.visual,
-                    phase: _controller.value,
-                    showSpectrumBar: displayFft,
-                  ),
-                );
-              },
-            ),
-            // Top-left pulsing LIVE oscilloscope LED badge
-            Positioned(
-              top: 7,
-              left: 9,
-              child: AnimatedBuilder(
-                animation: _controller,
-                builder: (_, _) {
-                  final pulse =
-                      0.55 + 0.45 * sin(_controller.value * 2 * pi * 2);
-                  return Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: const Color(0xD907101C),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                        color: AppColors.phosphorGreen.withValues(alpha: 0.42),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: AppColors.phosphorGreen
-                                .withValues(alpha: pulse),
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.phosphorGreen
-                                    .withValues(alpha: 0.65 * pulse),
-                                blurRadius: 5,
-                              ),
-                            ],
-                          ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return Stack(
+              children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onDoubleTap: interactive ? _clearCaliper : null,
+                  onHorizontalDragStart: interactive
+                      ? (d) {
+                          final u =
+                              _xToTraceU(d.localPosition.dx, constraints.maxWidth);
+                          setState(() {
+                            _caliperStartU = u;
+                            _caliperEndU = u;
+                          });
+                        }
+                      : null,
+                  onHorizontalDragUpdate: interactive
+                      ? (d) {
+                          final u =
+                              _xToTraceU(d.localPosition.dx, constraints.maxWidth);
+                          setState(() {
+                            _caliperEndU = u;
+                          });
+                        }
+                      : null,
+                  child: AnimatedBuilder(
+                    animation: _controller,
+                    builder: (context, _) {
+                      return CustomPaint(
+                        size: Size.infinite,
+                        painter: _NeuroWaveformPainter(
+                          visual: widget.visual,
+                          phase: _controller.value,
+                          showSpectrumBar: displayFft,
+                          gainMultiplier: gainMultiplier,
+                          sensitivityUvMm: _sensitivityUvMm,
+                          caliperStartU: _caliperStartU,
+                          caliperEndU: _caliperEndU,
+                          isPaused: _isPaused,
                         ),
+                      );
+                    },
+                  ),
+                ),
+
+                // Top-left interactive LIVE/PAUSE + Gain micro-controls
+                Positioned(
+                  top: 7,
+                  left: 9,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      GestureDetector(
+                        onTap: interactive ? _togglePause : null,
+                        child: AnimatedBuilder(
+                          animation: _controller,
+                          builder: (_, _) {
+                            final pulse = _isPaused
+                                ? 1.0
+                                : (0.55 +
+                                    0.45 * sin(_controller.value * 2 * pi * 2));
+                            final ledColor = _isPaused
+                                ? AppColors.amber
+                                : AppColors.phosphorGreen;
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 7, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: const Color(0xD907101C),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: ledColor.withValues(alpha: 0.48),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 6,
+                                    height: 6,
+                                    decoration: BoxDecoration(
+                                      color: ledColor.withValues(alpha: pulse),
+                                      shape: BoxShape.circle,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: ledColor
+                                              .withValues(alpha: 0.65 * pulse),
+                                          blurRadius: 5,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    _isPaused ? 'FREEZE' : 'LIVE',
+                                    style: TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontSize: 9.2,
+                                      fontWeight: FontWeight.w800,
+                                      color: ledColor,
+                                      letterSpacing: 0.6,
+                                    ),
+                                  ),
+                                  if (interactive) ...[
+                                    const SizedBox(width: 3),
+                                    Icon(
+                                      _isPaused
+                                          ? Icons.play_arrow_rounded
+                                          : Icons.pause_rounded,
+                                      size: 11,
+                                      color: ledColor,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      if (interactive) ...[
                         const SizedBox(width: 5),
-                        const Text(
-                          'LIVE TRACE',
-                          style: TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.phosphorGreen,
-                            letterSpacing: 0.7,
+                        GestureDetector(
+                          onTap: _cycleGain,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xD907101C),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: AppColors.teal.withValues(alpha: 0.42),
+                              ),
+                            ),
+                            child: Text(
+                              '$_sensitivityUvMmµV',
+                              style: const TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 9.0,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.teal,
+                              ),
+                            ),
                           ),
                         ),
                       ],
-                    ),
-                  );
-                },
-              ),
-            ),
-            if (widget.readoutTag != null)
-              Positioned(
-                top: 7,
-                right: 9,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: const Color(0xD907101C),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                      color: AppColors.cyan.withValues(alpha: 0.35),
-                    ),
-                  ),
-                  child: Text(
-                    widget.readoutTag!,
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.cyan,
-                    ),
+                      if (_caliperStartU != null && _caliperEndU != null) ...[
+                        const SizedBox(width: 5),
+                        GestureDetector(
+                          onTap: _clearCaliper,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 5, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: AppColors.cyan.withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: AppColors.cyan.withValues(alpha: 0.65),
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.close_rounded,
+                              size: 11,
+                              color: AppColors.cyan,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-              ),
-          ],
+
+                if (widget.readoutTag != null)
+                  Positioned(
+                    top: 7,
+                    right: 9,
+                    child: Container(
+                      constraints: BoxConstraints(
+                        maxWidth: max(90.0, constraints.maxWidth * 0.48),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xD907101C),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: AppColors.cyan.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Text(
+                        widget.readoutTag!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 9.2,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.cyan,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -176,11 +344,21 @@ class _NeuroWaveformPainter extends CustomPainter {
   final WaveformVisualType visual;
   final double phase;
   final bool showSpectrumBar;
+  final double gainMultiplier;
+  final int sensitivityUvMm;
+  final double? caliperStartU;
+  final double? caliperEndU;
+  final bool isPaused;
 
   _NeuroWaveformPainter({
     required this.visual,
     required this.phase,
     required this.showSpectrumBar,
+    required this.gainMultiplier,
+    required this.sensitivityUvMm,
+    this.caliperStartU,
+    this.caliperEndU,
+    this.isPaused = false,
   });
 
   @override
@@ -198,20 +376,23 @@ class _NeuroWaveformPainter extends CustomPainter {
     final usableHeight = max(24.0, traceAreaHeight - topPad - bottomPad);
     final traceWidth = max(40.0, size.width - leftLabelWidth - 10);
 
-    // Subtle OpenBCI-style vertical sweep scanline
-    final sweepX = leftLabelWidth + ((phase * 1.0) % 1.0) * traceWidth;
-    final sweepRect = Rect.fromLTWH(sweepX - 18, topPad - 4, 22, usableHeight + 6);
-    canvas.drawRect(
-      sweepRect,
-      Paint()
-        ..shader = LinearGradient(
-          colors: [
-            Colors.transparent,
-            AppColors.teal.withValues(alpha: 0.09),
-            AppColors.cyan.withValues(alpha: 0.16),
-          ],
-        ).createShader(sweepRect),
-    );
+    // Subtle OpenBCI-style vertical sweep scanline (hidden while frozen)
+    if (!isPaused) {
+      final sweepX = leftLabelWidth + ((phase * 1.0) % 1.0) * traceWidth;
+      final sweepRect =
+          Rect.fromLTWH(sweepX - 18, topPad - 4, 22, usableHeight + 6);
+      canvas.drawRect(
+        sweepRect,
+        Paint()
+          ..shader = LinearGradient(
+            colors: [
+              Colors.transparent,
+              AppColors.teal.withValues(alpha: 0.09),
+              AppColors.cyan.withValues(alpha: 0.16),
+            ],
+          ).createShader(sweepRect),
+      );
+    }
 
     for (int ch = 0; ch < channelCount; ch++) {
       final cy = topPad + (usableHeight / channelCount) * (ch + 0.5);
@@ -270,7 +451,8 @@ class _NeuroWaveformPainter extends CustomPainter {
       for (int i = 0; i <= samples; i++) {
         final u = i / samples; // 0.0 -> 1.0 across screen (approx 4 seconds)
         final x = leftLabelWidth + u * traceWidth;
-        final yNorm = _sampleSignal(visual, ch, u, phase);
+        final yNorm =
+            (_sampleSignal(visual, ch, u, phase) * gainMultiplier).clamp(-1.45, 1.45);
         final y = cy - yNorm * channelHeight;
         if (i == 0) {
           path.moveTo(x, y);
@@ -313,13 +495,93 @@ class _NeuroWaveformPainter extends CustomPainter {
       );
     }
 
+    // Interactive Clinical Caliper Measurement Overlay (Δt ms & Hz)
+    if (caliperStartU != null && caliperEndU != null) {
+      _drawClinicalCaliper(
+        canvas,
+        leftLabelWidth,
+        traceWidth,
+        topPad - 2,
+        traceAreaHeight - 10,
+      );
+    }
+
     // Clinical calibration bracket (MNE-Python / EDFbrowser 50 µV × 1 s)
-    _drawCalibrationBracket(canvas, size, traceAreaHeight, leftLabelWidth, traceWidth);
+    _drawCalibrationBracket(
+        canvas, size, traceAreaHeight, leftLabelWidth, traceWidth);
 
     // Optional live 5-band FFT Power Spectral Density strip (OpenBCI / PiEEG style)
     if (showSpectrumBar) {
       _drawSpectrumStrip(canvas, size, traceAreaHeight, fftBarHeight);
     }
+  }
+
+  void _drawClinicalCaliper(
+    Canvas canvas,
+    double leftLabelWidth,
+    double traceWidth,
+    double topY,
+    double bottomY,
+  ) {
+    final u0 = min(caliperStartU!, caliperEndU!);
+    final u1 = max(caliperStartU!, caliperEndU!);
+    final x0 = leftLabelWidth + u0 * traceWidth;
+    final x1 = leftLabelWidth + u1 * traceWidth;
+
+    final spanRect = Rect.fromLTRB(x0, topY, x1, bottomY);
+    canvas.drawRect(
+      spanRect,
+      Paint()..color = AppColors.cyan.withValues(alpha: 0.14),
+    );
+
+    final cursorPaint = Paint()
+      ..color = AppColors.cyan
+      ..strokeWidth = 1.4;
+    canvas.drawLine(Offset(x0, topY), Offset(x0, bottomY), cursorPaint);
+    canvas.drawLine(Offset(x1, topY), Offset(x1, bottomY), cursorPaint);
+
+    final du = (u1 - u0).abs();
+    if (du < 0.008) return;
+
+    final isNcs = _isEvokedOrNcs(visual);
+    final windowMs = isNcs
+        ? (visual == WaveformVisualType.epVepP100Delayed ? 250.0 : 20.0)
+        : 4000.0;
+    final deltaMs = du * windowMs;
+    final label = isNcs
+        ? 'Δt ${deltaMs.toStringAsFixed(1)} ms'
+        : 'Δt ${deltaMs.round()} ms • ${(1000.0 / deltaMs).toStringAsFixed(1)} Hz';
+
+    final tp = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: const TextStyle(
+          fontFamily: 'monospace',
+          fontSize: 9.2,
+          fontWeight: FontWeight.w800,
+          color: AppColors.textPrimary,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+
+    final pillW = tp.width + 12;
+    final pillH = tp.height + 6;
+    final midX = ((x0 + x1) / 2 - pillW / 2)
+        .clamp(leftLabelWidth + 2, leftLabelWidth + traceWidth - pillW - 2);
+    final pillRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(midX, topY + 2, pillW, pillH),
+      const Radius.circular(6),
+    );
+    canvas.drawRRect(pillRect, Paint()..color = const Color(0xEB0A1829));
+    canvas.drawRRect(
+      pillRect,
+      Paint()
+        ..color = AppColors.cyan
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0,
+    );
+    tp.paint(canvas, Offset(midX + 6, topY + 5));
   }
 
   void _drawMedicalGrid(Canvas canvas, Size size) {
@@ -1041,5 +1303,10 @@ class _NeuroWaveformPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _NeuroWaveformPainter oldDelegate) =>
-      oldDelegate.phase != phase || oldDelegate.visual != visual;
+      oldDelegate.phase != phase ||
+      oldDelegate.visual != visual ||
+      oldDelegate.gainMultiplier != gainMultiplier ||
+      oldDelegate.caliperStartU != caliperStartU ||
+      oldDelegate.caliperEndU != caliperEndU ||
+      oldDelegate.isPaused != isPaused;
 }

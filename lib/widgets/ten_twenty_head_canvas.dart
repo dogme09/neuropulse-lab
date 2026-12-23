@@ -218,6 +218,38 @@ class _TenTwentyHeadPainter extends CustomPainter {
       Offset(center.dx + radius, center.dy),
       guidePaint,
     );
+
+    // 10-20 sagittal measurement ticks (Fpz / Oz 10% marks & 20% interval annotations)
+    final tickPaint = Paint()
+      ..color = AppColors.cyan.withValues(alpha: 0.45)
+      ..strokeWidth = 1.1;
+    for (final ny in const [-0.82, 0.82]) {
+      final ty = center.dy + ny * radius;
+      canvas.drawLine(
+        Offset(center.dx - 4.5, ty),
+        Offset(center.dx + 4.5, ty),
+        tickPaint,
+      );
+    }
+    final rulerColor = AppColors.textMuted.withValues(alpha: 0.72);
+    const sagittalMarks = [
+      (-0.90, '10%'),
+      (-0.64, '20%'),
+      (-0.22, '20%'),
+      (0.22, '20%'),
+      (0.64, '20%'),
+      (0.90, '10%'),
+    ];
+    for (final mark in sagittalMarks) {
+      _drawLabel(
+        canvas,
+        mark.$2,
+        Offset(center.dx + 12.5, center.dy + mark.$1 * radius),
+        rulerColor,
+        7.0,
+      );
+    }
+
     canvas.drawCircle(center, radius * 0.43, guidePaint);
     canvas.drawCircle(
       center,
@@ -264,7 +296,7 @@ class _TenTwentyHeadPainter extends CustomPainter {
         ..strokeWidth = 2.1,
     );
 
-    // Anatomical landmark annotations
+    // Anatomical landmark annotations + A1 / A2 auricular reference labels
     _drawLabel(
       canvas,
       nasionLabel,
@@ -293,6 +325,22 @@ class _TenTwentyHeadPainter extends CustomPainter {
       Offset(center.dx + radius + 24, center.dy - radius * 0.30),
       AppColors.textSecondary,
       8.8,
+    );
+    _drawLabel(
+      canvas,
+      'A1',
+      Offset(center.dx - radius - 9.5, center.dy),
+      AppColors.cyan.withValues(alpha: 0.90),
+      7.6,
+      bold: true,
+    );
+    _drawLabel(
+      canvas,
+      'A2',
+      Offset(center.dx + radius + 9.5, center.dy),
+      AppColors.cyan.withValues(alpha: 0.90),
+      7.6,
+      bold: true,
     );
 
     // Draw 19 scalp electrodes with clinical metallic bezel styling

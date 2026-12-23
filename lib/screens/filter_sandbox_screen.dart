@@ -141,7 +141,27 @@ class _FilterSandboxScreenState extends State<FilterSandboxScreen>
                 ),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
+
+            // Live Bandpass & Notch Filter Frequency Response Curve (Bode Plot)
+            Container(
+              height: 78,
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFF060D18),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: CustomPaint(
+                size: Size.infinite,
+                painter: _FilterBodePainter(
+                  lffHz: _lffHz,
+                  hffHz: _hffHz,
+                  notchOn: _notchOn,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
 
             // Live clinical telemetry verdict banner
             Container(
@@ -393,26 +413,37 @@ class _FilterSandboxPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Grid
-    final gridPaint = Paint()
-      ..color = const Color(0xFF14263B)
-      ..strokeWidth = 0.8;
-    for (int i = 0; i <= 12; i++) {
-      final x = (size.width / 12) * i;
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), gridPaint);
+    // 200ms minor / 1s major medical EEG grid
+    final minorPaint = Paint()
+      ..color = const Color(0xFF0E1D30)
+      ..strokeWidth = 0.55;
+    final majorPaint = Paint()
+      ..color = const Color(0xFF19324F)
+      ..strokeWidth = 0.95;
+    for (int i = 0; i <= 20; i++) {
+      final x = (size.width / 20) * i;
+      canvas.drawLine(
+        Offset(x, 0),
+        Offset(x, size.height),
+        i % 5 == 0 ? majorPaint : minorPaint,
+      );
     }
     for (int j = 0; j <= 6; j++) {
       final y = (size.height / 6) * j;
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+      canvas.drawLine(
+        Offset(0, y),
+        Offset(size.width, y),
+        j % 2 == 0 ? majorPaint : minorPaint,
+      );
     }
 
-    const leftPad = 56.0;
+    const leftPad = 60.0;
     final traceWidth = size.width - leftPad - 10;
     final rawCy = size.height * 0.34;
     final outCy = size.height * 0.72;
     final ampScale = size.height * 0.16;
 
-    _drawTag(canvas, 'TRUE\nCORTEX', Offset(6, rawCy - 12), AppColors.textSecondary);
+    _drawTag(canvas, 'TRUE\nCORTEX', Offset(6, rawCy - 12), AppColors.cyan);
     _drawTag(canvas, 'AMP\nOUTPUT', Offset(6, outCy - 12), AppColors.phosphorGreen);
 
     final rawPath = Path();
@@ -467,21 +498,59 @@ class _FilterSandboxPainter extends CustomPainter {
       }
     }
 
+    final outColor = (hffHz <= 15 || (impedanceKOhm > 5.0 && !notchOn))
+        ? AppColors.amber
+        : AppColors.phosphorGreen;
+
+    // Phosphor glow passes
     canvas.drawPath(
       rawPath,
       Paint()
-        ..color = AppColors.cyan.withValues(alpha: 0.7)
+        ..color = AppColors.cyan.withValues(alpha: 0.28)
         ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.8
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.4),
+    );
+    canvas.drawPath(
+      rawPath,
+      Paint()
+        ..color = AppColors.cyan.withValues(alpha: 0.8)
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
         ..strokeWidth = 1.5,
+    );
+
+    canvas.drawPath(
+      outPath,
+      Paint()
+        ..color = outColor.withValues(alpha: 0.35)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4.4
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.6),
     );
     canvas.drawPath(
       outPath,
       Paint()
-        ..color = (hffHz <= 15 || (impedanceKOhm > 5.0 && !notchOn))
-            ? AppColors.amber
-            : AppColors.phosphorGreen
+        ..color = outColor
         ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
         ..strokeWidth = 1.9,
+    );
+
+    // Dynamic calibration bracket reacting to sensitivity setting
+    final bx = size.width - 12;
+    final by = size.height - 9;
+    final calH = (12.0 * gain).clamp(5.0, 22.0);
+    final calPaint = Paint()
+      ..color = AppColors.textMuted.withValues(alpha: 0.8)
+      ..strokeWidth = 1.2;
+    canvas.drawLine(Offset(bx - 26, by), Offset(bx, by), calPaint);
+    canvas.drawLine(Offset(bx, by), Offset(bx, by - calH), calPaint);
+    _drawTag(
+      canvas,
+      '50 µV @ $sensitivityUvMm µV/mm',
+      Offset(bx - 126, by - 10),
+      AppColors.textMuted,
     );
   }
 
@@ -491,7 +560,7 @@ class _FilterSandboxPainter extends CustomPainter {
         text: text,
         style: TextStyle(
           fontFamily: 'monospace',
-          fontSize: 9,
+          fontSize: 8.8,
           fontWeight: FontWeight.w700,
           color: color,
         ),
@@ -503,4 +572,167 @@ class _FilterSandboxPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _FilterSandboxPainter old) => true;
+}
+
+/// Real-time logarithmic Bandpass + Notch filter transfer curve (Bode magnitude plot).
+class _FilterBodePainter extends CustomPainter {
+  final double lffHz;
+  final int hffHz;
+  final bool notchOn;
+
+  const _FilterBodePainter({
+    required this.lffHz,
+    required this.hffHz,
+    required this.notchOn,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const leftPad = 32.0;
+    const rightPad = 6.0;
+    const topPad = 12.0;
+    const bottomPad = 14.0;
+    final plotW = max(40.0, size.width - leftPad - rightPad);
+    final plotH = max(20.0, size.height - topPad - bottomPad);
+
+    // Log frequency domain: 0.2 Hz -> 120 Hz
+    final logMin = log(0.2);
+    final logMax = log(120.0);
+
+    double freqToX(double f) {
+      final u = ((log(f) - logMin) / (logMax - logMin)).clamp(0.0, 1.0);
+      return leftPad + u * plotW;
+    }
+
+    // Header label
+    _paintText(
+      canvas,
+      'BANDPASS RESPONSE (Hz)',
+      const Offset(2, 0),
+      AppColors.textMuted,
+      8.0,
+    );
+
+    // -3 dB (70.7% cutoff) horizontal guide line
+    final cutoffY = topPad + plotH * (1.0 - 0.707);
+    canvas.drawLine(
+      Offset(leftPad, cutoffY),
+      Offset(leftPad + plotW, cutoffY),
+      Paint()
+        ..color = AppColors.amber.withValues(alpha: 0.35)
+        ..strokeWidth = 0.8,
+    );
+    _paintText(
+      canvas,
+      '-3dB',
+      Offset(2, cutoffY - 5),
+      AppColors.amber.withValues(alpha: 0.75),
+      7.8,
+    );
+
+    // Reference frequency ticks
+    for (final f in const [0.5, 1.0, 5.0, 15.0, 35.0, 60.0, 100.0]) {
+      final x = freqToX(f);
+      canvas.drawLine(
+        Offset(x, topPad),
+        Offset(x, topPad + plotH),
+        Paint()
+          ..color = const Color(0xFF13263E)
+          ..strokeWidth = 0.7,
+      );
+      final lbl = f < 1 ? '0.5' : '${f.round()}';
+      _paintText(
+        canvas,
+        lbl,
+        Offset(x - 7, topPad + plotH + 2),
+        (f == 60.0 && notchOn) ? AppColors.amber : AppColors.textMuted,
+        7.8,
+      );
+    }
+
+    // Transfer magnitude H(f) = HP(f, lff) * LP(f, hff) * Notch(f, 55Hz)
+    final curvePath = Path();
+    final fillPath = Path();
+    const steps = 160;
+    for (int i = 0; i <= steps; i++) {
+      final u = i / steps;
+      final f = exp(logMin + u * (logMax - logMin));
+      // 1st-order high-pass & low-pass magnitude
+      final hp = (f / lffHz) / sqrt(1.0 + pow(f / lffHz, 2));
+      final lp = 1.0 / sqrt(1.0 + pow(f / hffHz, 2));
+      double notch = 1.0;
+      if (notchOn) {
+        final dist = (f - 55.0) / 5.5;
+        notch = 1.0 - 0.88 * exp(-dist * dist);
+      }
+      final mag = (hp * lp * notch).clamp(0.0, 1.0);
+      final x = leftPad + u * plotW;
+      final y = topPad + plotH * (1.0 - mag);
+      if (i == 0) {
+        curvePath.moveTo(x, y);
+        fillPath.moveTo(x, topPad + plotH);
+        fillPath.lineTo(x, y);
+      } else {
+        curvePath.lineTo(x, y);
+        fillPath.lineTo(x, y);
+      }
+    }
+    fillPath.lineTo(leftPad + plotW, topPad + plotH);
+    fillPath.close();
+
+    final curveColor = hffHz <= 15 ? AppColors.amber : AppColors.teal;
+    canvas.drawPath(
+      fillPath,
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            curveColor.withValues(alpha: 0.28),
+            curveColor.withValues(alpha: 0.02),
+          ],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ).createShader(Rect.fromLTWH(leftPad, topPad, plotW, plotH)),
+    );
+    canvas.drawPath(
+      curvePath,
+      Paint()
+        ..color = curveColor.withValues(alpha: 0.35)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.8
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.2),
+    );
+    canvas.drawPath(
+      curvePath,
+      Paint()
+        ..color = curveColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8,
+    );
+  }
+
+  void _paintText(
+    Canvas canvas,
+    String text,
+    Offset offset,
+    Color color,
+    double size,
+  ) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontFamily: 'monospace',
+          fontSize: size,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, offset);
+  }
+
+  @override
+  bool shouldRepaint(covariant _FilterBodePainter old) =>
+      old.lffHz != lffHz || old.hffHz != hffHz || old.notchOn != notchOn;
 }

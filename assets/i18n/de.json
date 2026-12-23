@@ -173,7 +173,7 @@
   "settings_confirm": "Zurücksetzen",
   "settings_about_title": "Über NeuroPulse Lab",
   "settings_about_body": "Entwickelt von Kuralgames für Studierende und Fachkräfte der Elektroneurophysiologie (MT-F). Reine Bildungssimulation — nicht zur Patientendiagnostik bestimmt.",
-  "settings_version": "Version 1.8.0 • Google Play bereit",
+  "settings_version": "Version 2.0.0 • Google Play bereit",
 
   "el_fp1_clue": "Linke frontopolare Elektrode — Hauptableitung für Blinzelartefakte",
   "el_fp1_pearl": "Fp1 liegt links 10% oberhalb des Nasions. Durch die Aufwärtsrotation des Hornhaut-Netzhaut-Dipols entstehen hier große langsame Blinzel-Ausschläge.",
@@ -761,5 +761,11 @@
   "smart_rec_title": "Empfohlene nächste Schicht",
   "smart_rec_mistakes_desc": "Bereinige {count} offene Fälle im Fehler-Notizbuch für je +25 XP!",
   "smart_rec_module_desc": "Steigere deine Beherrschung in {module} (aktuell {pct}%), um Abzeichen freizuschalten.",
-  "smart_rec_go_btn": "Jetzt üben"
+  "smart_rec_go_btn": "Jetzt üben",
+
+  "lobe_frontal": "Frontal",
+  "lobe_temporal": "Temporal",
+  "lobe_occipital": "Okzipital",
+  "lobe_hemisphere_rule": "Unger.=L • Ger.=R • z=Mitte",
+  "career_radar_badge": "4-Achsen-MTF-Radar"
 }

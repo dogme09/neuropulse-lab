@@ -8,14 +8,18 @@ import 'package:neuropulse_lab/config/ad_config.dart';
 import 'package:neuropulse_lab/l10n/app_localizations.dart';
 import 'package:neuropulse_lab/main.dart';
 import 'package:neuropulse_lab/models/clinical_models.dart';
+import 'package:neuropulse_lab/screens/career_screen.dart';
+import 'package:neuropulse_lab/screens/filter_sandbox_screen.dart';
 import 'package:neuropulse_lab/screens/leaderboard_screen.dart';
 import 'package:neuropulse_lab/screens/mistake_review_screen.dart';
 import 'package:neuropulse_lab/screens/montage_lab_screen.dart';
 import 'package:neuropulse_lab/screens/ncs_lab_screen.dart';
 import 'package:neuropulse_lab/screens/psg_staging_lab_screen.dart';
 import 'package:neuropulse_lab/screens/shift_summary_screen.dart';
+import 'package:neuropulse_lab/screens/ten_twenty_game_screen.dart';
 import 'package:neuropulse_lab/services/firebase_cloud_service.dart';
 import 'package:neuropulse_lab/state/game_state.dart';
+import 'package:neuropulse_lab/widgets/neuro_waveform_canvas.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -224,6 +228,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
 
       expect(find.text('EEG Filter & Impedance Lab'), findsOneWidget);
+      await tester.drag(
+        find.descendant(
+          of: find.byType(FilterSandboxScreen),
+          matching: find.byType(ListView),
+        ),
+        const Offset(0, -260),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
       await tester.tap(find.text('15 Hz'));
       await tester.pump(const Duration(milliseconds: 100));
 
@@ -707,6 +719,153 @@ void main() {
       );
       // emgNcs and psgSafety are still at 0%, so weakestModule should be emgNcs
       expect(state.weakestModule, GameModuleId.emgNcs);
+    });
+
+    testWidgets(
+        'NeuroWaveformMonitor supports LIVE/FREEZE toggle, Gain cycling, and drag-to-measure Clinical Caliper',
+        (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 380,
+                child: NeuroWaveformMonitor(
+                  visual: WaveformVisualType.eegAlpha,
+                  height: 185,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      // Initial LIVE + 7µV pills
+      expect(find.text('LIVE'), findsOneWidget);
+      expect(find.text('7µV'), findsOneWidget);
+      expect(find.byIcon(Icons.close_rounded), findsNothing);
+
+      // Toggle Freeze / Resume
+      await tester.tap(find.text('LIVE'));
+      await tester.pump();
+      expect(find.text('FREEZE'), findsOneWidget);
+
+      await tester.tap(find.text('FREEZE'));
+      await tester.pump();
+      expect(find.text('LIVE'), findsOneWidget);
+
+      // Cycle Sensitivity Gain: 7µV -> 10µV -> 5µV -> 7µV
+      await tester.tap(find.text('7µV'));
+      await tester.pump();
+      expect(find.text('10µV'), findsOneWidget);
+
+      await tester.tap(find.text('10µV'));
+      await tester.pump();
+      expect(find.text('5µV'), findsOneWidget);
+
+      // Drag horizontally across the waveform trace to activate Clinical Caliper
+      final monitorRect = tester.getRect(find.byType(NeuroWaveformMonitor));
+      await tester.dragFrom(
+        Offset(monitorRect.left + 120, monitorRect.center.dy),
+        const Offset(110, 0),
+      );
+      await tester.pump();
+
+      // Clear caliper button appears and clears cleanly
+      expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.byIcon(Icons.close_rounded), findsNothing);
+    });
+
+    testWidgets(
+        'FilterSandboxScreen renders live Bode transfer panel and reacts to LFF/HFF controls',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: const FilterSandboxScreen(),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump(const Duration(milliseconds: 120));
+
+      expect(find.text('EEG Filter & Impedance Lab'), findsOneWidget);
+      // Both the dual-channel monitor and the Bode transfer curve CustomPaints render cleanly
+      expect(find.byType(CustomPaint), findsAtLeastNWidgets(2));
+      await tester.drag(find.byType(ListView), const Offset(0, -260));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.text('15 Hz'));
+      await tester.pump(const Duration(milliseconds: 100));
+    });
+
+    testWidgets(
+        'CareerScreen renders 4-Axis Clinical Competency Radar and TenTwentyGameScreen renders cortical lobe legend',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+      await state.recordShiftResult(
+        module: GameModuleId.tenTwenty,
+        totalQuestions: 5,
+        correctAnswers: 4,
+        earnedXp: 100,
+        sessionBestStreak: 4,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: Scaffold(body: CareerScreen(gameState: state)),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('competency_radar_chart')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.byKey(const Key('competency_radar_chart')), findsOneWidget);
+      expect(find.text('4-Axis ENP Radar'), findsOneWidget);
+
+      // Verify TenTwentyGameScreen renders cortical lobe & hemisphere rule legend cleanly
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: TenTwentyGameScreen(gameState: state),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump(const Duration(milliseconds: 120));
+
+      expect(find.text('Frontal'), findsOneWidget);
+      expect(find.text('Temporal'), findsOneWidget);
+      expect(find.text('Occipital'), findsOneWidget);
+      expect(find.text('Odd=L • Even=R • z=Mid'), findsOneWidget);
     });
   });
 }

@@ -377,6 +377,34 @@ class _TenTwentyGameScreenState extends State<TenTwentyGameScreen> {
                   ),
                 ),
 
+                // Compact Cortical Lobe & Odd/Even Hemisphere Legend
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 10,
+                    runSpacing: 4,
+                    children: [
+                      _LobeLegendChip(
+                        color: AppColors.teal,
+                        label: l10n.tr('lobe_frontal'),
+                      ),
+                      _LobeLegendChip(
+                        color: AppColors.cyan,
+                        label: l10n.tr('lobe_temporal'),
+                      ),
+                      _LobeLegendChip(
+                        color: AppColors.phosphorGreen,
+                        label: l10n.tr('lobe_occipital'),
+                      ),
+                      _LobeLegendChip(
+                        color: const Color(0xFF60A5FA),
+                        label: l10n.tr('lobe_hemisphere_rule'),
+                      ),
+                    ],
+                  ),
+                ),
+
                 // Interactive 10-20 Head Canvas
                 Expanded(
                   child: Padding(
@@ -473,6 +501,39 @@ class _TenTwentyGameScreenState extends State<TenTwentyGameScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+class _LobeLegendChip extends StatelessWidget {
+  final Color color;
+  final String label;
+
+  const _LobeLegendChip({required this.color, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ],
     );
   }
 }

@@ -173,7 +173,7 @@
   "settings_confirm": "Reset",
   "settings_about_title": "About NeuroPulse Lab",
   "settings_about_body": "Developed by Kuralgames for electroneurophysiology students and clinical technicians. Educational simulation only — not intended for direct patient diagnosis.",
-  "settings_version": "Version 1.0.0 • Google Play Ready",
+  "settings_version": "Version 2.0.0 • Google Play Ready",
 
   "el_fp1_clue": "Left frontopolar electrode — primary site for eye blink artifact detection",
   "el_fp1_pearl": "Fp1 sits 10% above the Nasion on the left side. Cornea-retinal dipole upward rotation during blinks produces large slow deflections here.",
@@ -762,5 +762,11 @@
   "smart_rec_title": "Recommended Next Shift",
   "smart_rec_mistakes_desc": "Clear {count} weak cases in your Mistake Notebook for +25 XP each!",
   "smart_rec_module_desc": "Boost {module} mastery (currently {pct}%) to unlock clinical badges.",
-  "smart_rec_go_btn": "Train Now"
+  "smart_rec_go_btn": "Train Now",
+
+  "lobe_frontal": "Frontal",
+  "lobe_temporal": "Temporal",
+  "lobe_occipital": "Occipital",
+  "lobe_hemisphere_rule": "Odd=L • Even=R • z=Mid",
+  "career_radar_badge": "4-Axis ENP Radar"
 }
