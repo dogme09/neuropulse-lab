@@ -458,6 +458,26 @@ class _BipolarChainPainter extends CustomPainter {
           ? AppColors.amber
           : (ch.isEven ? AppColors.phosphorGreen : AppColors.teal);
 
+      // Channel badge pill with colored accent stripe
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset(leftPad / 2 - 1, cy),
+            width: leftPad - 6,
+            height: 16,
+          ),
+          const Radius.circular(4),
+        ),
+        Paint()..color = const Color(0xB30B1626),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(3, cy - 6.5, 2.5, 13),
+          const Radius.circular(2),
+        ),
+        Paint()..color = color,
+      );
+
       // Channel label + direction arrow hint when revealed
       final dirTag = revealFocus && isActive
           ? (deflection > 0 ? ' ↑' : ' ↓')
@@ -467,14 +487,14 @@ class _BipolarChainPainter extends CustomPainter {
           text: '${BipolarChainPolarity.channels[ch]}$dirTag',
           style: TextStyle(
             fontFamily: 'monospace',
-            fontSize: 10,
+            fontSize: 9.2,
             fontWeight: FontWeight.w800,
             color: color,
           ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(canvas, Offset(6, cy - tp.height / 2));
+      tp.paint(canvas, Offset(8, cy - tp.height / 2));
 
       // Baseline
       canvas.drawLine(
@@ -487,7 +507,7 @@ class _BipolarChainPainter extends CustomPainter {
 
       // Signal path
       final path = Path();
-      const samples = 210;
+      const samples = 220;
       for (int i = 0; i <= samples; i++) {
         final u = i / samples;
         final t = (u + phase) * 3.0;
@@ -503,11 +523,23 @@ class _BipolarChainPainter extends CustomPainter {
         }
       }
 
+      // Phosphor glow pass
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = color.withValues(alpha: (revealFocus && isActive) ? 0.45 : 0.30)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = (revealFocus && isActive) ? 5.2 : 4.0
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.8),
+      );
+      // Crisp trace core
       canvas.drawPath(
         path,
         Paint()
           ..color = color
           ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
           ..strokeWidth = (revealFocus && isActive) ? 2.2 : 1.75,
       );
     }

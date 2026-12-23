@@ -3,17 +3,20 @@ import 'package:material_ui/material_ui.dart';
 import '../models/clinical_models.dart';
 import '../theme/app_theme.dart';
 
-/// Live animated multi-channel neurodiagnostic monitor (EEG, EMG/NCS, EP & PSG).
+/// Live animated multi-channel neurodiagnostic monitor (EEG, EMG/NCS, EP & PSG)
+/// inspired by OpenBCI GUI, MNE-Python, and clinical oscilloscope monitors.
 class NeuroWaveformMonitor extends StatefulWidget {
   final WaveformVisualType visual;
   final String? readoutTag;
   final double height;
+  final bool? showSpectrumBar;
 
   const NeuroWaveformMonitor({
     super.key,
     required this.visual,
     this.readoutTag,
     this.height = 196,
+    this.showSpectrumBar,
   });
 
   @override
@@ -41,13 +44,29 @@ class _NeuroWaveformMonitorState extends State<NeuroWaveformMonitor>
 
   @override
   Widget build(BuildContext context) {
+    final displayFft = widget.showSpectrumBar ?? (widget.height >= 150);
+
     return Container(
       height: widget.height,
       width: double.infinity,
       decoration: BoxDecoration(
-        color: const Color(0xFF070E18),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF050B14), Color(0xFF091423)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border, width: 1.2),
+        border: Border.all(
+          color: AppColors.teal.withValues(alpha: 0.35),
+          width: 1.25,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.teal.withValues(alpha: 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(15),
@@ -61,67 +80,86 @@ class _NeuroWaveformMonitorState extends State<NeuroWaveformMonitor>
                   painter: _NeuroWaveformPainter(
                     visual: widget.visual,
                     phase: _controller.value,
+                    showSpectrumBar: displayFft,
                   ),
                 );
               },
             ),
-            // Top-left live LED badge
+            // Top-left pulsing LIVE oscilloscope LED badge
             Positioned(
-              top: 8,
-              left: 10,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0xCC0B1320),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(
-                    color: AppColors.phosphorGreen.withValues(alpha: 0.4),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: const BoxDecoration(
-                        color: AppColors.phosphorGreen,
-                        shape: BoxShape.circle,
+              top: 7,
+              left: 9,
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (_, _) {
+                  final pulse =
+                      0.55 + 0.45 * sin(_controller.value * 2 * pi * 2);
+                  return Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xD907101C),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                        color: AppColors.phosphorGreen.withValues(alpha: 0.42),
                       ),
                     ),
-                    const SizedBox(width: 5),
-                    const Text(
-                      'LIVE TRACE',
-                      style: TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.phosphorGreen,
-                        letterSpacing: 0.8,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: AppColors.phosphorGreen
+                                .withValues(alpha: pulse),
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.phosphorGreen
+                                    .withValues(alpha: 0.65 * pulse),
+                                blurRadius: 5,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        const Text(
+                          'LIVE TRACE',
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.phosphorGreen,
+                            letterSpacing: 0.7,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  );
+                },
               ),
             ),
             if (widget.readoutTag != null)
               Positioned(
-                top: 8,
-                right: 10,
+                top: 7,
+                right: 9,
                 child: Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: const Color(0xCC0B1320),
+                    color: const Color(0xD907101C),
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(
+                      color: AppColors.cyan.withValues(alpha: 0.35),
+                    ),
                   ),
                   child: Text(
                     widget.readoutTag!,
                     style: const TextStyle(
                       fontFamily: 'monospace',
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
                       color: AppColors.cyan,
                     ),
                   ),
@@ -137,52 +175,98 @@ class _NeuroWaveformMonitorState extends State<NeuroWaveformMonitor>
 class _NeuroWaveformPainter extends CustomPainter {
   final WaveformVisualType visual;
   final double phase;
+  final bool showSpectrumBar;
 
-  _NeuroWaveformPainter({required this.visual, required this.phase});
+  _NeuroWaveformPainter({
+    required this.visual,
+    required this.phase,
+    required this.showSpectrumBar,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
-    _drawMedicalGrid(canvas, size);
+    final fftBarHeight = showSpectrumBar ? 24.0 : 0.0;
+    final traceAreaHeight = size.height - fftBarHeight;
+
+    _drawMedicalGrid(canvas, Size(size.width, traceAreaHeight));
 
     final channelLabels = _channelLabelsFor(visual);
     final channelCount = channelLabels.length;
-    const topPad = 32.0;
-    const bottomPad = 12.0;
-    const leftLabelWidth = 54.0;
-    final usableHeight = size.height - topPad - bottomPad;
-    final traceWidth = size.width - leftLabelWidth - 8;
+    const topPad = 30.0;
+    const bottomPad = 14.0;
+    const leftLabelWidth = 58.0;
+    final usableHeight = max(24.0, traceAreaHeight - topPad - bottomPad);
+    final traceWidth = max(40.0, size.width - leftLabelWidth - 10);
+
+    // Subtle OpenBCI-style vertical sweep scanline
+    final sweepX = leftLabelWidth + ((phase * 1.0) % 1.0) * traceWidth;
+    final sweepRect = Rect.fromLTWH(sweepX - 18, topPad - 4, 22, usableHeight + 6);
+    canvas.drawRect(
+      sweepRect,
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            Colors.transparent,
+            AppColors.teal.withValues(alpha: 0.09),
+            AppColors.cyan.withValues(alpha: 0.16),
+          ],
+        ).createShader(sweepRect),
+    );
 
     for (int ch = 0; ch < channelCount; ch++) {
       final cy = topPad + (usableHeight / channelCount) * (ch + 0.5);
       final channelHeight = (usableHeight / channelCount) * 0.42;
+      final traceColor = _channelColor(visual, ch);
 
-      // Channel label
+      // Left channel badge pill with OpenBCI-style colored accent stripe
+      final badgeRect = RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(leftLabelWidth / 2 - 1, cy),
+          width: leftLabelWidth - 8,
+          height: 15,
+        ),
+        const Radius.circular(4),
+      );
+      canvas.drawRRect(
+        badgeRect,
+        Paint()..color = const Color(0xB30B1626),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(4, cy - 6.5, 2.5, 13),
+          const Radius.circular(2),
+        ),
+        Paint()..color = traceColor,
+      );
+
       final tp = TextPainter(
         text: TextSpan(
           text: channelLabels[ch],
           style: TextStyle(
             fontFamily: 'monospace',
-            fontSize: 9.5,
-            fontWeight: FontWeight.w700,
-            color: _channelColor(visual, ch).withValues(alpha: 0.9),
+            fontSize: 8.8,
+            fontWeight: FontWeight.w800,
+            color: traceColor.withValues(alpha: 0.95),
           ),
         ),
         textDirection: TextDirection.ltr,
-      )..layout(maxWidth: leftLabelWidth - 4);
-      tp.paint(canvas, Offset(6, cy - tp.height / 2));
+      )..layout(maxWidth: leftLabelWidth - 12);
+      tp.paint(canvas, Offset(9, cy - tp.height / 2));
 
-      // Subtle baseline
+      // Subtle zero baseline
       canvas.drawLine(
         Offset(leftLabelWidth, cy),
-        Offset(size.width - 6, cy),
+        Offset(size.width - 8, cy),
         Paint()
-          ..color = const Color(0xFF1A2A3F)
-          ..strokeWidth = 0.7,
+          ..color = const Color(0xFF172840)
+          ..strokeWidth = 0.65,
       );
 
       // Synthesize clinically styled signal
       final path = Path();
-      const samples = 220;
+      const samples = 240;
+      double lastX = leftLabelWidth;
+      double lastY = cy;
       for (int i = 0; i <= samples; i++) {
         final u = i / samples; // 0.0 -> 1.0 across screen (approx 4 seconds)
         final x = leftLabelWidth + u * traceWidth;
@@ -193,35 +277,67 @@ class _NeuroWaveformPainter extends CustomPainter {
         } else {
           path.lineTo(x, y);
         }
+        lastX = x;
+        lastY = y;
       }
 
-      final traceColor = _channelColor(visual, ch);
+      // Pass 1: Phosphor CRT outer bloom glow
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = traceColor.withValues(alpha: 0.34)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4.2
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.6),
+      );
+
+      // Pass 2: Crisp bright oscilloscope trace core
       canvas.drawPath(
         path,
         Paint()
           ..color = traceColor
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.75
-          ..strokeJoin = StrokeJoin.round,
+          ..strokeWidth = 1.8
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..isAntiAlias = true,
       );
+
+      // Live trace terminal phosphor dot
+      canvas.drawCircle(
+        Offset(lastX, lastY),
+        2.3,
+        Paint()..color = Colors.white.withValues(alpha: 0.9),
+      );
+    }
+
+    // Clinical calibration bracket (MNE-Python / EDFbrowser 50 µV × 1 s)
+    _drawCalibrationBracket(canvas, size, traceAreaHeight, leftLabelWidth, traceWidth);
+
+    // Optional live 5-band FFT Power Spectral Density strip (OpenBCI / PiEEG style)
+    if (showSpectrumBar) {
+      _drawSpectrumStrip(canvas, size, traceAreaHeight, fftBarHeight);
     }
   }
 
   void _drawMedicalGrid(Canvas canvas, Size size) {
     final minorPaint = Paint()
-      ..color = const Color(0xFF102033)
-      ..strokeWidth = 0.6;
+      ..color = const Color(0xFF0E1D30)
+      ..strokeWidth = 0.55;
     final majorPaint = Paint()
-      ..color = const Color(0xFF19304B)
-      ..strokeWidth = 1.0;
+      ..color = const Color(0xFF19324F)
+      ..strokeWidth = 0.95;
 
-    const cols = 16;
+    // 20 vertical divisions (4 major 1-second bands × 5 minor 200ms ticks)
+    const cols = 20;
     for (int i = 0; i <= cols; i++) {
       final x = (size.width / cols) * i;
       canvas.drawLine(
         Offset(x, 0),
         Offset(x, size.height),
-        i % 4 == 0 ? majorPaint : minorPaint,
+        i % 5 == 0 ? majorPaint : minorPaint,
       );
     }
 
@@ -233,6 +349,217 @@ class _NeuroWaveformPainter extends CustomPainter {
         Offset(size.width, y),
         j % 2 == 0 ? majorPaint : minorPaint,
       );
+    }
+  }
+
+  void _drawCalibrationBracket(
+    Canvas canvas,
+    Size size,
+    double traceAreaHeight,
+    double leftLabelWidth,
+    double traceWidth,
+  ) {
+    final isNcsOrEp = _isEvokedOrNcs(visual);
+    final calLabel = isNcsOrEp ? '5 mV • 5 ms' : '50 µV • 1s';
+    final bx = size.width - 14;
+    final by = traceAreaHeight - 10;
+    const bw = 28.0;
+    const bh = 12.0;
+
+    final calPaint = Paint()
+      ..color = AppColors.textMuted.withValues(alpha: 0.75)
+      ..strokeWidth = 1.2
+      ..style = PaintingStyle.stroke;
+
+    canvas.drawLine(Offset(bx - bw, by), Offset(bx, by), calPaint);
+    canvas.drawLine(Offset(bx, by), Offset(bx, by - bh), calPaint);
+
+    final tp = TextPainter(
+      text: TextSpan(
+        text: calLabel,
+        style: TextStyle(
+          fontFamily: 'monospace',
+          fontSize: 8.2,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textMuted.withValues(alpha: 0.85),
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, Offset(bx - bw - tp.width - 5, by - tp.height + 2));
+
+    // Bottom subtle time ticks (0s..4s) on EEG/PSG traces
+    if (!isNcsOrEp) {
+      for (int s = 0; s <= 4; s++) {
+        final tx = leftLabelWidth + (traceWidth / 4) * s;
+        if (tx > bx - bw - tp.width - 14) continue;
+        final stp = TextPainter(
+          text: TextSpan(
+            text: '${s}s',
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 7.8,
+              color: AppColors.textMuted.withValues(alpha: 0.65),
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        stp.paint(canvas, Offset(tx + 2, traceAreaHeight - stp.height - 2));
+      }
+    }
+  }
+
+  void _drawSpectrumStrip(
+    Canvas canvas,
+    Size size,
+    double topY,
+    double barH,
+  ) {
+    // Dark recessed spectral analyzer bar
+    canvas.drawRect(
+      Rect.fromLTWH(0, topY, size.width, barH),
+      Paint()..color = const Color(0xFF060C16),
+    );
+    canvas.drawLine(
+      Offset(0, topY),
+      Offset(size.width, topY),
+      Paint()
+        ..color = AppColors.border.withValues(alpha: 0.7)
+        ..strokeWidth = 0.8,
+    );
+
+    const bands = ['δ', 'θ', 'α', 'β', 'γ/EMG'];
+    const bandColors = [
+      Color(0xFF818CF8), // Delta indigo
+      AppColors.cyan, // Theta cyan
+      AppColors.phosphorGreen, // Alpha green
+      AppColors.amber, // Beta amber
+      AppColors.coral, // Gamma/EMG coral
+    ];
+    final powers = _bandPowerProfile(visual);
+
+    final labelTp = TextPainter(
+      text: const TextSpan(
+        text: 'FFT',
+        style: TextStyle(
+          fontFamily: 'monospace',
+          fontSize: 8.5,
+          fontWeight: FontWeight.w800,
+          color: AppColors.textMuted,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    labelTp.paint(canvas, Offset(8, topY + (barH - labelTp.height) / 2));
+
+    const startX = 34.0;
+    final slotW = (size.width - startX - 8) / bands.length;
+
+    for (int i = 0; i < bands.length; i++) {
+      final sx = startX + i * slotW;
+      // Subtle live shimmer modulation matching trace phase
+      final shimmer =
+          0.92 + 0.08 * sin(phase * 2 * pi * (2 + i) + i * 1.1);
+      final p = (powers[i] * shimmer).clamp(0.06, 1.0);
+
+      final btp = TextPainter(
+        text: TextSpan(
+          text: bands[i],
+          style: TextStyle(
+            fontFamily: 'monospace',
+            fontSize: 8.5,
+            fontWeight: FontWeight.w800,
+            color: bandColors[i],
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      btp.paint(canvas, Offset(sx, topY + (barH - btp.height) / 2));
+
+      final barStartX = sx + btp.width + 4;
+      final maxBarW = max(10.0, slotW - btp.width - 10);
+      final barY = topY + (barH - 6) / 2;
+
+      // Track
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(barStartX, barY, maxBarW, 6),
+          const Radius.circular(3),
+        ),
+        Paint()..color = const Color(0xFF122033),
+      );
+      // Active power fill
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(barStartX, barY, maxBarW * p, 6),
+          const Radius.circular(3),
+        ),
+        Paint()..color = bandColors[i].withValues(alpha: 0.9),
+      );
+    }
+  }
+
+  bool _isEvokedOrNcs(WaveformVisualType v) {
+    switch (v) {
+      case WaveformVisualType.ncsMedianNormalCalc:
+      case WaveformVisualType.ncsCarpalTunnel:
+      case WaveformVisualType.ncsUlnarConductionBlock:
+      case WaveformVisualType.ncsHReflex:
+      case WaveformVisualType.epVepP100Delayed:
+      case WaveformVisualType.epBaepWaves:
+      case WaveformVisualType.ncsRnsDecrement:
+      case WaveformVisualType.ncsLemsIncrement:
+      case WaveformVisualType.epSsepN20:
+      case WaveformVisualType.ncsAxonalLowAmp:
+      case WaveformVisualType.ncsFwaveProlonged:
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  /// Returns relative [Delta, Theta, Alpha, Beta, Gamma/EMG] spectral power (0..1)
+  /// mirroring OpenBCI GUI / MNE-Python PSD profiles for each clinical pattern.
+  List<double> _bandPowerProfile(WaveformVisualType v) {
+    switch (v) {
+      case WaveformVisualType.eegAlpha:
+      case WaveformVisualType.eegMuRhythm:
+        return const [0.16, 0.22, 0.96, 0.24, 0.10];
+      case WaveformVisualType.eegBeta:
+        return const [0.12, 0.18, 0.28, 0.95, 0.34];
+      case WaveformVisualType.eegTheta:
+        return const [0.28, 0.94, 0.25, 0.16, 0.10];
+      case WaveformVisualType.eegDelta:
+      case WaveformVisualType.psgN3SlowWave:
+      case WaveformVisualType.eegHyperventilationSlowing:
+      case WaveformVisualType.eegTriphasic:
+        return const [0.97, 0.38, 0.14, 0.10, 0.08];
+      case WaveformVisualType.eegSpikeWave3Hz:
+      case WaveformVisualType.eegHypsarrhythmia:
+      case WaveformVisualType.eegPhotoparoxysmal:
+      case WaveformVisualType.eegRolandicSpikes:
+      case WaveformVisualType.eegLpdPled:
+      case WaveformVisualType.eegPhaseReversalF3:
+        return const [0.82, 0.68, 0.32, 0.45, 0.28];
+      case WaveformVisualType.eegSpindleKComplex:
+        return const [0.55, 0.48, 0.78, 0.64, 0.12];
+      case WaveformVisualType.eegMains60Hz:
+      case WaveformVisualType.eegEmgMuscle:
+      case WaveformVisualType.eegHighImpedanceO1:
+      case WaveformVisualType.emgFibrillations:
+      case WaveformVisualType.emgMyopathicMuap:
+      case WaveformVisualType.emgMyotonicDischarge:
+      case WaveformVisualType.psgRbdNoAtonia:
+        return const [0.18, 0.22, 0.24, 0.56, 0.98];
+      case WaveformVisualType.eegBurstSuppression:
+      case WaveformVisualType.eegBrainDeathEci:
+        return const [0.14, 0.12, 0.09, 0.08, 0.07];
+      case WaveformVisualType.psgRemStage:
+        return const [0.26, 0.72, 0.36, 0.44, 0.09];
+      case WaveformVisualType.eegHffFilterDistortion:
+        return const [0.42, 0.58, 0.62, 0.14, 0.05];
+      default:
+        return const [0.44, 0.48, 0.52, 0.42, 0.26];
     }
   }
 

@@ -289,6 +289,21 @@
 3. **Complete Google Play Store Submission, ASO & Data Safety Kit (`PLAY_STORE_SUBMISSION_KIT.md`):**
    - Ready-to-paste EN/TR/DE store listings, 1:1 Data Safety table, IARC/Health/Ads declarations, and step-by-step AdMob + Keystore Go-Live checklist.
 
+---
+
+## 17. Phase 10 Expansion Plan (v1.9 — Clinical Visualization Overhaul Inspired by MNE-Python, OpenBCI GUI & Visbrain) — ✅ Completed
+
+1. **`NeuroWaveformMonitor` (OpenBCI GUI / PiEEG / EDFbrowser Style):**
+   - Dual-layer phosphor CRT outer bloom glow + razor-sharp oscilloscope core + luminous terminal dot & subtle vertical sweep scanline.
+   - Precision 200 ms minor / 1 s major clinical EEG grid with `0s..4s` time ticks and right-hand L-shaped calibration bracket (`50 µV • 1s` for EEG/PSG, `5 mV • 5 ms` for NCS/EP).
+   - Live animated **5-Band FFT Spectral Power Strip (`δ θ α β γ/EMG`)** matching each of the 45 clinical waveform patterns.
+2. **`TenTwentyHeadMap` (MNE-Python `plot_topomap` / EEGLAB Style):**
+   - Curved anatomical pinnae & Nasion nose bridge, subtle cortical lobe shading (Frontal/Temporal/Occipital), and Double Banana longitudinal montage chain lines.
+   - Live radial **Isopotential Topomap Heatmap & Contour Rings** centered over revealed/selected scalp electrodes.
+3. **`PsgStagingLabScreen` & `MontageLabScreen` (Visbrain / EDFbrowser Pro):**
+   - Color-filled AASM sleep hypnogram with glowing coral REM blocks, phosphor-glow 3-channel PSG monitor with `75 µV • 1s` N3 reference scale, and phosphor-glow Double Banana phase reversal monitor.
+
+
 
 
 

@@ -4,7 +4,8 @@ import '../l10n/app_localizations.dart';
 import '../models/clinical_models.dart';
 import '../theme/app_theme.dart';
 
-/// Interactive International 10-20 Scalp Electrode Diagram with hit-testing.
+/// Interactive International 10-20 Scalp Electrode Diagram inspired by
+/// MNE-Python `plot_topomap()` and EEGLAB 2D scalp topography.
 class TenTwentyHeadMap extends StatelessWidget {
   final List<ElectrodeNode> electrodes;
   final bool showLabels;
@@ -29,7 +30,7 @@ class TenTwentyHeadMap extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final side = min(constraints.maxWidth, constraints.maxHeight);
-        final mapSize = side.clamp(240.0, 360.0);
+        final mapSize = side.clamp(240.0, 370.0);
 
         return Center(
           child: SizedBox(
@@ -106,68 +107,107 @@ class _TenTwentyHeadPainter extends CustomPainter {
     required this.rightLabel,
   });
 
+  static const List<List<String>> _bipolarChains = [
+    ['Fp1', 'F3', 'C3', 'P3', 'O1'],
+    ['Fp2', 'F4', 'C4', 'P4', 'O2'],
+    ['Fp1', 'F7', 'T3', 'T5', 'O1'],
+    ['Fp2', 'F8', 'T4', 'T6', 'O2'],
+    ['Fz', 'Cz', 'Pz'],
+  ];
+
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.width * 0.36;
+    final headRect = Rect.fromCircle(center: center, radius: radius);
 
-    // Ears (A1 / A2 landmarks)
-    final earPaint = Paint()
-      ..color = AppColors.surfaceElevated
+    // Outer ambient diagnostic halo
+    canvas.drawCircle(
+      center,
+      radius + 5,
+      Paint()
+        ..color = AppColors.teal.withValues(alpha: 0.08)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12),
+    );
+
+    // Anatomical outer ears (A1 / A2 pinnae)
+    final earFill = Paint()
+      ..color = const Color(0xFF14243A)
       ..style = PaintingStyle.fill;
     final earStroke = Paint()
-      ..color = AppColors.border
+      ..color = AppColors.teal.withValues(alpha: 0.42)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.6;
 
-    final leftEar = RRect.fromRectAndRadius(
-      Rect.fromCenter(
-        center: Offset(center.dx - radius - 8, center.dy),
-        width: 16,
-        height: radius * 0.34,
-      ),
-      const Radius.circular(8),
-    );
-    final rightEar = RRect.fromRectAndRadius(
-      Rect.fromCenter(
-        center: Offset(center.dx + radius + 8, center.dy),
-        width: 16,
-        height: radius * 0.34,
-      ),
-      const Radius.circular(8),
-    );
-    canvas.drawRRect(leftEar, earPaint);
-    canvas.drawRRect(leftEar, earStroke);
-    canvas.drawRRect(rightEar, earPaint);
-    canvas.drawRRect(rightEar, earStroke);
+    _drawAnatomicalEar(canvas, center, radius, isLeft: true, fill: earFill, stroke: earStroke);
+    _drawAnatomicalEar(canvas, center, radius, isLeft: false, fill: earFill, stroke: earStroke);
 
-    // Nose (Nasion pointer at top)
+    // Smooth curved Nasion nose pointer (MNE-Python topomap style)
     final nosePath = Path()
-      ..moveTo(center.dx - 15, center.dy - radius + 3)
-      ..lineTo(center.dx, center.dy - radius - 18)
-      ..lineTo(center.dx + 15, center.dy - radius + 3)
+      ..moveTo(center.dx - 16, center.dy - radius + 4)
+      ..quadraticBezierTo(
+        center.dx - 7,
+        center.dy - radius - 14,
+        center.dx,
+        center.dy - radius - 20,
+      )
+      ..quadraticBezierTo(
+        center.dx + 7,
+        center.dy - radius - 14,
+        center.dx + 16,
+        center.dy - radius + 4,
+      )
       ..close();
-    canvas.drawPath(nosePath, earPaint);
+    canvas.drawPath(nosePath, earFill);
     canvas.drawPath(nosePath, earStroke);
 
-    // Head circle background
-    final headPaint = Paint()
-      ..color = const Color(0xFF0E1A2B)
-      ..style = PaintingStyle.fill;
-    final headBorder = Paint()
-      ..color = AppColors.teal.withValues(alpha: 0.45)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0;
-    canvas.drawCircle(center, radius, headPaint);
-    canvas.drawCircle(center, radius, headBorder);
+    // Clip interior of scalp circle for cortical lobes + MNE topomap field
+    canvas.save();
+    canvas.clipPath(Path()..addOval(headRect));
 
-    // 10-20 Anatomical measurement guide lines
+    // Base radial depth gradient
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..shader = const RadialGradient(
+          colors: [Color(0xFF13253D), Color(0xFF0A1424)],
+          radius: 0.92,
+        ).createShader(headRect),
+    );
+
+    // Subtle anatomical cortical lobe zones (Frontal, Temporal, Parietal, Occipital)
+    _drawCorticalLobes(canvas, center, radius);
+
+    // MNE-Python / EEGLAB radial topographic voltage heatmap on revealed target or wrong tap
+    final nodeMap = {for (final n in electrodes) n.id: n};
+    if (revealedTargetId != null && nodeMap.containsKey(revealedTargetId)) {
+      final tNode = nodeMap[revealedTargetId]!;
+      final tPos = Offset(
+        center.dx + tNode.nx * radius,
+        center.dy + tNode.ny * radius,
+      );
+      _drawTopomapField(canvas, tPos, radius * 0.56, AppColors.phosphorGreen);
+    }
+    if (selectedId != null &&
+        revealedTargetId != null &&
+        selectedId != revealedTargetId &&
+        nodeMap.containsKey(selectedId)) {
+      final wNode = nodeMap[selectedId]!;
+      final wPos = Offset(
+        center.dx + wNode.nx * radius,
+        center.dy + wNode.ny * radius,
+      );
+      _drawTopomapField(canvas, wPos, radius * 0.42, AppColors.coral);
+    }
+
+    // 10-20 Measurement arcs & concentric rings
     final guidePaint = Paint()
-      ..color = AppColors.border.withValues(alpha: 0.7)
+      ..color = AppColors.border.withValues(alpha: 0.55)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
+      ..strokeWidth = 0.95;
 
-    // Midline sagittal (Nasion - Inion) & Coronal (A1 - A2)
+    // Midline sagittal (Nasion-Inion) & Coronal (A1-A2)
     canvas.drawLine(
       Offset(center.dx, center.dy - radius),
       Offset(center.dx, center.dy + radius),
@@ -178,17 +218,60 @@ class _TenTwentyHeadPainter extends CustomPainter {
       Offset(center.dx + radius, center.dy),
       guidePaint,
     );
-    // Concentric 20% inner reference ring
     canvas.drawCircle(center, radius * 0.43, guidePaint);
-    canvas.drawCircle(center, radius * 0.84, guidePaint..color = AppColors.border.withValues(alpha: 0.35));
+    canvas.drawCircle(
+      center,
+      radius * 0.84,
+      Paint()
+        ..color = AppColors.border.withValues(alpha: 0.30)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.9,
+    );
 
-    // Landmark annotations
+    // Double Banana longitudinal montage chains connecting adjacent electrodes
+    final chainPaint = Paint()
+      ..color = AppColors.teal.withValues(alpha: 0.16)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.15;
+    for (final chain in _bipolarChains) {
+      final path = Path();
+      bool started = false;
+      for (final id in chain) {
+        final n = nodeMap[id];
+        if (n == null) continue;
+        final p = Offset(center.dx + n.nx * radius, center.dy + n.ny * radius);
+        if (!started) {
+          path.moveTo(p.dx, p.dy);
+          started = true;
+        } else {
+          path.lineTo(p.dx, p.dy);
+        }
+      }
+      if (started) {
+        canvas.drawPath(path, chainPaint);
+      }
+    }
+
+    canvas.restore();
+
+    // Crisp outer scalp boundary ring
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = AppColors.teal.withValues(alpha: 0.62)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.1,
+    );
+
+    // Anatomical landmark annotations
     _drawLabel(
       canvas,
       nasionLabel,
-      Offset(center.dx, center.dy - radius - 29),
+      Offset(center.dx, center.dy - radius - 30),
       AppColors.cyan,
       9.5,
+      bold: true,
     );
     _drawLabel(
       canvas,
@@ -200,19 +283,19 @@ class _TenTwentyHeadPainter extends CustomPainter {
     _drawLabel(
       canvas,
       leftLabel,
-      Offset(center.dx - radius - 22, center.dy - radius * 0.28),
+      Offset(center.dx - radius - 24, center.dy - radius * 0.30),
       AppColors.textSecondary,
-      9.0,
+      8.8,
     );
     _drawLabel(
       canvas,
       rightLabel,
-      Offset(center.dx + radius + 22, center.dy - radius * 0.28),
+      Offset(center.dx + radius + 24, center.dy - radius * 0.30),
       AppColors.textSecondary,
-      9.0,
+      8.8,
     );
 
-    // Draw electrodes
+    // Draw 19 scalp electrodes with clinical metallic bezel styling
     final nodeRadius = (size.width * 0.056).clamp(13.0, 20.0);
     for (final node in electrodes) {
       final pos = Offset(
@@ -225,29 +308,34 @@ class _TenTwentyHeadPainter extends CustomPainter {
       final isCorrectHit = isTarget && isSelected;
       final isWrongHit = isSelected && revealedTargetId != null && !isTarget;
 
-      Color fill = AppColors.surfaceElevated;
+      Color fill = const Color(0xFF15243A);
       Color border = AppColors.border;
       Color textColor = AppColors.textPrimary;
 
       if (isCorrectHit || isTarget) {
-        fill = AppColors.phosphorGreen.withValues(alpha: 0.25);
+        fill = AppColors.phosphorGreen.withValues(alpha: 0.28);
         border = AppColors.phosphorGreen;
         textColor = AppColors.phosphorGreen;
       } else if (isWrongHit) {
-        fill = AppColors.coral.withValues(alpha: 0.25);
+        fill = AppColors.coral.withValues(alpha: 0.28);
         border = AppColors.coral;
         textColor = AppColors.coral;
       } else if (node.nx == 0) {
-        border = AppColors.cyan.withValues(alpha: 0.55);
+        border = AppColors.cyan.withValues(alpha: 0.62);
+      } else if (node.nx < 0) {
+        border = AppColors.teal.withValues(alpha: 0.42);
+      } else {
+        border = const Color(0xFF60A5FA).withValues(alpha: 0.42);
       }
 
-      if (isTarget) {
+      if (isTarget || isWrongHit) {
+        final auraColor = isTarget ? AppColors.phosphorGreen : AppColors.coral;
         canvas.drawCircle(
           pos,
-          nodeRadius + 5,
+          nodeRadius + 6,
           Paint()
-            ..color = AppColors.phosphorGreen.withValues(alpha: 0.22)
-            ..style = PaintingStyle.fill,
+            ..color = auraColor.withValues(alpha: 0.26)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
         );
       }
 
@@ -258,7 +346,7 @@ class _TenTwentyHeadPainter extends CustomPainter {
         Paint()
           ..color = border
           ..style = PaintingStyle.stroke
-          ..strokeWidth = (isTarget || isSelected) ? 2.2 : 1.3,
+          ..strokeWidth = (isTarget || isSelected) ? 2.3 : 1.35,
       );
 
       final shouldShowText = showLabels || isTarget || isSelected;
@@ -268,16 +356,102 @@ class _TenTwentyHeadPainter extends CustomPainter {
           node.label,
           pos,
           textColor,
-          nodeRadius * 0.58,
+          nodeRadius * 0.56,
           bold: true,
         );
       } else {
         canvas.drawCircle(
           pos,
-          3.2,
-          Paint()..color = AppColors.textMuted,
+          3.4,
+          Paint()..color = border.withValues(alpha: 0.85),
         );
       }
+    }
+  }
+
+  void _drawAnatomicalEar(
+    Canvas canvas,
+    Offset center,
+    double radius, {
+    required bool isLeft,
+    required Paint fill,
+    required Paint stroke,
+  }) {
+    final sign = isLeft ? -1.0 : 1.0;
+    final earX = center.dx + sign * (radius + 3);
+    final earPath = Path()
+      ..moveTo(earX, center.dy - radius * 0.16)
+      ..cubicTo(
+        earX + sign * 15,
+        center.dy - radius * 0.20,
+        earX + sign * 17,
+        center.dy + radius * 0.18,
+        earX,
+        center.dy + radius * 0.16,
+      )
+      ..close();
+    canvas.drawPath(earPath, fill);
+    canvas.drawPath(earPath, stroke);
+  }
+
+  void _drawCorticalLobes(Canvas canvas, Offset center, double radius) {
+    // Frontal (anterior) subtle teal glow
+    canvas.drawCircle(
+      Offset(center.dx, center.dy - radius * 0.48),
+      radius * 0.55,
+      Paint()..color = AppColors.teal.withValues(alpha: 0.06),
+    );
+    // Left & Right Temporal subtle cyan tint
+    canvas.drawCircle(
+      Offset(center.dx - radius * 0.68, center.dy + radius * 0.04),
+      radius * 0.36,
+      Paint()..color = AppColors.cyan.withValues(alpha: 0.06),
+    );
+    canvas.drawCircle(
+      Offset(center.dx + radius * 0.68, center.dy + radius * 0.04),
+      radius * 0.36,
+      Paint()..color = AppColors.cyan.withValues(alpha: 0.06),
+    );
+    // Occipital (posterior) subtle phosphor green tint
+    canvas.drawCircle(
+      Offset(center.dx, center.dy + radius * 0.62),
+      radius * 0.42,
+      Paint()..color = AppColors.phosphorGreen.withValues(alpha: 0.06),
+    );
+  }
+
+  void _drawTopomapField(
+    Canvas canvas,
+    Offset focus,
+    double fieldRadius,
+    Color color,
+  ) {
+    final rect = Rect.fromCircle(center: focus, radius: fieldRadius);
+    // Smooth radial dipole heatmap
+    canvas.drawCircle(
+      focus,
+      fieldRadius,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            color.withValues(alpha: 0.42),
+            color.withValues(alpha: 0.18),
+            color.withValues(alpha: 0.04),
+            Colors.transparent,
+          ],
+          stops: const [0.0, 0.42, 0.76, 1.0],
+        ).createShader(rect),
+    );
+    // Concentric MNE-style isopotential contour rings
+    for (final factor in const [0.35, 0.62, 0.88]) {
+      canvas.drawCircle(
+        focus,
+        fieldRadius * factor,
+        Paint()
+          ..color = color.withValues(alpha: 0.24 * (1.1 - factor))
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.9,
+      );
     }
   }
 

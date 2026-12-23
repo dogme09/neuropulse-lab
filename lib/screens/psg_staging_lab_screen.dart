@@ -536,6 +536,13 @@ class _HypnogramPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     const labels = ['W', 'R', 'N1', 'N2', 'N3'];
+    const rowColors = [
+      AppColors.amber,
+      AppColors.coral,
+      AppColors.cyan,
+      AppColors.teal,
+      AppColors.phosphorGreen,
+    ];
     const leftPad = 26.0;
     const topPad = 6.0;
     const bottomPad = 6.0;
@@ -545,8 +552,8 @@ class _HypnogramPainter extends CustomPainter {
     final epochW = chartW / totalEpochs;
 
     final gridPaint = Paint()
-      ..color = AppColors.border.withValues(alpha: 0.45)
-      ..strokeWidth = 0.8;
+      ..color = AppColors.border.withValues(alpha: 0.4)
+      ..strokeWidth = 0.75;
 
     for (int r = 0; r < 5; r++) {
       final y = topPad + r * rowStep;
@@ -558,7 +565,7 @@ class _HypnogramPainter extends CustomPainter {
             fontFamily: 'monospace',
             fontSize: 9.5,
             fontWeight: FontWeight.w800,
-            color: r == 1 ? AppColors.coral : AppColors.textMuted,
+            color: rowColors[r].withValues(alpha: r == 1 ? 1.0 : 0.8),
           ),
         ),
         textDirection: TextDirection.ltr,
@@ -566,26 +573,45 @@ class _HypnogramPainter extends CustomPainter {
       tp.paint(canvas, Offset(2, y - tp.height / 2));
     }
 
-    // Active epoch vertical highlight
+    // Active epoch glowing cursor column
     final curX = leftPad + currentIndex * epochW;
     canvas.drawRect(
       Rect.fromLTWH(curX, topPad - 2, epochW, chartH + 4),
-      Paint()..color = AppColors.teal.withValues(alpha: 0.1),
+      Paint()..color = AppColors.teal.withValues(alpha: 0.14),
+    );
+    canvas.drawLine(
+      Offset(curX, topPad - 2),
+      Offset(curX, topPad + chartH + 2),
+      Paint()
+        ..color = AppColors.teal.withValues(alpha: 0.65)
+        ..strokeWidth = 1.2,
     );
 
     if (scoredStages.isEmpty) return;
 
-    final linePaint = Paint()
-      ..color = AppColors.cyan
-      ..strokeWidth = 2.0
-      ..style = PaintingStyle.stroke;
-
+    final bottomY = topPad + chartH;
     final path = Path();
     for (int i = 0; i < scoredStages.length; i++) {
       final st = scoredStages[i];
       final x0 = leftPad + i * epochW;
       final x1 = x0 + epochW;
       final y = topPad + st.hypnoRow * rowStep;
+
+      // Visbrain-style stage-colored area fill beneath each scored epoch
+      final areaRect = Rect.fromLTRB(x0, y, x1, bottomY);
+      canvas.drawRect(
+        areaRect,
+        Paint()
+          ..shader = LinearGradient(
+            colors: [
+              st.color.withValues(alpha: 0.24),
+              st.color.withValues(alpha: 0.03),
+            ],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ).createShader(areaRect),
+      );
+
       if (i == 0) {
         path.moveTo(x0, y);
       } else {
@@ -593,18 +619,26 @@ class _HypnogramPainter extends CustomPainter {
       }
       path.lineTo(x1, y);
 
-      // Highlight REM blocks thick coral bar (classic AASM hypnogram style)
+      // Highlight REM blocks with glowing thick coral bar (AASM / Visbrain style)
       if (st == PsgSleepStage.rem) {
         canvas.drawLine(
           Offset(x0 + 1, y),
           Offset(x1 - 1, y),
           Paint()
+            ..color = AppColors.coral.withValues(alpha: 0.45)
+            ..strokeWidth = 8.0
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.0),
+        );
+        canvas.drawLine(
+          Offset(x0 + 1, y),
+          Offset(x1 - 1, y),
+          Paint()
             ..color = AppColors.coral
-            ..strokeWidth = 4.5,
+            ..strokeWidth = 4.2,
         );
       }
 
-      // Small dot indicating user scored accurately or missed
+      // Accuracy indicator dot
       canvas.drawCircle(
         Offset((x0 + x1) / 2, y),
         3.2,
@@ -612,7 +646,23 @@ class _HypnogramPainter extends CustomPainter {
           ..color = scoredCorrect[i] ? AppColors.phosphorGreen : AppColors.coral,
       );
     }
-    canvas.drawPath(path, linePaint);
+
+    // Phosphor glow + crisp hypnogram step trace
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = AppColors.cyan.withValues(alpha: 0.35)
+        ..strokeWidth = 4.5
+        ..style = PaintingStyle.stroke
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = AppColors.cyan
+        ..strokeWidth = 2.0
+        ..style = PaintingStyle.stroke,
+    );
   }
 
   @override
@@ -632,49 +682,76 @@ class _PsgEpochWaveformPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final gridPaint = Paint()
-      ..color = const Color(0xFF14243A)
-      ..strokeWidth = 0.8;
+    final minorPaint = Paint()
+      ..color = const Color(0xFF0E1D30)
+      ..strokeWidth = 0.55;
+    final majorPaint = Paint()
+      ..color = const Color(0xFF19324F)
+      ..strokeWidth = 0.95;
 
-    for (double x = 0; x <= size.width; x += size.width / 10) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), gridPaint);
+    for (int i = 0; i <= 20; i++) {
+      final x = (size.width / 20) * i;
+      canvas.drawLine(
+        Offset(x, 0),
+        Offset(x, size.height),
+        i % 5 == 0 ? majorPaint : minorPaint,
+      );
     }
 
     const labels = ['EEG C4-M1', 'EOG LOC/R', 'CHIN EMG'];
     const colors = [AppColors.phosphorGreen, AppColors.cyan, AppColors.amber];
     final bandH = size.height / 3.0;
-    const labelW = 68.0;
-    final drawW = size.width - labelW - 8;
+    const labelW = 74.0;
+    final drawW = size.width - labelW - 10;
 
     for (int ch = 0; ch < 3; ch++) {
       final centerY = bandH * (ch + 0.5);
       final amp = bandH * 0.37;
 
-      // Divider
       if (ch > 0) {
         canvas.drawLine(
           Offset(0, bandH * ch),
           Offset(size.width, bandH * ch),
-          gridPaint,
+          majorPaint,
         );
       }
+
+      // OpenBCI-style channel badge pill
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset(labelW / 2 - 1, centerY),
+            width: labelW - 8,
+            height: 17,
+          ),
+          const Radius.circular(4),
+        ),
+        Paint()..color = const Color(0xB30B1626),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(4, centerY - 7, 2.6, 14),
+          const Radius.circular(2),
+        ),
+        Paint()..color = colors[ch],
+      );
 
       final tp = TextPainter(
         text: TextSpan(
           text: labels[ch],
           style: TextStyle(
             fontFamily: 'monospace',
-            fontSize: 9.5,
+            fontSize: 8.8,
             fontWeight: FontWeight.w800,
             color: colors[ch],
           ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(canvas, Offset(6, centerY - tp.height / 2));
+      tp.paint(canvas, Offset(9, centerY - tp.height / 2));
 
       final path = Path();
-      const samples = 220;
+      const samples = 240;
       for (int i = 0; i <= samples; i++) {
         final u = i / samples;
         final x = labelW + u * drawW;
@@ -685,15 +762,50 @@ class _PsgEpochWaveformPainter extends CustomPainter {
           path.lineTo(x, y);
         }
       }
+
+      // Phosphor glow pass
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = colors[ch].withValues(alpha: 0.34)
+          ..strokeWidth = 4.0
+          ..style = PaintingStyle.stroke
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
+      );
+      // Crisp trace pass
       canvas.drawPath(
         path,
         Paint()
           ..color = colors[ch]
-          ..strokeWidth = 1.65
+          ..strokeWidth = 1.75
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
           ..style = PaintingStyle.stroke
           ..isAntiAlias = true,
       );
     }
+
+    // Clinical 75 µV • 1s PSG calibration bracket (AASM N3 threshold reference)
+    final bx = size.width - 12;
+    final by = size.height - 9;
+    final calPaint = Paint()
+      ..color = AppColors.textMuted.withValues(alpha: 0.78)
+      ..strokeWidth = 1.2;
+    canvas.drawLine(Offset(bx - 26, by), Offset(bx, by), calPaint);
+    canvas.drawLine(Offset(bx, by), Offset(bx, by - 12), calPaint);
+    final ctp = TextPainter(
+      text: TextSpan(
+        text: '75 µV • 1s',
+        style: TextStyle(
+          fontFamily: 'monospace',
+          fontSize: 8.2,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textMuted.withValues(alpha: 0.85),
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    ctp.paint(canvas, Offset(bx - 30 - ctp.width, by - ctp.height + 2));
   }
 
   double _sample(int ch, double u) {
