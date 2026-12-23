@@ -113,9 +113,14 @@ class _BlitzShiftScreenState extends State<BlitzShiftScreen> {
         _bestStreak = max(_bestStreak, _streak);
         _score += (25 * _multiplier).round();
         _secondsLeft = min(120, _secondsLeft + 5);
+        if (widget.gameState.mistakeQuestionIds
+            .contains(_current.question.id)) {
+          widget.gameState.clearMissedQuestion(_current.question.id);
+        }
       } else {
         _streak = 0;
         _secondsLeft = max(0, _secondsLeft - 5);
+        widget.gameState.recordMissedQuestion(_current.question.id);
       }
     });
 
@@ -132,7 +137,7 @@ class _BlitzShiftScreenState extends State<BlitzShiftScreen> {
         _index++;
         if (_index >= _deck.length) {
           _deck =
-              ClinicalDataBank.buildShift(GameModuleId.examShift, count: 39);
+              ClinicalDataBank.buildShift(GameModuleId.examShift, count: 45);
           _index = 0;
         }
       });

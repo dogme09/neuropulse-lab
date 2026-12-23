@@ -730,5 +730,32 @@
   "quests_claim_btn": "Claim +100 XP",
   "quests_claim_2x_btn": "2x (+200 XP • Ad)",
   "quests_all_claimed": "Daily Lab Master Bonus claimed! Resets tomorrow.",
-  "quests_claimed_toast": "Daily Quests Bonus Claimed (+{xp} XP)!"
+  "quests_claimed_toast": "Daily Quests Bonus Claimed (+{xp} XP)!",
+
+  "mistakes_title": "Clinical Mistake Notebook",
+  "mistakes_open_btn": "Mistake Lab",
+  "mistakes_empty_title": "Zero Pending Clinical Errors!",
+  "mistakes_empty_desc": "Every missed question from EEG, EMG/NCS, PSG, Exam Shift, or ICU Blitz is automatically logged here for targeted review. Keep up the flawless work!",
+  "mistakes_banner_title": "{count} Missed Cases Ready to Master",
+  "mistakes_banner_desc": "Drill only your weak cases below. Answering a case accurately removes it from your notebook and awards +25 Bonus XP!",
+  "mistakes_start_drill": "Start Focused Mistake Drill",
+  "mistakes_drill_title": "Mistake Mastery Drill",
+  "mistakes_cleared_case": "Mastered & Cleared from Notebook (+25 XP)!",
+  "mistakes_drill_done": "Drill Complete! {count} weak cases mastered and cleared.",
+  "badge_error_crusher_t": "Clinical Perfectionist",
+  "badge_error_crusher_d": "Master and clear 5+ missed cases in the Clinical Mistake Notebook.",
+
+  "atlas_cat_ep": "Evoked Potentials (BAEP / VEP / SSEP)",
+  "atlas_ep_1_t": "BAEP / ABR Waves I–V — 'E-C-O-L-I' Generators",
+  "atlas_ep_1_b": "Wave I: Eighth nerve (distal CN VIII) • Wave II: Cochlear nucleus • Wave III: Superior Olivary complex • Wave IV: Lateral lemniscus • Wave V: Inferior colliculus (largest peak, ~5.5 ms). Prolonged I–III interpeak latency suggests retrocochlear pathology (e.g., vestibular schwannoma).",
+  "atlas_ep_2_t": "Pattern-Reversal VEP (N75 – P100 – N145)",
+  "atlas_ep_2_b": "Recorded at Oz–Fz using monocular checkerboard reversal. Normal P100 latency is ~95–115 ms with interocular difference <8–10 ms. Marked unilateral P100 prolongation with preserved waveform strongly indicates anterior visual pathway demyelination (optic neuritis / MS).",
+  "atlas_ep_3_t": "Median & Tibial SSEP (IONM 50% / 10% Alarm Criteria)",
+  "atlas_ep_3_b": "Median SSEP landmarks: N9 (Erb's point), N13 (cervical cord), N20 (contralateral primary somatosensory cortex CPc–Fz). Tibial cortical peak: P37 (Cz'–Fz). Intraoperative neuromonitoring (IONM) warning criterion: >50% amplitude drop or >10% latency prolongation.",
+
+  "atlas_cat_acoustics": "Needle EMG Acoustics & ACNS ECI Protocol",
+  "atlas_ac_1_t": "Classic Needle EMG Loudspeaker Signatures",
+  "atlas_ac_1_b": "• Fibrillations: Crisp high-pitched 'rain on a tin roof' (denervation).\n• Positive Sharp Waves: Dull thud/pop (denervation).\n• Myotonic Discharges: Waxing & waning 'dive-bomber' (20–150 Hz).\n• CRDs: Abrupt start/stop 'machine gun' or 'sewing machine'.\n• Myopathic MUAPs: High-pitched crackling 'distant thunder' with early recruitment.\n• Neurogenic MUAPs: Loud low-pitched 'marching soldiers' with reduced recruitment.",
+  "atlas_ac_2_t": "ACNS Electrocerebral Inactivity (ECI / Brain Death) Checklist",
+  "atlas_ac_2_b": "Mandatory ACNS technical criteria: ≥8 scalp electrodes + ear references, inter-electrode distance ≥10 cm, impedances 100 Ω–10 kΩ, sensitivity 2 µV/mm (confirming no cerebral activity >2 µV), LFF ≤1 Hz / HFF ≥30 Hz, simultaneous EKG channel, electrode-tap integrity check, and ≥30 minutes of recording."
 }

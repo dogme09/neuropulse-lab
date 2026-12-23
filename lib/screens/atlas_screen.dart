@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
+import '../models/clinical_models.dart';
 import '../theme/app_theme.dart';
+import '../widgets/neuro_waveform_canvas.dart';
 
 class AtlasScreen extends StatelessWidget {
   const AtlasScreen({super.key});
@@ -11,9 +13,9 @@ class AtlasScreen extends StatelessWidget {
       icon: Icons.hub_outlined,
       color: AppColors.teal,
       items: [
-        ('atlas_1020_1_t', 'atlas_1020_1_b'),
-        ('atlas_1020_2_t', 'atlas_1020_2_b'),
-        ('atlas_1020_3_t', 'atlas_1020_3_b'),
+        _AtlasItem('atlas_1020_1_t', 'atlas_1020_1_b'),
+        _AtlasItem('atlas_1020_2_t', 'atlas_1020_2_b'),
+        _AtlasItem('atlas_1020_3_t', 'atlas_1020_3_b'),
       ],
     ),
     _AtlasCategory(
@@ -21,10 +23,10 @@ class AtlasScreen extends StatelessWidget {
       icon: Icons.show_chart_rounded,
       color: AppColors.phosphorGreen,
       items: [
-        ('atlas_eeg_1_t', 'atlas_eeg_1_b'),
-        ('atlas_eeg_2_t', 'atlas_eeg_2_b'),
-        ('atlas_eeg_3_t', 'atlas_eeg_3_b'),
-        ('atlas_eeg_4_t', 'atlas_eeg_4_b'),
+        _AtlasItem('atlas_eeg_1_t', 'atlas_eeg_1_b'),
+        _AtlasItem('atlas_eeg_2_t', 'atlas_eeg_2_b'),
+        _AtlasItem('atlas_eeg_3_t', 'atlas_eeg_3_b'),
+        _AtlasItem('atlas_eeg_4_t', 'atlas_eeg_4_b'),
       ],
     ),
     _AtlasCategory(
@@ -32,9 +34,53 @@ class AtlasScreen extends StatelessWidget {
       icon: Icons.bolt_rounded,
       color: AppColors.cyan,
       items: [
-        ('atlas_ncs_1_t', 'atlas_ncs_1_b'),
-        ('atlas_ncs_2_t', 'atlas_ncs_2_b'),
-        ('atlas_ncs_3_t', 'atlas_ncs_3_b'),
+        _AtlasItem('atlas_ncs_1_t', 'atlas_ncs_1_b'),
+        _AtlasItem('atlas_ncs_2_t', 'atlas_ncs_2_b'),
+        _AtlasItem('atlas_ncs_3_t', 'atlas_ncs_3_b'),
+      ],
+    ),
+    _AtlasCategory(
+      titleKey: 'atlas_cat_ep',
+      icon: Icons.waves_rounded,
+      color: AppColors.gold,
+      items: [
+        _AtlasItem(
+          'atlas_ep_1_t',
+          'atlas_ep_1_b',
+          visual: WaveformVisualType.epBaepWaves,
+          readout: 'BAEP • E-C-O-L-I (Waves I–V)',
+        ),
+        _AtlasItem(
+          'atlas_ep_2_t',
+          'atlas_ep_2_b',
+          visual: WaveformVisualType.epVepP100Delayed,
+          readout: 'VEP • N75–P100–N145 (Oz-Fz)',
+        ),
+        _AtlasItem(
+          'atlas_ep_3_t',
+          'atlas_ep_3_b',
+          visual: WaveformVisualType.epSsepN20,
+          readout: 'SSEP • N9 / N13 / N20 / P37 • IONM 50%/10%',
+        ),
+      ],
+    ),
+    _AtlasCategory(
+      titleKey: 'atlas_cat_acoustics',
+      icon: Icons.graphic_eq_rounded,
+      color: AppColors.coral,
+      items: [
+        _AtlasItem(
+          'atlas_ac_1_t',
+          'atlas_ac_1_b',
+          visual: WaveformVisualType.emgMyotonicDischarge,
+          readout: 'EMG Audio • Rain / Dive-Bomber / Machine Gun',
+        ),
+        _AtlasItem(
+          'atlas_ac_2_t',
+          'atlas_ac_2_b',
+          visual: WaveformVisualType.eegBrainDeathEci,
+          readout: 'ACNS ECI • 2 µV/mm • ≥10 cm • ≥30 min',
+        ),
       ],
     ),
     _AtlasCategory(
@@ -42,18 +88,18 @@ class AtlasScreen extends StatelessWidget {
       icon: Icons.bedtime_outlined,
       color: AppColors.amber,
       items: [
-        ('atlas_psg_1_t', 'atlas_psg_1_b'),
-        ('atlas_psg_2_t', 'atlas_psg_2_b'),
-        ('atlas_psg_3_t', 'atlas_psg_3_b'),
+        _AtlasItem('atlas_psg_1_t', 'atlas_psg_1_b'),
+        _AtlasItem('atlas_psg_2_t', 'atlas_psg_2_b'),
+        _AtlasItem('atlas_psg_3_t', 'atlas_psg_3_b'),
       ],
     ),
     _AtlasCategory(
       titleKey: 'atlas_cat_filters',
       icon: Icons.tune_rounded,
-      color: AppColors.coral,
+      color: AppColors.teal,
       items: [
-        ('atlas_flt_1_t', 'atlas_flt_1_b'),
-        ('atlas_flt_2_t', 'atlas_flt_2_b'),
+        _AtlasItem('atlas_flt_1_t', 'atlas_flt_1_b'),
+        _AtlasItem('atlas_flt_2_t', 'atlas_flt_2_b'),
       ],
     ),
   ];
@@ -95,60 +141,68 @@ class AtlasScreen extends StatelessWidget {
                 data: Theme.of(context)
                     .copyWith(dividerColor: Colors.transparent),
                 child: ExpansionTile(
-                initiallyExpanded: cat == _categories.first,
-                leading: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: cat.color.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(cat.icon, color: cat.color, size: 20),
-                ),
-                title: Text(
-                  l10n.tr(cat.titleKey),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
-                  ),
-                ),
-                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                children: cat.items.map((pair) {
-                  return Container(
-                    width: double.infinity,
-                    margin: const EdgeInsets.only(top: 8),
-                    padding: const EdgeInsets.all(12),
+                  initiallyExpanded: cat == _categories.first,
+                  leading: Container(
+                    width: 38,
+                    height: 38,
                     decoration: BoxDecoration(
-                      color: AppColors.bg,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.border),
+                      color: cat.color.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n.tr(pair.$1),
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            color: cat.color,
-                          ),
-                        ),
-                        const SizedBox(height: 5),
-                        Text(
-                          l10n.tr(pair.$2),
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            color: AppColors.textSecondary,
-                            height: 1.45,
-                          ),
-                        ),
-                      ],
+                    child: Icon(cat.icon, color: cat.color, size: 20),
+                  ),
+                  title: Text(
+                    l10n.tr(cat.titleKey),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
                     ),
-                  );
-                }).toList(),
+                  ),
+                  childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                  children: cat.items.map((item) {
+                    return Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(top: 8),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.bg,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.tr(item.titleKey),
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: cat.color,
+                            ),
+                          ),
+                          if (item.visual != null) ...[
+                            const SizedBox(height: 8),
+                            NeuroWaveformMonitor(
+                              visual: item.visual!,
+                              height: 112,
+                              readoutTag: item.readout,
+                            ),
+                          ],
+                          const SizedBox(height: 6),
+                          Text(
+                            l10n.tr(item.bodyKey),
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              height: 1.45,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ),
               ),
-            ),
             ),
           );
         }),
@@ -161,12 +215,26 @@ class _AtlasCategory {
   final String titleKey;
   final IconData icon;
   final Color color;
-  final List<(String, String)> items;
+  final List<_AtlasItem> items;
 
   const _AtlasCategory({
     required this.titleKey,
     required this.icon,
     required this.color,
     required this.items,
+  });
+}
+
+class _AtlasItem {
+  final String titleKey;
+  final String bodyKey;
+  final WaveformVisualType? visual;
+  final String? readout;
+
+  const _AtlasItem(
+    this.titleKey,
+    this.bodyKey, {
+    this.visual,
+    this.readout,
   });
 }

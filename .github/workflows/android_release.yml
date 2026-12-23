@@ -30,12 +30,13 @@ jobs:
           flutter analyze
           flutter test
 
-      - name: Configure Play Store upload keystore (optional secrets)
+      - name: Configure Play Store upload keystore & production AdMob (optional secrets)
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 --decode > upload-keystore.jks
@@ -50,11 +51,44 @@ jobs:
             echo "No release keystore secrets set; building with debug signing fallback."
           fi
 
+          if [ -n "$ADMOB_APP_ID" ]; then
+            sed -i "s|ca-app-pub-3940256099942544~3347511713|${ADMOB_APP_ID}|g" android/app/src/main/AndroidManifest.xml
+            echo "Production AdMob App ID injected into AndroidManifest.xml."
+          else
+            echo "No ADMOB_APP_ID secret set; keeping Google AdMob Test App ID."
+          fi
+
       - name: Build Google Play App Bundle (.aab)
-        run: flutter build appbundle --release
+        env:
+          ADMOB_BANNER_ID: ${{ secrets.ADMOB_BANNER_ID }}
+          ADMOB_INTERSTITIAL_ID: ${{ secrets.ADMOB_INTERSTITIAL_ID }}
+          ADMOB_REWARDED_ID: ${{ secrets.ADMOB_REWARDED_ID }}
+        run: |
+          if [ -n "$ADMOB_BANNER_ID" ] && [ -n "$ADMOB_INTERSTITIAL_ID" ] && [ -n "$ADMOB_REWARDED_ID" ]; then
+            flutter build appbundle --release \
+              --dart-define=ADMOB_USE_PROD=true \
+              --dart-define=ADMOB_BANNER_ID="$ADMOB_BANNER_ID" \
+              --dart-define=ADMOB_INTERSTITIAL_ID="$ADMOB_INTERSTITIAL_ID" \
+              --dart-define=ADMOB_REWARDED_ID="$ADMOB_REWARDED_ID"
+          else
+            flutter build appbundle --release
+          fi
 
       - name: Build Release APK (.apk)
-        run: flutter build apk --release
+        env:
+          ADMOB_BANNER_ID: ${{ secrets.ADMOB_BANNER_ID }}
+          ADMOB_INTERSTITIAL_ID: ${{ secrets.ADMOB_INTERSTITIAL_ID }}
+          ADMOB_REWARDED_ID: ${{ secrets.ADMOB_REWARDED_ID }}
+        run: |
+          if [ -n "$ADMOB_BANNER_ID" ] && [ -n "$ADMOB_INTERSTITIAL_ID" ] && [ -n "$ADMOB_REWARDED_ID" ]; then
+            flutter build apk --release \
+              --dart-define=ADMOB_USE_PROD=true \
+              --dart-define=ADMOB_BANNER_ID="$ADMOB_BANNER_ID" \
+              --dart-define=ADMOB_INTERSTITIAL_ID="$ADMOB_INTERSTITIAL_ID" \
+              --dart-define=ADMOB_REWARDED_ID="$ADMOB_REWARDED_ID"
+          else
+            flutter build apk --release
+          fi
 
       - name: Upload Play Store AAB
         uses: actions/upload-artifact@v4

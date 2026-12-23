@@ -730,5 +730,32 @@
   "quests_claim_btn": "+100 XP Al",
   "quests_claim_2x_btn": "2x (+200 XP • Reklam)",
   "quests_all_claimed": "Günlük Lab Ustası Bonusu alındı! Yarın yenilenir.",
-  "quests_claimed_toast": "Günlük Görev Bonusu Alındı (+{xp} XP)!"
+  "quests_claimed_toast": "Günlük Görev Bonusu Alındı (+{xp} XP)!",
+
+  "mistakes_title": "Klinik Hata Tekrar Defteri",
+  "mistakes_open_btn": "Hata Defteri",
+  "mistakes_empty_title": "Bekleyen Klinik Hata Yok!",
+  "mistakes_empty_desc": "EEG, EMG/SİH, PSG, Deneme Sınavı veya Acil YBÜ'de yanlış yapılan her vaka tekrar çalışmanız için otomatik buraya eklenir. Kusursuz gidiyorsunuz!",
+  "mistakes_banner_title": "Ustalaşılmayı Bekleyen {count} Vaka",
+  "mistakes_banner_desc": "Yalnızca zayıf olduğunuz vakaları tekrar çözün. Doğru yanıtladığınız her vaka defterden temizlenir ve +25 Bonus XP kazandırır!",
+  "mistakes_start_drill": "Odaklı Hata Tekrarını Başlat",
+  "mistakes_drill_title": "Hata Ustalık Tekrarı",
+  "mistakes_cleared_case": "Ustalaşıldı ve Defterden Temizlendi (+25 XP)!",
+  "mistakes_drill_done": "Tekrar Bitti! {count} zayıf vaka ustalaşarak temizlendi.",
+  "badge_error_crusher_t": "Klinik Hata Avcısı",
+  "badge_error_crusher_d": "Klinik Hata Tekrar Defterinde 5+ zayıf vakayı doğru çözerek temizle.",
+
+  "atlas_cat_ep": "Uyarılmış Potansiyeller (BAEP / VEP / SSEP)",
+  "atlas_ep_1_t": "BAEP / ABR Dalga I–V — 'E-C-O-L-I' Jeneratörleri",
+  "atlas_ep_1_b": "Dalga I: 8. kranial sinir (distal CN VIII) • Dalga II: Koklear çekirdek • Dalga III: Süperior Olivar kompleks • Dalga IV: Lateral lemniskus • Dalga V: İnferior kollikulus (en belirgin tepe, ~5.5 ms). Uzamış I–III interpik latansı retrokoklear patolojiyi (örn. akustik nörinom) düşündürür.",
+  "atlas_ep_2_t": "Pattern-Reversal VEP (N75 – P100 – N145)",
+  "atlas_ep_2_b": "Monoküler dama tahtası uyarısıyla Oz–Fz üzerinden kaydedilir. Normal P100 latansı ~95–115 ms, iki göz arası fark <8–10 ms olmalıdır. Dalga şekli korunarak tek taraflı belirgin P100 uzaması ön görme yolu demiyelinizasyonunu (optik nörit / MS) kuvvetle gösterir.",
+  "atlas_ep_3_t": "Median & Tibial SSEP (İONM %50 / %10 Alarm Kriteri)",
+  "atlas_ep_3_b": "Median SSEP tepeleri: N9 (Erb noktası), N13 (servikal medulla), N20 (kontralateral somatosensoriyel korteks CPc–Fz). Tibial kortikal tepe: P37 (Cz'–Fz). İntraoperatif nöromonitörizasyon (İONM) alarm kriteri: >%50 amplitüd düşüşü veya >%10 latans uzaması.",
+
+  "atlas_cat_acoustics": "İğne EMG Ses Kılavuzu & ACNS ECI Protokolü",
+  "atlas_ac_1_t": "Klasik İğne EMG Hoparlör Ses İmzaları",
+  "atlas_ac_1_b": "• Fibrilasyonlar: Keskin tiz 'teneke çatıya düşen yağmur' (denervasyon).\n• Pozitif Keskin Dalgalar: Tok 'pat/vuruş' sesi (denervasyon).\n• Miyotonik Deşarjlar: Frekans ve genliği artıp azalan 'dalış bombardıman uçağı' (20–150 Hz).\n• KRD: Aniden başlayıp kesilen 'makineli tüfek / dikiş makinesi'.\n• Miyopatik MÜAP: Erken katılımlı tiz çıtırtı ('uzak gök gürültüsü').\n• Nörojenik MÜAP: Azalmış katılımlı tok 'uygun adım yürüyen askerler'.",
+  "atlas_ac_2_t": "ACNS Elektroserebral İnaktivite (ECI / Beyin Ölümü) Kontrol Listesi",
+  "atlas_ac_2_b": "Zorunlu ACNS teknik şartları: ≥8 skalp elektrotu + kulak referansları, elektrotlar arası mesafe ≥10 cm, empedanslar 100 Ω–10 kΩ, duyarlılık 2 µV/mm (>2 µV serebral aktivite yokluğu), LFF ≤1 Hz / HFF ≥30 Hz, eş zamanlı EKG kanalı, elektrot bütünlük testi ve en az 30 dk kayıt."
 }

@@ -13,6 +13,7 @@ import 'clinical_quiz_screen.dart';
 import 'filter_sandbox_screen.dart';
 import 'leaderboard_screen.dart';
 import 'legal_compliance_screen.dart';
+import 'mistake_review_screen.dart';
 import 'montage_lab_screen.dart';
 import 'ncs_lab_screen.dart';
 import 'psg_staging_lab_screen.dart';
@@ -633,6 +634,23 @@ class _HomeShellState extends State<HomeShell> {
                     icon: const Icon(Icons.nights_stay_outlined,
                         size: 18, color: AppColors.cyan),
                     label: Text(l10n.tr('psg_lab_open_btn')),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              MistakeReviewScreen(gameState: widget.gameState),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.auto_fix_high_rounded,
+                        size: 18, color: AppColors.coral),
+                    label: Text(
+                      widget.gameState.mistakeQuestionIds.isEmpty
+                          ? l10n.tr('mistakes_open_btn')
+                          : '${l10n.tr('mistakes_open_btn')} (${widget.gameState.mistakeQuestionIds.length})',
+                    ),
                   ),
                   OutlinedButton.icon(
                     onPressed: () {

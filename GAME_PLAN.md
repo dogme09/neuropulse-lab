@@ -264,4 +264,19 @@
    - 3 daily quests reset per calendar day (Complete 1 Shift, Score ≥80% Accuracy, Complete 1 Interactive Lab).
    - Completing 3/3 unlocks **+100 XP Daily Lab Master Bonus** or optional **2x (+200 XP — Watch Ad)** Rewarded Ad bonus synced directly to Firebase Cloud.
 
+---
+
+## 15. Phase 8 Expansion Plan (v1.7 — Mistake Review Notebook, EP/Acoustics Atlas & Zero-Code Play Release Pipeline) — ✅ Completed
+
+1. **Clinical Mistake Notebook & Spaced-Repetition Drill (`MistakeReviewScreen`):**
+   - Automatically records any missed clinical case across all quiz modes and ICU Stat Blitz (`GameState.recordMissedQuestion`).
+   - Provides expandable waveform + answer study cards and a focused **Mistake Mastery Drill** that removes mastered cases (`clearMissedQuestion`), awards +25 Bonus XP per cleared case, and unlocks **`badge_error_crusher`** (*Clinical Perfectionist* / *Klinik Hata Avcısı*, 10th badge).
+2. **Atlas Expansion with Live Waveform Monitors (`AtlasScreen`):**
+   - Added **Evoked Potentials (BAEP E-C-O-L-I, VEP P100, SSEP N9/N13/N20/P37 IONM criteria)** and **Needle EMG Loudspeaker Acoustics & ACNS ECI Brain Death Protocol** with embedded live `NeuroWaveformMonitor` traces.
+3. **Zero-Code Production AdMob & Google Play Store Signing Pipeline:**
+   - `AdConfig` reads `--dart-define=ADMOB_USE_PROD` and production Banner/Interstitial/Rewarded unit IDs with automatic Google Test ID safety fallback.
+   - `.github/workflows/android_release.yml` injects optional GitHub Secrets (`KEYSTORE_*` and `ADMOB_*`) to produce Play Store–signed production `.aab` & `.apk` artifacts without touching source code.
+   - Added `tools/prepare_play_release.sh` helper script for generating the RSA-2048 upload keystore and printing SHA-1/SHA-256 fingerprints for Firebase Console + GitHub Secrets.
+
+
 

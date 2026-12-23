@@ -29,6 +29,8 @@ class GameState extends ChangeNotifier {
   static const _kQuestHighAccDone = 'np_q_acc';
   static const _kQuestLabDone = 'np_q_lab';
   static const _kQuestBonusClaimed = 'np_q_claimed';
+  static const _kMistakes = 'np_mistakes';
+  static const _kMistakesCleared = 'np_mistakes_cleared';
 
   static const Duration supplyDropCooldown = Duration(hours: 4);
 
@@ -56,6 +58,7 @@ class GameState extends ChangeNotifier {
   bool _questHighAccDone = false;
   bool _questLabDone = false;
   bool _questBonusClaimed = false;
+  int _mistakesClearedCount = 0;
 
   final Map<String, int> _moduleMastery = {
     GameModuleId.tenTwenty.storageKey: 0,
@@ -65,6 +68,7 @@ class GameState extends ChangeNotifier {
   };
 
   final Set<String> _unlockedBadges = {};
+  final Set<String> _mistakeIds = {};
 
   /// Optional callback fired after meaningful progress changes (e.g. for Firebase cloud sync).
   VoidCallback? onProgressChanged;
@@ -102,6 +106,8 @@ class GameState extends ChangeNotifier {
       dailyQuestsCompletedCount == 3 && !questBonusClaimed;
 
   Set<String> get unlockedBadges => Set.unmodifiable(_unlockedBadges);
+  List<String> get mistakeQuestionIds => List.unmodifiable(_mistakeIds);
+  int get mistakesClearedCount => _mistakesClearedCount;
 
   static String _dateIso(DateTime dt) =>
       '${dt.year.toString().padLeft(4, '0')}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
@@ -161,6 +167,7 @@ class GameState extends ChangeNotifier {
     _questHighAccDone = _prefs?.getBool(_kQuestHighAccDone) ?? false;
     _questLabDone = _prefs?.getBool(_kQuestLabDone) ?? false;
     _questBonusClaimed = _prefs?.getBool(_kQuestBonusClaimed) ?? false;
+    _mistakesClearedCount = _prefs?.getInt(_kMistakesCleared) ?? 0;
 
     for (final key in _moduleMastery.keys) {
       _moduleMastery[key] = _prefs?.getInt('$_kMasteryPrefix$key') ?? 0;
@@ -170,6 +177,11 @@ class GameState extends ChangeNotifier {
     _unlockedBadges
       ..clear()
       ..addAll(savedBadges);
+
+    final savedMistakes = _prefs?.getStringList(_kMistakes) ?? [];
+    _mistakeIds
+      ..clear()
+      ..addAll(savedMistakes);
     notifyListeners();
   }
 
@@ -537,6 +549,28 @@ class GameState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> recordMissedQuestion(String questionId) async {
+    if (questionId.isEmpty) return;
+    if (_mistakeIds.add(questionId)) {
+      await _prefs?.setStringList(_kMistakes, _mistakeIds.toList());
+      notifyListeners();
+    }
+  }
+
+  Future<void> clearMissedQuestion(String questionId) async {
+    if (_mistakeIds.remove(questionId)) {
+      _mistakesClearedCount += 1;
+      await _prefs?.setStringList(_kMistakes, _mistakeIds.toList());
+      await _prefs?.setInt(_kMistakesCleared, _mistakesClearedCount);
+      if (_mistakesClearedCount >= 5) {
+        _unlockedBadges.add('badge_error_crusher');
+        await _prefs?.setStringList(_kBadges, _unlockedBadges.toList());
+      }
+      notifyListeners();
+      onProgressChanged?.call();
+    }
+  }
+
   Future<void> resetAllProgress() async {
     _totalXp = 0;
     _hearts = maxHearts;
@@ -547,7 +581,9 @@ class GameState extends ChangeNotifier {
     _dailyStreak = 0;
     _bestBlitzScore = 0;
     _lastDailyDate = null;
+    _mistakesClearedCount = 0;
     _unlockedBadges.clear();
+    _mistakeIds.clear();
     for (final key in _moduleMastery.keys) {
       _moduleMastery[key] = 0;
       await _prefs?.remove('$_kMasteryPrefix$key');
@@ -562,6 +598,8 @@ class GameState extends ChangeNotifier {
     await _prefs?.remove(_kBestBlitzScore);
     await _prefs?.remove(_kLastDailyDate);
     await _prefs?.remove(_kBadges);
+    await _prefs?.remove(_kMistakes);
+    await _prefs?.remove(_kMistakesCleared);
     notifyListeners();
   }
 }

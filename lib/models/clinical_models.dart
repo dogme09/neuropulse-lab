@@ -792,6 +792,23 @@ class ClinicalDataBank {
     );
   }
 
+  static List<ClinicalQuestion> get allQuestions => [
+        ...eegQuestions,
+        ...emgQuestions,
+        ...psgQuestions,
+      ];
+
+  static List<ShuffledQuestion> buildQuestionsByIds(
+    Iterable<String> ids, {
+    Random? rng,
+  }) {
+    final random = rng ?? Random();
+    final idSet = ids.toSet();
+    final matched = allQuestions.where((q) => idSet.contains(q.id)).toList();
+    matched.shuffle(random);
+    return matched.map((q) => _shuffleOptions(q, random)).toList();
+  }
+
   static List<ElectrodeNode> build1020Shift({int count = 10, Random? rng}) {
     final random = rng ?? Random();
     final pool = List<ElectrodeNode>.from(electrodes1020);

@@ -30,6 +30,8 @@ class CareerScreen extends StatelessWidget {
         Icons.calculate_outlined, AppColors.cyan),
     _BadgeDef('badge_psg_scorer', 'badge_psg_scorer_t', 'badge_psg_scorer_d',
         Icons.nights_stay_outlined, AppColors.phosphorGreen),
+    _BadgeDef('badge_error_crusher', 'badge_error_crusher_t',
+        'badge_error_crusher_d', Icons.auto_fix_high_rounded, AppColors.coral),
   ];
 
   @override

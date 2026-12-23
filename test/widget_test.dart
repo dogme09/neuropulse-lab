@@ -4,10 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:neuropulse_lab/config/ad_config.dart';
 import 'package:neuropulse_lab/l10n/app_localizations.dart';
 import 'package:neuropulse_lab/main.dart';
 import 'package:neuropulse_lab/models/clinical_models.dart';
 import 'package:neuropulse_lab/screens/leaderboard_screen.dart';
+import 'package:neuropulse_lab/screens/mistake_review_screen.dart';
 import 'package:neuropulse_lab/screens/montage_lab_screen.dart';
 import 'package:neuropulse_lab/screens/ncs_lab_screen.dart';
 import 'package:neuropulse_lab/screens/psg_staging_lab_screen.dart';
@@ -612,6 +614,63 @@ void main() {
 
       expect(find.text('Clinically Accurate!'), findsOneWidget);
       expect(find.text('Next Case'), findsOneWidget);
+    });
+
+    test('Mistake Notebook tracks, clears, unlocks Error Crusher badge, and AdConfig uses safe test IDs',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      expect(AdConfig.useTestAds, isTrue);
+      expect(AdConfig.bannerAdUnitId, contains('3940256099942544'));
+
+      const ids = ['eeg_q1', 'eeg_q2', 'emg_q1', 'psg_q1', 'eeg_q16'];
+      for (final id in ids) {
+        await state.recordMissedQuestion(id);
+      }
+      expect(state.mistakeQuestionIds.length, 5);
+      expect(ClinicalDataBank.buildQuestionsByIds(state.mistakeQuestionIds).length, 5);
+
+      for (final id in ids) {
+        await state.clearMissedQuestion(id);
+      }
+      expect(state.mistakeQuestionIds, isEmpty);
+      expect(state.mistakesClearedCount, 5);
+      expect(state.unlockedBadges.contains('badge_error_crusher'), isTrue);
+    });
+
+    testWidgets('MistakeReviewScreen renders missed case notebook & launches focused drill',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+      await state.recordMissedQuestion('eeg_q16');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: MistakeReviewScreen(gameState: state),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.text('Clinical Mistake Notebook'), findsOneWidget);
+      expect(find.text('1 Missed Cases Ready to Master'), findsOneWidget);
+      expect(find.text('Start Focused Mistake Drill'), findsOneWidget);
+
+      await tester.tap(find.text('Start Focused Mistake Drill'));
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(find.text('Mistake Mastery Drill'), findsOneWidget);
+      expect(find.text('1/1'), findsOneWidget);
     });
   });
 }

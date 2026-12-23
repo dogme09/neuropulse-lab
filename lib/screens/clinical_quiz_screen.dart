@@ -147,10 +147,14 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
     });
 
     if (!isCorrect) {
+      await widget.gameState.recordMissedQuestion(_current.question.id);
       await widget.gameState.spendHeart();
       if (mounted && widget.gameState.hearts == 0) {
         await _promptOutOfHearts();
       }
+    } else if (widget.gameState.mistakeQuestionIds
+        .contains(_current.question.id)) {
+      await widget.gameState.clearMissedQuestion(_current.question.id);
     }
   }
 
