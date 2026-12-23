@@ -10,6 +10,7 @@ import 'package:neuropulse_lab/main.dart';
 import 'package:neuropulse_lab/models/clinical_models.dart';
 import 'package:neuropulse_lab/screens/career_screen.dart';
 import 'package:neuropulse_lab/screens/filter_sandbox_screen.dart';
+import 'package:neuropulse_lab/screens/ionm_alarm_lab_screen.dart';
 import 'package:neuropulse_lab/screens/leaderboard_screen.dart';
 import 'package:neuropulse_lab/screens/mistake_review_screen.dart';
 import 'package:neuropulse_lab/screens/montage_lab_screen.dart';
@@ -42,13 +43,9 @@ void main() {
         expect(enMap.containsKey(node.pearlKey), isTrue, reason: node.pearlKey);
       }
 
-      // Verify all 45 clinical questions resolve
-      final allQuestions = [
-        ...ClinicalDataBank.eegQuestions,
-        ...ClinicalDataBank.emgQuestions,
-        ...ClinicalDataBank.psgQuestions,
-      ];
-      expect(allQuestions.length, 45);
+      // Verify all 61 clinical questions resolve across EEG, EMG/NCS, PSG & EP/IONM
+      final allQuestions = ClinicalDataBank.allQuestions;
+      expect(allQuestions.length, 61);
       for (final q in allQuestions) {
         expect(enMap.containsKey(q.promptKey), isTrue, reason: q.promptKey);
         expect(enMap.containsKey(q.hintKey), isTrue, reason: q.hintKey);
@@ -866,6 +863,84 @@ void main() {
       expect(find.text('Temporal'), findsOneWidget);
       expect(find.text('Occipital'), findsOneWidget);
       expect(find.text('Odd=L • Even=R • z=Mid'), findsOneWidget);
+    });
+
+    test(
+        'EP/IONM module tracks mastery, unlocks badge_ionm, and keeps Firestore moduleMastery schema valid',
+        () async {
+      expect(ClinicalDataBank.epIonmQuestions.length, 16);
+      final epShift =
+          ClinicalDataBank.buildShift(GameModuleId.epIonm, count: 8, rng: Random(7));
+      expect(epShift.length, 8);
+
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      await state.recordShiftResult(
+        module: GameModuleId.epIonm,
+        totalQuestions: 8,
+        correctAnswers: 7,
+        earnedXp: 210,
+        sessionBestStreak: 5,
+      );
+
+      expect(state.masteryFor(GameModuleId.epIonm), greaterThanOrEqualTo(80));
+      expect(state.unlockedBadges.contains('badge_ionm'), isTrue);
+
+      // Live firestore.rules strictly allows only the 4 core keys in moduleMastery
+      final payload = state.toTechnicianCloudPayload(
+        uid: 'u1',
+        displayName: 'Tech',
+        updatedAtValue: 'TS',
+      );
+      expect(
+        (payload['moduleMastery'] as Map).keys.toSet(),
+        equals({'ten_twenty', 'eeg_lab', 'emg_ncs', 'psg_safety'}),
+      );
+    });
+
+    testWidgets(
+        'IonmAlarmLabScreen renders OR Baseline/Live monitor, vitals strip, and scores distraction alarm',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: IonmAlarmLabScreen(gameState: state),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump(const Duration(milliseconds: 120));
+
+      expect(find.text('IONM OR Alarm Lab'), findsOneWidget);
+      expect(find.byKey(const Key('ionm_or_monitor')), findsOneWidget);
+      expect(find.text('MAP: 86 mmHg'), findsOneWidget);
+      expect(find.text('1/6'), findsOneWidget);
+
+      const correctAction =
+          'Alert Surgeon IMMEDIATELY: Release distraction & raise MAP >85 mmHg';
+      await tester.drag(find.byType(ListView), const Offset(0, -340));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.ensureVisible(find.text(correctAction));
+      await tester.pump(const Duration(milliseconds: 80));
+      await tester.tap(find.text(correctAction));
+      await tester.pump(const Duration(milliseconds: 120));
+
+      await tester.drag(find.byType(ListView), const Offset(0, -360));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Clinically Accurate!'), findsOneWidget);
+      expect(find.text('Next Case'), findsOneWidget);
     });
   });
 }

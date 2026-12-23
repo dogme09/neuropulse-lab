@@ -317,6 +317,23 @@
    - Added crisp **`A1`/`A2`** auricular reference labels, midline **`10%–20%`** sagittal measurement ticks, and localized cortical lobe + odd/even hemisphere legend strip (`EN`/`TR`/`DE`).
    - Added glowing **4-Axis Clinical ENP Competency Radar Chart** (`10-20`, `EEG`, `EMG/NCS`, `PSG`) inside the Career screen's Module Mastery card.
 
+---
+
+## 19. Phase 12 Expansion Plan (v2.1 — Complete ENP Curriculum: EP, IONM, Autonomic, VNG, SFEMG, TMS & Neonatal EEG) — ✅ Completed
+
+1. **New 5th Dedicated Clinical Module (`GameModuleId.epIonm` — EP, IONM & Specialized ENP):**
+   - Expanded clinical question bank from **45 → 61 cases** with **16 brand-new interactive cases** and **16 dedicated phosphor-glow waveforms** in `NeuroWaveformMonitor`:
+     - **Evoked Potentials (+4):** BAEP Retrocochlear / Acoustic Neuroma (prolonged I–III IPL), BAEP Click Polarity & Cochlear Microphonic cancellation, Flash ERG (`a-wave`/`b-wave`), SSEP Signal Averaging ($\text{SNR} \propto \sqrt{N}$).
+     - **Intraoperative Neuromonitoring (+4):** TcMEP & TIVA/Bite-Block safety, L4 Pedicle Screw tEMG (`<8 mA` cortical breach), Central Sulcus `N20/P20` Phase Reversal Mapping, CN VII Facial Nerve `A-train` neurotonic bursts.
+     - **Autonomic & Cranial Reflexes (+3):** Blink Reflex (`CN V1 → CN VII` R1/R2), Sympathetic Skin Response (`SSR` sudomotor C-fibers), R-R Interval Variation (`RRIV` deep-breathing cardiovagal tone).
+     - **Vestibular, Neuromuscular, Neonatal & Sleep (+5):** VNG/ENG Bithermal Caloric (`COWS` rule), Single-Fiber EMG (`SFEMG` MCD Jitter & Blocking), Transcranial Magnetic Stimulation (`TMS` CMCT), Neonatal EEG (`Tracé Alternant` & Delta Brushes), Daytime `MSLT` Narcolepsy criteria (`MSL ≤8 min & ≥2 SOREMPs`).
+2. **New Interactive Lab #5 (`IonmAlarmLabScreen` — IONM OR Alarm Lab):**
+   - Dual-overlay **Baseline Reference vs Live Current** 3-channel OR monitor (`SSEP`, `TcMEP`, `Free/tEMG`) with real-time vitals strip (`MAP`, `TEMP`, `TIVA/MAC`, `TOF 4/4`) and 6 realistic intraoperative alarm triage scenarios.
+   - Unlocks **`badge_or_guardian`** (12th Career badge alongside **`badge_ionm`**) and counts toward Daily Clinical Lab Quests while keeping Firestore `moduleMastery` 100% schema-compatible with live `firestore.rules`.
+3. **Atlas Expansion (+4 Live-Waveform Clinical Reference Categories):**
+   - Added **IONM**, **Autonomic & Cranial Reflexes**, **Vestibular VNG/ENG & MSLT**, and **SFEMG, TMS & Neonatal EEG** with 11 embedded live waveform monitors across **EN / TR / DE (887 canonical keys)**.
+
+
 
 
 

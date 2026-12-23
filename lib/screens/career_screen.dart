@@ -32,6 +32,10 @@ class CareerScreen extends StatelessWidget {
         Icons.nights_stay_outlined, AppColors.phosphorGreen),
     _BadgeDef('badge_error_crusher', 'badge_error_crusher_t',
         'badge_error_crusher_d', Icons.auto_fix_high_rounded, AppColors.coral),
+    _BadgeDef('badge_ionm', 'badge_ionm_t', 'badge_ionm_d',
+        Icons.waves_rounded, AppColors.gold),
+    _BadgeDef('badge_or_guardian', 'badge_or_guardian_t', 'badge_or_guardian_d',
+        Icons.monitor_heart_rounded, AppColors.coral),
   ];
 
   @override
@@ -227,6 +231,11 @@ class CareerScreen extends StatelessWidget {
                 label: l10n.tr('mod_psg_short'),
                 pct: gameState.masteryFor(GameModuleId.psgSafety),
                 color: AppColors.amber,
+              ),
+              _MasteryBar(
+                label: l10n.tr('mod_ep_short'),
+                pct: gameState.masteryFor(GameModuleId.epIonm),
+                color: AppColors.gold,
               ),
             ],
           ),

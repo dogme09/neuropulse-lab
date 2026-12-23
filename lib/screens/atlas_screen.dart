@@ -102,6 +102,100 @@ class AtlasScreen extends StatelessWidget {
         _AtlasItem('atlas_flt_2_t', 'atlas_flt_2_b'),
       ],
     ),
+    _AtlasCategory(
+      titleKey: 'atlas_cat_ionm',
+      icon: Icons.monitor_heart_rounded,
+      color: AppColors.coral,
+      items: [
+        _AtlasItem(
+          'atlas_ionm_1_t',
+          'atlas_ionm_1_b',
+          visual: WaveformVisualType.ionmTcMepTiva,
+          readout: 'TcMEP • TIVA Preferred • Bite Block • TOF 4/4',
+        ),
+        _AtlasItem(
+          'atlas_ionm_2_t',
+          'atlas_ionm_2_b',
+          visual: WaveformVisualType.ionmPedicleTemg,
+          readout: 'Pedicle tEMG • <8 mA Breach • CN VII A-Train',
+        ),
+        _AtlasItem(
+          'atlas_ionm_3_t',
+          'atlas_ionm_3_b',
+          visual: WaveformVisualType.ionmCentralSulcusPr,
+          readout: 'Central Sulcus • N20 (S1) / P20 (M1) Flip',
+        ),
+      ],
+    ),
+    _AtlasCategory(
+      titleKey: 'atlas_cat_autonomic',
+      icon: Icons.favorite_border_rounded,
+      color: AppColors.cyan,
+      items: [
+        _AtlasItem(
+          'atlas_auto_1_t',
+          'atlas_auto_1_b',
+          visual: WaveformVisualType.reflexBlinkR1R2,
+          readout: 'Blink Reflex • CN V1 → R1 (Pons) & R2 (Medulla)',
+        ),
+        _AtlasItem(
+          'atlas_auto_2_t',
+          'atlas_auto_2_b',
+          visual: WaveformVisualType.autoSsrSudomotor,
+          readout: 'SSR • C-Fiber Sudomotor • Lat ~1.4s Palm',
+        ),
+        _AtlasItem(
+          'atlas_auto_3_t',
+          'atlas_auto_3_b',
+          visual: WaveformVisualType.autoRrivVagal,
+          readout: 'RRIV • Deep Breathing 6/min • Vagal Tone',
+        ),
+      ],
+    ),
+    _AtlasCategory(
+      titleKey: 'atlas_cat_vestibular',
+      icon: Icons.visibility_outlined,
+      color: AppColors.amber,
+      items: [
+        _AtlasItem(
+          'atlas_vest_1_t',
+          'atlas_vest_1_b',
+          visual: WaveformVisualType.vngCaloricCows,
+          readout: 'VNG Caloric • COWS Rule • Jongkees >25%',
+        ),
+        _AtlasItem(
+          'atlas_vest_2_t',
+          'atlas_vest_2_b',
+          visual: WaveformVisualType.psgMsltSoremp,
+          readout: 'MSLT Narcolepsy • MSL ≤8 min & ≥2 SOREMPs',
+        ),
+      ],
+    ),
+    _AtlasCategory(
+      titleKey: 'atlas_cat_advanced',
+      icon: Icons.science_outlined,
+      color: AppColors.phosphorGreen,
+      items: [
+        _AtlasItem(
+          'atlas_adv_1_t',
+          'atlas_adv_1_b',
+          visual: WaveformVisualType.emgSingleFiberJitter,
+          readout: 'SFEMG • MCD Jitter & Impulse Blocking (>95% MG)',
+        ),
+        _AtlasItem(
+          'atlas_adv_2_t',
+          'atlas_adv_2_b',
+          visual: WaveformVisualType.tmsCmctMotor,
+          readout: 'TMS • CMCT = Cortical MEP − Spinal Latency',
+        ),
+        _AtlasItem(
+          'atlas_adv_3_t',
+          'atlas_adv_3_b',
+          visual: WaveformVisualType.eegNeonatalTraceAlternant,
+          readout: 'Neonatal EEG • Tracé Alternant & Delta Brushes',
+        ),
+      ],
+    ),
   ];
 
   @override

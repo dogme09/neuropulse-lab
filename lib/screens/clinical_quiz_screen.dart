@@ -67,6 +67,8 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
         return 'mod_emg_short';
       case GameModuleId.psgSafety:
         return 'mod_psg_short';
+      case GameModuleId.epIonm:
+        return 'mod_ep_short';
       case GameModuleId.examShift:
         return 'home_exam_banner_title';
       case GameModuleId.dailyChallenge:

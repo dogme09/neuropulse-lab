@@ -11,6 +11,7 @@ import 'blitz_shift_screen.dart';
 import 'career_screen.dart';
 import 'clinical_quiz_screen.dart';
 import 'filter_sandbox_screen.dart';
+import 'ionm_alarm_lab_screen.dart';
 import 'leaderboard_screen.dart';
 import 'legal_compliance_screen.dart';
 import 'mistake_review_screen.dart';
@@ -640,6 +641,19 @@ class _HomeShellState extends State<HomeShell> {
                       Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) =>
+                              IonmAlarmLabScreen(gameState: widget.gameState),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.monitor_heart_rounded,
+                        size: 18, color: AppColors.coral),
+                    label: Text(l10n.tr('ionm_lab_open_btn')),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
                               MistakeReviewScreen(gameState: widget.gameState),
                         ),
                       );
@@ -909,6 +923,16 @@ class _HomeShellState extends State<HomeShell> {
           actionLabel: l10n.tr('home_quick_play'),
           onTap: () => _launchModule(GameModuleId.psgSafety),
         ),
+        _ModuleCard(
+          title: l10n.tr('mod_ep_title'),
+          description: l10n.tr('mod_ep_desc'),
+          icon: Icons.waves_rounded,
+          accent: AppColors.gold,
+          masteryPct: widget.gameState.masteryFor(GameModuleId.epIonm),
+          masteryLabel: l10n.tr('home_mastery'),
+          actionLabel: l10n.tr('home_quick_play'),
+          onTap: () => _launchModule(GameModuleId.epIonm),
+        ),
 
         const SizedBox(height: 12),
         Center(
@@ -941,6 +965,8 @@ class _HomeShellState extends State<HomeShell> {
           return 'mod_emg_short';
         case GameModuleId.psgSafety:
           return 'mod_psg_short';
+        case GameModuleId.epIonm:
+          return 'mod_ep_short';
         default:
           return 'mod_eeg_short';
       }

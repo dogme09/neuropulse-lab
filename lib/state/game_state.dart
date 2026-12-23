@@ -65,6 +65,7 @@ class GameState extends ChangeNotifier {
     GameModuleId.eegLab.storageKey: 0,
     GameModuleId.emgNcs.storageKey: 0,
     GameModuleId.psgSafety.storageKey: 0,
+    GameModuleId.epIonm.storageKey: 0,
   };
 
   final Set<String> _unlockedBadges = {};
@@ -127,6 +128,7 @@ class GameState extends ChangeNotifier {
       GameModuleId.eegLab,
       GameModuleId.emgNcs,
       GameModuleId.psgSafety,
+      GameModuleId.epIonm,
     ];
     GameModuleId weakest = coreModules.first;
     int lowestPct = masteryFor(weakest);
@@ -338,6 +340,9 @@ class GameState extends ChangeNotifier {
     }
     if (masteryFor(GameModuleId.psgSafety) >= 80) {
       _unlockedBadges.add('badge_psg');
+    }
+    if (masteryFor(GameModuleId.epIonm) >= 80) {
+      _unlockedBadges.add('badge_ionm');
     }
 
     // Soft heart recovery (+1 heart) when completing a shift with >= 70%

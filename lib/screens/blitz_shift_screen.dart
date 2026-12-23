@@ -43,7 +43,10 @@ class _BlitzShiftScreenState extends State<BlitzShiftScreen> {
   @override
   void initState() {
     super.initState();
-    _deck = ClinicalDataBank.buildShift(GameModuleId.examShift, count: 39);
+    _deck = ClinicalDataBank.buildShift(
+      GameModuleId.examShift,
+      count: ClinicalDataBank.allQuestions.length,
+    );
     _startTimer();
   }
 
@@ -136,8 +139,10 @@ class _BlitzShiftScreenState extends State<BlitzShiftScreen> {
         _flashWasCorrect = null;
         _index++;
         if (_index >= _deck.length) {
-          _deck =
-              ClinicalDataBank.buildShift(GameModuleId.examShift, count: 45);
+          _deck = ClinicalDataBank.buildShift(
+            GameModuleId.examShift,
+            count: ClinicalDataBank.allQuestions.length,
+          );
           _index = 0;
         }
       });

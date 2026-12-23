@@ -5,6 +5,7 @@ enum GameModuleId {
   eegLab('eeg_lab'),
   emgNcs('emg_ncs'),
   psgSafety('psg_safety'),
+  epIonm('ep_ionm'),
   examShift('exam_shift'),
   dailyChallenge('daily_challenge');
 
@@ -13,7 +14,7 @@ enum GameModuleId {
 }
 
 enum WaveformVisualType {
-  // EEG Lab (15 clinical traces)
+  // EEG Lab (17 clinical traces)
   eegAlpha,
   eegBeta,
   eegTheta,
@@ -63,6 +64,24 @@ enum WaveformVisualType {
   eegHyperventilationSlowing,
   psgRbdNoAtonia,
   eegBrainDeathEci,
+
+  // EP, IONM & Specialized ENP (16 clinical traces)
+  epBaepRetrocochlear,
+  epBaepClickPolarity,
+  epFlashErg,
+  epSsepAveragingSnr,
+  ionmTcMepTiva,
+  ionmPedicleTemg,
+  ionmCentralSulcusPr,
+  ionmCn7ATrain,
+  reflexBlinkR1R2,
+  autoSsrSudomotor,
+  autoRrivVagal,
+  vngCaloricCows,
+  emgSingleFiberJitter,
+  tmsCmctMotor,
+  eegNeonatalTraceAlternant,
+  psgMsltSoremp,
 }
 
 class ElectrodeNode {
@@ -752,6 +771,173 @@ class ClinicalDataBank {
     ),
   ];
 
+  /// 16 Specialized Electroneurophysiology cases:
+  /// Evoked Potentials (BAEP/VEP/ERG/SSEP), IONM (TcMEP/tEMG/Sulcus/CN VII),
+  /// Cranial Reflexes (Blink R1/R2), Autonomic (SSR/RRIV), VNG Caloric (COWS),
+  /// Single-Fiber EMG (Jitter), TMS (CMCT), Neonatal EEG & MSLT Narcolepsy.
+  static const List<ClinicalQuestion> epIonmQuestions = [
+    ClinicalQuestion(
+      id: 'ep_q1',
+      module: GameModuleId.epIonm,
+      visual: WaveformVisualType.epBaepRetrocochlear,
+      promptKey: 'ep_q1_prompt',
+      hintKey: 'ep_q1_hint',
+      optionKeys: ['ep_q1_o1', 'ep_q1_o2', 'ep_q1_o3', 'ep_q1_o4'],
+      explanationKey: 'ep_q1_exp',
+      readoutTag: 'BAEP • Wave I 1.6ms • I–III IPL 3.1ms (↑)',
+    ),
+    ClinicalQuestion(
+      id: 'ep_q2',
+      module: GameModuleId.epIonm,
+      visual: WaveformVisualType.epBaepClickPolarity,
+      promptKey: 'ep_q2_prompt',
+      hintKey: 'ep_q2_hint',
+      optionKeys: ['ep_q2_o1', 'ep_q2_o2', 'ep_q2_o3', 'ep_q2_o4'],
+      explanationKey: 'ep_q2_exp',
+      readoutTag: 'BAEP Polarity • Rarefaction vs Condensation',
+    ),
+    ClinicalQuestion(
+      id: 'ep_q3',
+      module: GameModuleId.epIonm,
+      visual: WaveformVisualType.epFlashErg,
+      promptKey: 'ep_q3_prompt',
+      hintKey: 'ep_q3_hint',
+      optionKeys: ['ep_q3_o1', 'ep_q3_o2', 'ep_q3_o3', 'ep_q3_o4'],
+      explanationKey: 'ep_q3_exp',
+      readoutTag: 'Flash ERG • a-wave (-) • b-wave (+)',
+    ),
+    ClinicalQuestion(
+      id: 'ep_q4',
+      module: GameModuleId.epIonm,
+      visual: WaveformVisualType.epSsepAveragingSnr,
+      promptKey: 'ep_q4_prompt',
+      hintKey: 'ep_q4_hint',
+      optionKeys: ['ep_q4_o1', 'ep_q4_o2', 'ep_q4_o3', 'ep_q4_o4'],
+      explanationKey: 'ep_q4_exp',
+      readoutTag: 'Signal Averaging • N=500 → N=2000 (√N)',
+    ),
+    ClinicalQuestion(
+      id: 'ep_q5',
+      module: GameModuleId.epIonm,
+      visual: WaveformVisualType.ionmTcMepTiva,
+      promptKey: 'ep_q5_prompt',
+      hintKey: 'ep_q5_hint',
+      optionKeys: ['ep_q5_o1', 'ep_q5_o2', 'ep_q5_o3', 'ep_q5_o4'],
+      explanationKey: 'ep_q5_exp',
+      readoutTag: 'IONM TcMEP • C3-C4 Train • Bite Block',
+    ),
+    ClinicalQuestion(
+      id: 'ep_q6',
+      module: GameModuleId.epIonm,
+      visual: WaveformVisualType.ionmPedicleTemg,
+      promptKey: 'ep_q6_prompt',
+      hintKey: 'ep_q6_hint',
+      optionKeys: ['ep_q6_o1', 'ep_q6_o2', 'ep_q6_o3', 'ep_q6_o4'],
+      explanationKey: 'ep_q6_exp',
+      readoutTag: 'L4 Pedicle tEMG • CMAP @ 5.0 mA!',
+    ),
+    ClinicalQuestion(
+      id: 'ep_q7',
+      module: GameModuleId.epIonm,
+      visual: WaveformVisualType.ionmCentralSulcusPr,
+      promptKey: 'ep_q7_prompt',
+      hintKey: 'ep_q7_hint',
+      optionKeys: ['ep_q7_o1', 'ep_q7_o2', 'ep_q7_o3', 'ep_q7_o4'],
+      explanationKey: 'ep_q7_exp',
+      readoutTag: 'Strip Grid • N20 (↑) / P20 (↓) Flip',
+    ),
+    ClinicalQuestion(
+      id: 'ep_q8',
+      module: GameModuleId.epIonm,
+      visual: WaveformVisualType.ionmCn7ATrain,
+      promptKey: 'ep_q8_prompt',
+      hintKey: 'ep_q8_hint',
+      optionKeys: ['ep_q8_o1', 'ep_q8_o2', 'ep_q8_o3', 'ep_q8_o4'],
+      explanationKey: 'ep_q8_exp',
+      readoutTag: 'CPA IONM • CN VII Orbicularis • A-Train',
+    ),
+    ClinicalQuestion(
+      id: 'ep_q9',
+      module: GameModuleId.epIonm,
+      visual: WaveformVisualType.reflexBlinkR1R2,
+      promptKey: 'ep_q9_prompt',
+      hintKey: 'ep_q9_hint',
+      optionKeys: ['ep_q9_o1', 'ep_q9_o2', 'ep_q9_o3', 'ep_q9_o4'],
+      explanationKey: 'ep_q9_exp',
+      readoutTag: 'Blink Reflex • Left V1 Stim • R1/R2',
+    ),
+    ClinicalQuestion(
+      id: 'ep_q10',
+      module: GameModuleId.epIonm,
+      visual: WaveformVisualType.autoSsrSudomotor,
+      promptKey: 'ep_q10_prompt',
+      hintKey: 'ep_q10_hint',
+      optionKeys: ['ep_q10_o1', 'ep_q10_o2', 'ep_q10_o3', 'ep_q10_o4'],
+      explanationKey: 'ep_q10_exp',
+      readoutTag: 'Autonomic SSR • Palm/Sole • Lat ~1.4s',
+    ),
+    ClinicalQuestion(
+      id: 'ep_q11',
+      module: GameModuleId.epIonm,
+      visual: WaveformVisualType.autoRrivVagal,
+      promptKey: 'ep_q11_prompt',
+      hintKey: 'ep_q11_hint',
+      optionKeys: ['ep_q11_o1', 'ep_q11_o2', 'ep_q11_o3', 'ep_q11_o4'],
+      explanationKey: 'ep_q11_exp',
+      readoutTag: 'RRIV Deep Breathing • 6 breaths/min',
+    ),
+    ClinicalQuestion(
+      id: 'ep_q12',
+      module: GameModuleId.epIonm,
+      visual: WaveformVisualType.vngCaloricCows,
+      promptKey: 'ep_q12_prompt',
+      hintKey: 'ep_q12_hint',
+      optionKeys: ['ep_q12_o1', 'ep_q12_o2', 'ep_q12_o3', 'ep_q12_o4'],
+      explanationKey: 'ep_q12_exp',
+      readoutTag: 'VNG Caloric • 30°C Right • COWS Rule',
+    ),
+    ClinicalQuestion(
+      id: 'ep_q13',
+      module: GameModuleId.epIonm,
+      visual: WaveformVisualType.emgSingleFiberJitter,
+      promptKey: 'ep_q13_prompt',
+      hintKey: 'ep_q13_hint',
+      optionKeys: ['ep_q13_o1', 'ep_q13_o2', 'ep_q13_o3', 'ep_q13_o4'],
+      explanationKey: 'ep_q13_exp',
+      readoutTag: 'SFEMG • MCD Jitter 92 µs • Blocking (+)',
+    ),
+    ClinicalQuestion(
+      id: 'ep_q14',
+      module: GameModuleId.epIonm,
+      visual: WaveformVisualType.tmsCmctMotor,
+      promptKey: 'ep_q14_prompt',
+      hintKey: 'ep_q14_hint',
+      optionKeys: ['ep_q14_o1', 'ep_q14_o2', 'ep_q14_o3', 'ep_q14_o4'],
+      explanationKey: 'ep_q14_exp',
+      readoutTag: 'TMS MEP • Cortical 28ms − Spinal 14ms',
+    ),
+    ClinicalQuestion(
+      id: 'ep_q15',
+      module: GameModuleId.epIonm,
+      visual: WaveformVisualType.eegNeonatalTraceAlternant,
+      promptKey: 'ep_q15_prompt',
+      hintKey: 'ep_q15_hint',
+      optionKeys: ['ep_q15_o1', 'ep_q15_o2', 'ep_q15_o3', 'ep_q15_o4'],
+      explanationKey: 'ep_q15_exp',
+      readoutTag: 'Neonatal 40wk CA • Quiet Sleep • TA',
+    ),
+    ClinicalQuestion(
+      id: 'ep_q16',
+      module: GameModuleId.epIonm,
+      visual: WaveformVisualType.psgMsltSoremp,
+      promptKey: 'ep_q16_prompt',
+      hintKey: 'ep_q16_hint',
+      optionKeys: ['ep_q16_o1', 'ep_q16_o2', 'ep_q16_o3', 'ep_q16_o4'],
+      explanationKey: 'ep_q16_exp',
+      readoutTag: 'MSLT 5 Naps • MSL 4.2 min • 3 SOREMPs',
+    ),
+  ];
+
   static List<ShuffledQuestion> buildShift(
     GameModuleId module, {
     int count = 8,
@@ -766,12 +952,15 @@ class ClinicalDataBank {
         pool = List<ClinicalQuestion>.from(emgQuestions);
       case GameModuleId.psgSafety:
         pool = List<ClinicalQuestion>.from(psgQuestions);
+      case GameModuleId.epIonm:
+        pool = List<ClinicalQuestion>.from(epIonmQuestions);
       case GameModuleId.examShift:
       case GameModuleId.dailyChallenge:
         pool = [
           ...eegQuestions,
           ...emgQuestions,
           ...psgQuestions,
+          ...epIonmQuestions,
         ];
       case GameModuleId.tenTwenty:
         pool = List<ClinicalQuestion>.from(eegQuestions);
@@ -796,6 +985,7 @@ class ClinicalDataBank {
         ...eegQuestions,
         ...emgQuestions,
         ...psgQuestions,
+        ...epIonmQuestions,
       ];
 
   static List<ShuffledQuestion> buildQuestionsByIds(

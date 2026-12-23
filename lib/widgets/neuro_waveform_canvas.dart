@@ -774,6 +774,16 @@ class _NeuroWaveformPainter extends CustomPainter {
       case WaveformVisualType.epSsepN20:
       case WaveformVisualType.ncsAxonalLowAmp:
       case WaveformVisualType.ncsFwaveProlonged:
+      case WaveformVisualType.epBaepRetrocochlear:
+      case WaveformVisualType.epBaepClickPolarity:
+      case WaveformVisualType.epFlashErg:
+      case WaveformVisualType.epSsepAveragingSnr:
+      case WaveformVisualType.ionmTcMepTiva:
+      case WaveformVisualType.ionmPedicleTemg:
+      case WaveformVisualType.ionmCentralSulcusPr:
+      case WaveformVisualType.reflexBlinkR1R2:
+      case WaveformVisualType.emgSingleFiberJitter:
+      case WaveformVisualType.tmsCmctMotor:
         return true;
       default:
         return false;
@@ -795,6 +805,9 @@ class _NeuroWaveformPainter extends CustomPainter {
       case WaveformVisualType.psgN3SlowWave:
       case WaveformVisualType.eegHyperventilationSlowing:
       case WaveformVisualType.eegTriphasic:
+      case WaveformVisualType.autoSsrSudomotor:
+      case WaveformVisualType.autoRrivVagal:
+      case WaveformVisualType.eegNeonatalTraceAlternant:
         return const [0.97, 0.38, 0.14, 0.10, 0.08];
       case WaveformVisualType.eegSpikeWave3Hz:
       case WaveformVisualType.eegHypsarrhythmia:
@@ -812,11 +825,15 @@ class _NeuroWaveformPainter extends CustomPainter {
       case WaveformVisualType.emgMyopathicMuap:
       case WaveformVisualType.emgMyotonicDischarge:
       case WaveformVisualType.psgRbdNoAtonia:
+      case WaveformVisualType.ionmCn7ATrain:
+      case WaveformVisualType.ionmPedicleTemg:
+      case WaveformVisualType.emgSingleFiberJitter:
         return const [0.18, 0.22, 0.24, 0.56, 0.98];
       case WaveformVisualType.eegBurstSuppression:
       case WaveformVisualType.eegBrainDeathEci:
         return const [0.14, 0.12, 0.09, 0.08, 0.07];
       case WaveformVisualType.psgRemStage:
+      case WaveformVisualType.psgMsltSoremp:
         return const [0.26, 0.72, 0.36, 0.44, 0.09];
       case WaveformVisualType.eegHffFilterDistortion:
         return const [0.42, 0.58, 0.62, 0.14, 0.05];
@@ -857,6 +874,7 @@ class _NeuroWaveformPainter extends CustomPainter {
       case WaveformVisualType.psgRemStage:
       case WaveformVisualType.psgN3SlowWave:
       case WaveformVisualType.psgRbdNoAtonia:
+      case WaveformVisualType.psgMsltSoremp:
         return ['C4-M1', 'EOG-L', 'CHIN'];
       case WaveformVisualType.psgObstructiveApnea:
       case WaveformVisualType.psgCentralApnea:
@@ -886,6 +904,36 @@ class _NeuroWaveformPainter extends CustomPainter {
         return ['Fp1-C3', 'C3-O1', 'Fp2-C4', 'EKG'];
       case WaveformVisualType.safetyGroundLoop:
         return ['GND-1', 'LEAK µA'];
+      case WaveformVisualType.epBaepRetrocochlear:
+        return ['BAEP-L', 'BAEP-R'];
+      case WaveformVisualType.epBaepClickPolarity:
+        return ['RAREF', 'CONDEN', 'ALTERN'];
+      case WaveformVisualType.epFlashErg:
+        return ['ERG-OD', 'ERG-OS'];
+      case WaveformVisualType.epSsepAveragingSnr:
+        return ['N=100', 'N=1600'];
+      case WaveformVisualType.ionmTcMepTiva:
+        return ['TIVA', 'SEVO 1%'];
+      case WaveformVisualType.ionmPedicleTemg:
+        return ['12 mA', '5 mA !'];
+      case WaveformVisualType.ionmCentralSulcusPr:
+        return ['C1-S1', 'C2-S1', 'C3-M1', 'C4-M1'];
+      case WaveformVisualType.ionmCn7ATrain:
+        return ['ORBIC', 'MENTAL'];
+      case WaveformVisualType.reflexBlinkR1R2:
+        return ['IPSI-L', 'CNTR-R'];
+      case WaveformVisualType.autoSsrSudomotor:
+        return ['PALM', 'SOLE'];
+      case WaveformVisualType.autoRrivVagal:
+        return ['NORM', 'DAN'];
+      case WaveformVisualType.vngCaloricCows:
+        return ['H-EOG', 'SPV'];
+      case WaveformVisualType.emgSingleFiberJitter:
+        return ['FIB-1', 'FIB-2'];
+      case WaveformVisualType.tmsCmctMotor:
+        return ['CORTEX', 'C7-ROOT'];
+      case WaveformVisualType.eegNeonatalTraceAlternant:
+        return ['Fp1-C3', 'C3-O1', 'Fp2-C4', 'C4-O2'];
       default:
         return ['Fp1-F3', 'F3-C3', 'C3-P3', 'P3-O1'];
     }
@@ -902,6 +950,22 @@ class _NeuroWaveformPainter extends CustomPainter {
     }
     if (v == WaveformVisualType.psgRbdNoAtonia && ch == 2) {
       return AppColors.coral;
+    }
+    if ((v == WaveformVisualType.epBaepRetrocochlear ||
+            v == WaveformVisualType.ionmTcMepTiva ||
+            v == WaveformVisualType.ionmPedicleTemg ||
+            v == WaveformVisualType.autoRrivVagal) &&
+        ch == 1) {
+      return AppColors.coral;
+    }
+    if (v == WaveformVisualType.ionmCn7ATrain && ch == 0) {
+      return AppColors.coral;
+    }
+    if (v == WaveformVisualType.ionmCentralSulcusPr) {
+      return ch <= 1 ? AppColors.phosphorGreen : AppColors.amber;
+    }
+    if (v == WaveformVisualType.epBaepClickPolarity) {
+      return [AppColors.cyan, AppColors.amber, AppColors.phosphorGreen][ch % 3];
     }
     if (v == WaveformVisualType.eegPhotoparoxysmal && ch == 2) {
       return AppColors.amber;
@@ -928,19 +992,13 @@ class _NeuroWaveformPainter extends CustomPainter {
     }
     if (v == WaveformVisualType.psgRemStage ||
         v == WaveformVisualType.psgN3SlowWave ||
-        v == WaveformVisualType.psgRbdNoAtonia) {
+        v == WaveformVisualType.psgRbdNoAtonia ||
+        v == WaveformVisualType.psgMsltSoremp) {
       return [AppColors.phosphorGreen, AppColors.cyan, AppColors.amber][ch % 3];
     }
-    if (v == WaveformVisualType.ncsMedianNormalCalc ||
-        v == WaveformVisualType.ncsCarpalTunnel ||
-        v == WaveformVisualType.ncsUlnarConductionBlock ||
-        v == WaveformVisualType.ncsHReflex ||
-        v == WaveformVisualType.epBaepWaves ||
-        v == WaveformVisualType.ncsRnsDecrement ||
-        v == WaveformVisualType.ncsLemsIncrement ||
-        v == WaveformVisualType.epSsepN20 ||
-        v == WaveformVisualType.ncsAxonalLowAmp ||
-        v == WaveformVisualType.ncsFwaveProlonged) {
+    if (_isEvokedOrNcs(v) ||
+        v == WaveformVisualType.autoSsrSudomotor ||
+        v == WaveformVisualType.vngCaloricCows) {
       return ch == 0 ? AppColors.teal : AppColors.cyan;
     }
     return ch.isEven ? AppColors.phosphorGreen : AppColors.teal;
@@ -1077,6 +1135,7 @@ class _NeuroWaveformPainter extends CustomPainter {
         return val - 0.25;
 
       case WaveformVisualType.psgRemStage:
+      case WaveformVisualType.psgMsltSoremp:
         if (ch == 0) {
           // Sawtooth mixed frequency EEG
           return 0.45 * ((t * 3.5) % 1.0 - 0.5) * 1.4 +
@@ -1290,6 +1349,139 @@ class _NeuroWaveformPainter extends CustomPainter {
               exp(-pow((beat - 0.39) / 0.02, 2)) * 0.4;
         }
         return 0.025 * sin(twoPi * 11.0 * t + ch);
+
+      case WaveformVisualType.epBaepRetrocochlear:
+        // Left normal I-V vs Right normal Wave I (0.16) + severely prolonged I-III IPL (Wave III at 0.56, V at 0.78)
+        double val = 0;
+        final centers = ch == 0
+            ? const [0.16, 0.29, 0.42, 0.56, 0.66]
+            : const [0.16, 0.35, 0.58, 0.72, 0.84];
+        final amps = ch == 0
+            ? const [0.72, 0.45, 0.78, 0.60, 0.98]
+            : const [0.72, 0.32, 0.64, 0.44, 0.72];
+        for (int i = 0; i < 5; i++) {
+          val += exp(-pow((u - centers[i]) / 0.027, 2)) * amps[i];
+        }
+        return val - 0.22;
+
+      case WaveformVisualType.epBaepClickPolarity:
+        // Early cochlear microphonic (CM) inverts between Rarefaction (ch 0) & Condensation (ch 1), cancels in Alternating (ch 2)
+        final cmEnv = exp(-pow((u - 0.14) / 0.06, 2));
+        final cmSign = ch == 0 ? 1.0 : (ch == 1 ? -1.0 : 0.0);
+        final cm = cmSign * cmEnv * 0.85 * sin(twoPi * 26.0 * u);
+        final wV = exp(-pow((u - 0.64) / 0.032, 2)) * 0.95;
+        final wIII = exp(-pow((u - 0.42) / 0.028, 2)) * 0.65;
+        return cm + wIII + wV - 0.15;
+
+      case WaveformVisualType.epFlashErg:
+        // Flash ERG: sharp downward a-wave (photoreceptors) followed by large upward b-wave (bipolar/Müller)
+        final aWave = -exp(-pow((u - 0.26) / 0.03, 2)) * 0.68;
+        final bAmp = ch == 0 ? 1.08 : 0.42; // OS electronegative ERG (reduced b-wave)
+        final bWave = exp(-pow((u - 0.42) / 0.065, 2)) * bAmp;
+        return aWave + bWave;
+
+      case WaveformVisualType.epSsepAveragingSnr:
+        // N=100 noisy average (ch 0) vs N=1600 clean 4x SNR cortical N20 (ch 1)
+        final n20 = exp(-pow((u - 0.52) / 0.042, 2)) * 0.95 -
+            exp(-pow((u - 0.61) / 0.055, 2)) * 0.48;
+        final noise = 0.45 * sin(twoPi * 47.0 * u + phaseVal * 20) +
+            0.35 * sin(twoPi * 73.0 * u + phaseVal * 13);
+        return ch == 0 ? (n20 * 0.55 + noise) : (n20 + noise * 0.08);
+
+      case WaveformVisualType.ionmTcMepTiva:
+        // Robust polyphasic TcMEP under TIVA (ch 0) vs severely suppressed MEP under 1% Sevoflurane (ch 1)
+        final env = exp(-pow((u - 0.46) / 0.12, 2));
+        final poly = env * (0.95 * sin(twoPi * 16.0 * u) + 0.45 * sin(twoPi * 29.0 * u));
+        final stim = exp(-pow((u - 0.08) / 0.012, 2)) * 0.65;
+        return stim + (ch == 0 ? poly : poly * 0.14);
+
+      case WaveformVisualType.ionmPedicleTemg:
+        // Quiet safe pedicle at 12 mA (ch 0) vs low-threshold 5 mA triggered CMAP breach alert (ch 1)
+        final stim = exp(-pow((u - 0.08) / 0.01, 2)) * 0.55;
+        if (ch == 0) {
+          return stim + 0.04 * sin(twoPi * 22.0 * u);
+        }
+        return _cmapWave(u, 0.28, 0.98);
+
+      case WaveformVisualType.ionmCentralSulcusPr:
+        // Cortical strip crossing Central Sulcus: C1/C2 postcentral N20 (upward) vs C3/C4 precentral P20 (downward flip!)
+        final peak = exp(-pow((u - 0.48) / 0.042, 2)) * 0.95 -
+            exp(-pow((u - 0.58) / 0.055, 2)) * 0.42;
+        return ch <= 1 ? peak : -peak;
+
+      case WaveformVisualType.ionmCn7ATrain:
+        // Sudden high-frequency neurotonic A-train burst on CN VII Orbicularis (ch 0)
+        if (ch == 0) {
+          final env = (u > 0.22 && u < 0.82) ? 0.95 : 0.08;
+          return env *
+              (0.72 * sin(twoPi * 68.0 * u * 3.0 + phaseVal * 45) +
+                  0.32 * sin(twoPi * 112.0 * u * 2.0));
+        }
+        return 0.07 * sin(twoPi * 24.0 * t);
+
+      case WaveformVisualType.reflexBlinkR1R2:
+        // Ipsilateral channel shows early R1 (0.26) + late polyphasic R2 (0.64); contralateral shows ONLY late R2 (0.66)
+        final stim = exp(-pow((u - 0.06) / 0.009, 2)) * 0.5;
+        final r1 = ch == 0
+            ? exp(-pow((u - 0.26) / 0.022, 2)) * 0.95 -
+                exp(-pow((u - 0.30) / 0.022, 2)) * 0.6
+            : 0.0;
+        final r2Env = exp(-pow((u - (ch == 0 ? 0.64 : 0.67)) / 0.075, 2));
+        final r2 = r2Env * 0.85 * sin(twoPi * 24.0 * u);
+        return stim + r1 + r2;
+
+      case WaveformVisualType.autoSsrSudomotor:
+        // Classic slow autonomic sudomotor wave (Palm latency earlier than Sole)
+        final lat = ch == 0 ? 0.36 : 0.52;
+        final neg = exp(-pow((u - lat) / 0.075, 2)) * 0.72;
+        final pos = -exp(-pow((u - (lat + 0.14)) / 0.10, 2)) * 0.95;
+        return neg + pos;
+
+      case WaveformVisualType.autoRrivVagal:
+        // Deep breathing R-R interval modulation (normal strong sinus arrhythmia vs flat diabetic autonomic neuropathy)
+        if (ch == 0) {
+          return 0.85 * sin(twoPi * 0.45 * t) + 0.12 * sin(twoPi * 3.2 * t);
+        }
+        return 0.09 * sin(twoPi * 0.45 * t) + 0.06 * sin(twoPi * 3.2 * t);
+
+      case WaveformVisualType.vngCaloricCows:
+        // Sawtooth caloric vestibular nystagmus: linear slow-phase drift + sharp fast corrective beat
+        if (ch == 0) {
+          final cyc = (t * 2.2) % 1.0;
+          return (cyc < 0.82 ? (cyc / 0.82) * 1.7 - 0.85 : 0.85 - ((cyc - 0.82) / 0.18) * 1.7);
+        }
+        // Slow-phase velocity (SPV) envelope
+        return 0.55 * sin(pi * u) + 0.18;
+
+      case WaveformVisualType.emgSingleFiberJitter:
+        // Triggered fiber 1 locked at u=0.26; fiber 2 shows variable MCD jitter & occasional blocking
+        final f1 = exp(-pow((u - 0.26) / 0.016, 2)) * 0.95 -
+            exp(-pow((u - 0.29) / 0.016, 2)) * 0.65;
+        if (ch == 0) return f1;
+        final jitterShift = 0.055 * sin(phaseVal * twoPi * 3.0);
+        final blocked = sin(phaseVal * twoPi * 2.0) > 0.75 ? 0.0 : 1.0;
+        final f2Center = 0.58 + jitterShift;
+        final f2 = blocked *
+            (exp(-pow((u - f2Center) / 0.017, 2)) * 0.92 -
+                exp(-pow((u - (f2Center + 0.03)) / 0.017, 2)) * 0.6);
+        return f1 * 0.35 + f2;
+
+      case WaveformVisualType.tmsCmctMotor:
+        // Delayed cortical TMS MEP (0.64) vs normal cervical C7 root MEP (0.32) -> prolonged CMCT
+        return _cmapWave(u, ch == 0 ? 0.60 : 0.28, ch == 0 ? 0.72 : 0.98);
+
+      case WaveformVisualType.eegNeonatalTraceAlternant:
+        // Term neonatal quiet sleep Tracé Alternant: synchronous 1.6s bursts alternating with attenuated (>25µV) interburst
+        final cyc = t % 3.4;
+        if (cyc < 1.6) {
+          final env = sin((cyc / 1.6) * pi);
+          return env *
+              (0.75 * sin(twoPi * 2.2 * t + ch * 0.3) +
+                  0.45 * sin(twoPi * 5.8 * t + ch) +
+                  0.22 * sin(twoPi * 16.0 * t));
+        }
+        // Interburst retains low-amplitude mixed theta (distinct from flat burst-suppression!)
+        return 0.22 * sin(twoPi * 4.2 * t + ch * 0.6);
     }
   }
 
