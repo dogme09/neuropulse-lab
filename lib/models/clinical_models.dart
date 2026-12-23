@@ -29,8 +29,10 @@ enum WaveformVisualType {
   eegBurstSuppression,
   eegTriphasic,
   eegMuRhythm,
+  eegRolandicSpikes,
+  eegLpdPled,
 
-  // EMG / NCS / Evoked Potentials (12 clinical traces)
+  // EMG / NCS / Evoked Potentials (14 clinical traces)
   ncsMedianNormalCalc,
   ncsCarpalTunnel,
   ncsUlnarConductionBlock,
@@ -43,8 +45,10 @@ enum WaveformVisualType {
   ncsLemsIncrement,
   epSsepN20,
   ncsAxonalLowAmp,
+  emgMyotonicDischarge,
+  ncsFwaveProlonged,
 
-  // PSG & Clinical Safety (12 clinical traces)
+  // PSG & Clinical Safety (14 clinical traces)
   psgRemStage,
   psgObstructiveApnea,
   psgCentralApnea,
@@ -57,6 +61,8 @@ enum WaveformVisualType {
   psgCheyneStokes,
   eegPhotoparoxysmal,
   eegHyperventilationSlowing,
+  psgRbdNoAtonia,
+  eegBrainDeathEci,
 }
 
 class ElectrodeNode {
@@ -438,6 +444,26 @@ class ClinicalDataBank {
       explanationKey: 'eeg_q15_exp',
       readoutTag: '9 Hz Arciform • C3/C4 • Fist Blocks',
     ),
+    ClinicalQuestion(
+      id: 'eeg_q16',
+      module: GameModuleId.eegLab,
+      visual: WaveformVisualType.eegRolandicSpikes,
+      promptKey: 'eeg_q16_prompt',
+      hintKey: 'eeg_q16_hint',
+      optionKeys: ['eeg_q16_o1', 'eeg_q16_o2', 'eeg_q16_o3', 'eeg_q16_o4'],
+      explanationKey: 'eeg_q16_exp',
+      readoutTag: 'Child Sleep • C3/T3 • Horizontal Dipole',
+    ),
+    ClinicalQuestion(
+      id: 'eeg_q17',
+      module: GameModuleId.eegLab,
+      visual: WaveformVisualType.eegLpdPled,
+      promptKey: 'eeg_q17_prompt',
+      hintKey: 'eeg_q17_hint',
+      optionKeys: ['eeg_q17_o1', 'eeg_q17_o2', 'eeg_q17_o3', 'eeg_q17_o4'],
+      explanationKey: 'eeg_q17_exp',
+      readoutTag: 'ICU cEEG • 1 Hz Left Temporal • HSV/Stroke',
+    ),
   ];
 
   static const List<ClinicalQuestion> emgQuestions = [
@@ -561,6 +587,26 @@ class ClinicalDataBank {
       explanationKey: 'emg_q12_exp',
       readoutTag: 'CMAP -75% • NCV Preserved (>85%)',
     ),
+    ClinicalQuestion(
+      id: 'emg_q13',
+      module: GameModuleId.emgNcs,
+      visual: WaveformVisualType.emgMyotonicDischarge,
+      promptKey: 'emg_q13_prompt',
+      hintKey: 'emg_q13_hint',
+      optionKeys: ['emg_q13_o1', 'emg_q13_o2', 'emg_q13_o3', 'emg_q13_o4'],
+      explanationKey: 'emg_q13_exp',
+      readoutTag: '20–150 Hz Wax-Wane • Dive-Bomber',
+    ),
+    ClinicalQuestion(
+      id: 'emg_q14',
+      module: GameModuleId.emgNcs,
+      visual: WaveformVisualType.ncsFwaveProlonged,
+      promptKey: 'emg_q14_prompt',
+      hintKey: 'emg_q14_hint',
+      optionKeys: ['emg_q14_o1', 'emg_q14_o2', 'emg_q14_o3', 'emg_q14_o4'],
+      explanationKey: 'emg_q14_exp',
+      readoutTag: 'Supramaximal • F-Lat: 42 ms (Prolonged)',
+    ),
   ];
 
   static const List<ClinicalQuestion> psgQuestions = [
@@ -683,6 +729,26 @@ class ClinicalDataBank {
       optionKeys: ['psg_q12_o1', 'psg_q12_o2', 'psg_q12_o3', 'psg_q12_o4'],
       explanationKey: 'psg_q12_exp',
       readoutTag: 'Activation Safety • HV 3 min',
+    ),
+    ClinicalQuestion(
+      id: 'psg_q13',
+      module: GameModuleId.psgSafety,
+      visual: WaveformVisualType.psgRbdNoAtonia,
+      promptKey: 'psg_q13_prompt',
+      hintKey: 'psg_q13_hint',
+      optionKeys: ['psg_q13_o1', 'psg_q13_o2', 'psg_q13_o3', 'psg_q13_o4'],
+      explanationKey: 'psg_q13_exp',
+      readoutTag: 'REM Epoch • REMs (+) • Chin EMG HIGH!',
+    ),
+    ClinicalQuestion(
+      id: 'psg_q14',
+      module: GameModuleId.psgSafety,
+      visual: WaveformVisualType.eegBrainDeathEci,
+      promptKey: 'psg_q14_prompt',
+      hintKey: 'psg_q14_hint',
+      optionKeys: ['psg_q14_o1', 'psg_q14_o2', 'psg_q14_o3', 'psg_q14_o4'],
+      explanationKey: 'psg_q14_exp',
+      readoutTag: 'ECI Protocol • 2 µV/mm • ≥10 cm • 30m',
     ),
   ];
 

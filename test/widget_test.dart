@@ -10,6 +10,7 @@ import 'package:neuropulse_lab/models/clinical_models.dart';
 import 'package:neuropulse_lab/screens/leaderboard_screen.dart';
 import 'package:neuropulse_lab/screens/montage_lab_screen.dart';
 import 'package:neuropulse_lab/screens/ncs_lab_screen.dart';
+import 'package:neuropulse_lab/screens/psg_staging_lab_screen.dart';
 import 'package:neuropulse_lab/screens/shift_summary_screen.dart';
 import 'package:neuropulse_lab/services/firebase_cloud_service.dart';
 import 'package:neuropulse_lab/state/game_state.dart';
@@ -35,13 +36,13 @@ void main() {
         expect(enMap.containsKey(node.pearlKey), isTrue, reason: node.pearlKey);
       }
 
-      // Verify all 39 clinical questions resolve
+      // Verify all 45 clinical questions resolve
       final allQuestions = [
         ...ClinicalDataBank.eegQuestions,
         ...ClinicalDataBank.emgQuestions,
         ...ClinicalDataBank.psgQuestions,
       ];
-      expect(allQuestions.length, 39);
+      expect(allQuestions.length, 45);
       for (final q in allQuestions) {
         expect(enMap.containsKey(q.promptKey), isTrue, reason: q.promptKey);
         expect(enMap.containsKey(q.hintKey), isTrue, reason: q.hintKey);
@@ -543,6 +544,74 @@ void main() {
       await tester.tap(find.text('ICU Blitz 90s'));
       await tester.pumpAndSettle();
       expect(find.text('Sign in with Google'), findsOneWidget);
+    });
+
+    test('Daily Clinical Quests track 3/3 progress and award standard or 2x XP bonus',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      expect(state.dailyQuestsCompletedCount, 0);
+      expect(state.canClaimDailyQuestBonus, isFalse);
+
+      await state.recordShiftResult(
+        module: GameModuleId.eegLab,
+        totalQuestions: 5,
+        correctAnswers: 5,
+        earnedXp: 100,
+        sessionBestStreak: 5,
+      );
+      expect(state.questShiftDone, isTrue);
+      expect(state.questHighAccDone, isTrue);
+      expect(state.dailyQuestsCompletedCount, 2);
+
+      await state.markLabSessionCompleted();
+      expect(state.dailyQuestsCompletedCount, 3);
+      expect(state.canClaimDailyQuestBonus, isTrue);
+
+      final bonus = await state.claimDailyQuestBonus(doubled: true);
+      expect(bonus, 200);
+      expect(state.questBonusClaimed, isTrue);
+      expect(state.canClaimDailyQuestBonus, isFalse);
+      expect(state.totalXp, 300); // 100 shift + 200 doubled quest bonus
+    });
+
+    testWidgets('PSG Sleep Staging Lab renders 3-channel monitor, hypnogram, and scores epoch W',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: PsgStagingLabScreen(gameState: state),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump(const Duration(milliseconds: 150));
+
+      expect(find.text('PSG Sleep Staging Lab'), findsOneWidget);
+      expect(find.text('Live Overnight Sleep Hypnogram (AASM)'), findsOneWidget);
+      expect(find.text('1/8'), findsOneWidget);
+
+      // First epoch (22:30) is Stage W (Wake)
+      await tester.tap(find.text('Wake'));
+      await tester.pump(const Duration(milliseconds: 150));
+
+      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      await tester.pump(const Duration(milliseconds: 150));
+
+      expect(find.text('Clinically Accurate!'), findsOneWidget);
+      expect(find.text('Next Case'), findsOneWidget);
     });
   });
 }

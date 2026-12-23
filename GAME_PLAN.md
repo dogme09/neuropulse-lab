@@ -248,3 +248,20 @@
 4. **GDPR Art. 17 / CCPA / KVKK Md. 11 Cloud Erasure:**
    - Legal & Privacy Center's **Delete All Local & Cloud Data** deletes both local `SharedPreferences` and Firebase Firestore `/technicians/{uid}` + `/leaderboard/{uid}` records in one tap.
 
+---
+
+## 14. Phase 7 Expansion Plan (v1.6 — 3-Channel PSG Hypnogram Lab, 45 Clinical Cases & Daily Quests) — ✅ Completed
+
+1. **Interactive 3-Channel PSG Sleep Staging & Live Hypnogram Lab (`PsgStagingLabScreen`):**
+   - Real-time scrolling 3-channel polysomnography monitor displaying simultaneous **EEG (`C4-M1`)**, **EOG (`LOC/ROC`)**, and **Chin EMG**.
+   - Live overnight **AASM Hypnogram** (`W / R / N1 / N2 / N3`) with highlighted REM bars that constructs itself across an 8-epoch overnight clinical sleep study (`22:30` → `04:30`).
+   - Opt-in Rewarded Ad **AASM Scoring Cue** and new **`badge_psg_scorer`** (*AASM Sleep Scorer* / *AASM Uyku Skorlayıcı*) badge (9 total badges).
+2. **Clinical Board Case Bank Expansion (39 → 45 High-Yield Cases + Custom Waveforms):**
+   - **EEG (+2):** Benign Epilepsy with Centrotemporal Spikes (BECTS / Rolandic Spikes), Lateralized Periodic Discharges (LPDs / PLEDs).
+   - **EMG/NCS (+2):** Myotonic Discharges ("Dive-Bomber"), Prolonged/Absent F-Waves (Early Guillain-Barré / AIDP).
+   - **PSG/Safety (+2):** REM Sleep Behavior Disorder (RBD — REM Without Atonia), ACNS Electrocerebral Inactivity (ECI / Brain Death) Recording Protocol.
+3. **Daily Clinical Quests Retention & Policy-Safe Ad Loop (`_DailyQuestsCard`):**
+   - 3 daily quests reset per calendar day (Complete 1 Shift, Score ≥80% Accuracy, Complete 1 Interactive Lab).
+   - Completing 3/3 unlocks **+100 XP Daily Lab Master Bonus** or optional **2x (+200 XP — Watch Ad)** Rewarded Ad bonus synced directly to Firebase Cloud.
+
+

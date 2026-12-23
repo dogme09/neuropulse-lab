@@ -267,6 +267,7 @@ class _NeuroWaveformPainter extends CustomPainter {
         return ['Cz-Ai'];
       case WaveformVisualType.psgRemStage:
       case WaveformVisualType.psgN3SlowWave:
+      case WaveformVisualType.psgRbdNoAtonia:
         return ['C4-M1', 'EOG-L', 'CHIN'];
       case WaveformVisualType.psgObstructiveApnea:
       case WaveformVisualType.psgCentralApnea:
@@ -284,6 +285,16 @@ class _NeuroWaveformPainter extends CustomPainter {
         return ['CPc-Fz', 'C5S-Fz'];
       case WaveformVisualType.ncsAxonalLowAmp:
         return ['NORMAL', 'PATIENT'];
+      case WaveformVisualType.emgMyotonicDischarge:
+        return ['NEEDLE', 'AUDIO'];
+      case WaveformVisualType.ncsFwaveProlonged:
+        return ['M-WAVE', 'F-WAVE'];
+      case WaveformVisualType.eegRolandicSpikes:
+        return ['F3-C3', 'C3-P3', 'F7-T3', 'T3-T5'];
+      case WaveformVisualType.eegLpdPled:
+        return ['Fp1-F7', 'F7-T3', 'Fp2-F8', 'F8-T4'];
+      case WaveformVisualType.eegBrainDeathEci:
+        return ['Fp1-C3', 'C3-O1', 'Fp2-C4', 'EKG'];
       case WaveformVisualType.safetyGroundLoop:
         return ['GND-1', 'LEAK µA'];
       default:
@@ -292,7 +303,15 @@ class _NeuroWaveformPainter extends CustomPainter {
   }
 
   Color _channelColor(WaveformVisualType v, int ch) {
-    if (v == WaveformVisualType.eegEkgArtifact && ch == 3) {
+    if ((v == WaveformVisualType.eegEkgArtifact ||
+            v == WaveformVisualType.eegBrainDeathEci) &&
+        ch == 3) {
+      return AppColors.coral;
+    }
+    if (v == WaveformVisualType.eegLpdPled && ch <= 1) {
+      return AppColors.coral;
+    }
+    if (v == WaveformVisualType.psgRbdNoAtonia && ch == 2) {
       return AppColors.coral;
     }
     if (v == WaveformVisualType.eegPhotoparoxysmal && ch == 2) {
@@ -319,7 +338,8 @@ class _NeuroWaveformPainter extends CustomPainter {
       return ch == 0 ? AppColors.coral : AppColors.cyan;
     }
     if (v == WaveformVisualType.psgRemStage ||
-        v == WaveformVisualType.psgN3SlowWave) {
+        v == WaveformVisualType.psgN3SlowWave ||
+        v == WaveformVisualType.psgRbdNoAtonia) {
       return [AppColors.phosphorGreen, AppColors.cyan, AppColors.amber][ch % 3];
     }
     if (v == WaveformVisualType.ncsMedianNormalCalc ||
@@ -330,7 +350,8 @@ class _NeuroWaveformPainter extends CustomPainter {
         v == WaveformVisualType.ncsRnsDecrement ||
         v == WaveformVisualType.ncsLemsIncrement ||
         v == WaveformVisualType.epSsepN20 ||
-        v == WaveformVisualType.ncsAxonalLowAmp) {
+        v == WaveformVisualType.ncsAxonalLowAmp ||
+        v == WaveformVisualType.ncsFwaveProlonged) {
       return ch == 0 ? AppColors.teal : AppColors.cyan;
     }
     return ch.isEven ? AppColors.phosphorGreen : AppColors.teal;
@@ -620,6 +641,66 @@ class _NeuroWaveformPainter extends CustomPainter {
         // High-amplitude rhythmic 2.5 Hz hyperventilation buildup slowing
         final buildup = (0.35 + 0.65 * u);
         return buildup * 0.95 * sin(twoPi * 2.5 * t + ch * 0.25);
+
+      case WaveformVisualType.eegRolandicSpikes:
+        // Diphasic centrotemporal (C3/T3) spikes with phase reversal in F3-C3/C3-P3 & F7-T3/T3-T5
+        final cyc = t % 1.05;
+        final diphasic = exp(-pow((cyc - 0.45) / 0.028, 2)) * 1.15 -
+            exp(-pow((cyc - 0.54) / 0.045, 2)) * 0.65;
+        final bg = 0.16 * sin(twoPi * 5.0 * t + ch);
+        final sign = (ch == 0 || ch == 2) ? -1.0 : 1.0;
+        return sign * diphasic + bg;
+
+      case WaveformVisualType.eegLpdPled:
+        // Periodic 1 Hz lateralized sharp waves strictly in left temporal channels (ch 0 & 1)
+        final bg = 0.18 * sin(twoPi * 6.5 * t + ch);
+        if (ch <= 1) {
+          final cyc = t % 1.0;
+          final sharp = exp(-pow((cyc - 0.35) / 0.035, 2)) * 1.05 -
+              exp(-pow((cyc - 0.48) / 0.06, 2)) * 0.45;
+          return sharp + bg;
+        }
+        return bg;
+
+      case WaveformVisualType.emgMyotonicDischarge:
+        // Classic waxing-and-waning frequency & amplitude "dive-bomber" myotonic run
+        final env = 0.28 + 0.72 * sin(pi * u).abs();
+        final instFreq = 26.0 + 38.0 * pow(sin(pi * u), 2);
+        return env * (0.75 * sin(twoPi * instFreq * u * 1.8 + phaseVal * 28) +
+            0.25 * sin(twoPi * instFreq * 0.5 * u));
+
+      case WaveformVisualType.ncsFwaveProlonged:
+        // Normal early M-wave (ch 0) + severely delayed late F-wave at ~0.78 (ch 1)
+        if (ch == 0) {
+          return _cmapWave(u, 0.18, 0.98);
+        }
+        return _cmapWave(u, 0.18, 0.95) + _cmapWave(u, 0.72, 0.28);
+
+      case WaveformVisualType.psgRbdNoAtonia:
+        if (ch == 0) {
+          // Sawtooth mixed-frequency REM EEG
+          return 0.45 * ((t * 3.5) % 1.0 - 0.5) * 1.4 +
+              0.2 * sin(twoPi * 6.0 * t);
+        }
+        if (ch == 1) {
+          // Conjugate rapid eye movements
+          final r = (t % 1.05);
+          return exp(-pow((r - 0.35) / 0.055, 2)) * 0.95 -
+              exp(-pow((r - 0.68) / 0.055, 2)) * 0.88;
+        }
+        // ABNORMAL elevated tonic + phasic chin EMG (REM WITHOUT ATONIA!)
+        final phasic = 0.55 + 0.45 * sin(twoPi * 1.4 * t).abs();
+        return phasic *
+            (0.65 * sin(twoPi * 58.0 * t) + 0.35 * sin(twoPi * 89.0 * t));
+
+      case WaveformVisualType.eegBrainDeathEci:
+        // Near-isoelectric EEG (<2 µV) at 2 µV/mm sensitivity + visible EKG channel (ch 3)
+        if (ch == 3) {
+          final beat = (t % 0.9);
+          return exp(-pow((beat - 0.35) / 0.02, 2)) * 1.05 -
+              exp(-pow((beat - 0.39) / 0.02, 2)) * 0.4;
+        }
+        return 0.025 * sin(twoPi * 11.0 * t + ch);
     }
   }
 

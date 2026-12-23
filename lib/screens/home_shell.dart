@@ -15,6 +15,7 @@ import 'leaderboard_screen.dart';
 import 'legal_compliance_screen.dart';
 import 'montage_lab_screen.dart';
 import 'ncs_lab_screen.dart';
+import 'psg_staging_lab_screen.dart';
 import 'settings_screen.dart';
 import 'ten_twenty_game_screen.dart';
 
@@ -625,6 +626,19 @@ class _HomeShellState extends State<HomeShell> {
                       Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) =>
+                              PsgStagingLabScreen(gameState: widget.gameState),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.nights_stay_outlined,
+                        size: 18, color: AppColors.cyan),
+                    label: Text(l10n.tr('psg_lab_open_btn')),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
                               LeaderboardScreen(gameState: widget.gameState),
                         ),
                       );
@@ -638,6 +652,10 @@ class _HomeShellState extends State<HomeShell> {
             ],
           ),
         ),
+        const SizedBox(height: 12),
+
+        // Daily Clinical Quests Card (3/3 -> +100 XP or 2x Watch Ad)
+        _DailyQuestsCard(gameState: widget.gameState),
         const SizedBox(height: 12),
 
         // 90-Second ICU Stat Blitz Arcade Card
@@ -995,6 +1013,184 @@ class _ModuleCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _DailyQuestsCard extends StatelessWidget {
+  final GameState gameState;
+
+  const _DailyQuestsCard({required this.gameState});
+
+  Future<void> _claim(BuildContext context, {required bool doubled}) async {
+    if (doubled) {
+      final ok = await AdService.instance.showRewardedAd(context);
+      if (!ok || !context.mounted) return;
+    }
+    final xp = await gameState.claimDailyQuestBonus(doubled: doubled);
+    if (xp > 0 && context.mounted) {
+      final l10n = AppLocalizations.of(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.tr('quests_claimed_toast', {'xp': '$xp'}))),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final doneCount = gameState.dailyQuestsCompletedCount;
+
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: gameState.canClaimDailyQuestBonus
+              ? AppColors.gold.withValues(alpha: 0.7)
+              : AppColors.border,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.checklist_rounded,
+                  color: AppColors.teal, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l10n.tr('quests_title'),
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: (doneCount == 3 ? AppColors.phosphorGreen : AppColors.teal)
+                      .withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  '$doneCount/3',
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color:
+                        doneCount == 3 ? AppColors.phosphorGreen : AppColors.teal,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: doneCount / 3.0,
+              minHeight: 5,
+              backgroundColor: AppColors.bg,
+              valueColor: AlwaysStoppedAnimation<Color>(
+                doneCount == 3 ? AppColors.gold : AppColors.teal,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          _QuestRow(
+            label: l10n.tr('quest_shift_label'),
+            done: gameState.questShiftDone,
+          ),
+          const SizedBox(height: 6),
+          _QuestRow(
+            label: l10n.tr('quest_acc_label'),
+            done: gameState.questHighAccDone,
+          ),
+          const SizedBox(height: 6),
+          _QuestRow(
+            label: l10n.tr('quest_lab_label'),
+            done: gameState.questLabDone,
+          ),
+          if (gameState.canClaimDailyQuestBonus) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ElevatedButton.icon(
+                  onPressed: () => _claim(context, doubled: false),
+                  icon: const Icon(Icons.card_giftcard_rounded, size: 16),
+                  label: Text(l10n.tr('quests_claim_btn')),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => _claim(context, doubled: true),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.gold,
+                    side: const BorderSide(color: AppColors.gold),
+                  ),
+                  icon: const Icon(Icons.play_circle_outline, size: 16),
+                  label: Text(l10n.tr('quests_claim_2x_btn')),
+                ),
+              ],
+            ),
+          ] else if (gameState.questBonusClaimed) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                const Icon(Icons.verified,
+                    size: 16, color: AppColors.phosphorGreen),
+                const SizedBox(width: 6),
+                Text(
+                  l10n.tr('quests_all_claimed'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.phosphorGreen,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _QuestRow extends StatelessWidget {
+  final String label;
+  final bool done;
+
+  const _QuestRow({required this.label, required this.done});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(
+          done ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+          size: 17,
+          color: done ? AppColors.phosphorGreen : AppColors.textMuted,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: done ? FontWeight.w700 : FontWeight.w500,
+              color: done ? AppColors.textPrimary : AppColors.textSecondary,
+              decoration: done ? TextDecoration.lineThrough : null,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

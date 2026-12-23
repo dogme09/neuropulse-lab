@@ -305,6 +305,7 @@ class _NcsLabScreenState extends State<NcsLabScreen> {
       earnedXp: _xpEarned,
       sessionBestStreak: _bestStreak,
     );
+    await widget.gameState.markLabSessionCompleted();
     if ((_correct / _cases.length) >= 0.8) {
       await widget.gameState.unlockBadge('badge_ncs_pro');
     }

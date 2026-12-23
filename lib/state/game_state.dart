@@ -24,6 +24,11 @@ class GameState extends ChangeNotifier {
   static const _kMinorProtected = 'np_minor_protected';
   static const _kNonPersonalizedAds = 'np_non_personalized_ads';
   static const _kLastSupplyDrop = 'np_last_supply_drop_ms';
+  static const _kQuestsDate = 'np_quests_date';
+  static const _kQuestShiftDone = 'np_q_shift';
+  static const _kQuestHighAccDone = 'np_q_acc';
+  static const _kQuestLabDone = 'np_q_lab';
+  static const _kQuestBonusClaimed = 'np_q_claimed';
 
   static const Duration supplyDropCooldown = Duration(hours: 4);
 
@@ -46,6 +51,11 @@ class GameState extends ChangeNotifier {
   bool _nonPersonalizedAdsOnly = false;
   int _lastSupplyDropMs = 0;
   int _shiftsSinceInterstitial = 0;
+  String? _questsDate;
+  bool _questShiftDone = false;
+  bool _questHighAccDone = false;
+  bool _questLabDone = false;
+  bool _questBonusClaimed = false;
 
   final Map<String, int> _moduleMastery = {
     GameModuleId.tenTwenty.storageKey: 0,
@@ -79,6 +89,17 @@ class GameState extends ChangeNotifier {
     final elapsed = DateTime.now().millisecondsSinceEpoch - _lastSupplyDropMs;
     return elapsed >= supplyDropCooldown.inMilliseconds;
   }
+
+  bool get questShiftDone => _questsDate == _todayIso() && _questShiftDone;
+  bool get questHighAccDone => _questsDate == _todayIso() && _questHighAccDone;
+  bool get questLabDone => _questsDate == _todayIso() && _questLabDone;
+  bool get questBonusClaimed => _questsDate == _todayIso() && _questBonusClaimed;
+  int get dailyQuestsCompletedCount =>
+      (questShiftDone ? 1 : 0) +
+      (questHighAccDone ? 1 : 0) +
+      (questLabDone ? 1 : 0);
+  bool get canClaimDailyQuestBonus =>
+      dailyQuestsCompletedCount == 3 && !questBonusClaimed;
 
   Set<String> get unlockedBadges => Set.unmodifiable(_unlockedBadges);
 
@@ -135,6 +156,11 @@ class GameState extends ChangeNotifier {
     _isMinorProtected = _prefs?.getBool(_kMinorProtected) ?? false;
     _nonPersonalizedAdsOnly = _prefs?.getBool(_kNonPersonalizedAds) ?? false;
     _lastSupplyDropMs = _prefs?.getInt(_kLastSupplyDrop) ?? 0;
+    _questsDate = _prefs?.getString(_kQuestsDate);
+    _questShiftDone = _prefs?.getBool(_kQuestShiftDone) ?? false;
+    _questHighAccDone = _prefs?.getBool(_kQuestHighAccDone) ?? false;
+    _questLabDone = _prefs?.getBool(_kQuestLabDone) ?? false;
+    _questBonusClaimed = _prefs?.getBool(_kQuestBonusClaimed) ?? false;
 
     for (final key in _moduleMastery.keys) {
       _moduleMastery[key] = _prefs?.getInt('$_kMasteryPrefix$key') ?? 0;
@@ -295,6 +321,14 @@ class GameState extends ChangeNotifier {
     await _prefs?.setInt(_kBestStreak, _bestStreak);
     await _prefs?.setStringList(_kBadges, _unlockedBadges.toList());
 
+    // Progress Daily Clinical Quests
+    _rolloverQuestsIfNeeded(nowOverride);
+    _questShiftDone = true;
+    if (accuracyPct >= 80) {
+      _questHighAccDone = true;
+    }
+    await _persistQuests();
+
     _shiftsSinceInterstitial++;
     final shouldShowInterstitial = _shiftsSinceInterstitial >= 2;
     if (shouldShowInterstitial) {
@@ -329,8 +363,56 @@ class GameState extends ChangeNotifier {
     await _prefs?.setInt(_kShifts, _shiftsCompleted);
     await _prefs?.setInt(_kBestStreak, _bestStreak);
     await _prefs?.setStringList(_kBadges, _unlockedBadges.toList());
+
+    _rolloverQuestsIfNeeded();
+    _questShiftDone = true;
+    if (solved > 0 && ((correct / solved) * 100) >= 80) {
+      _questHighAccDone = true;
+    }
+    await _persistQuests();
+
     notifyListeners();
     onProgressChanged?.call();
+  }
+
+  void _rolloverQuestsIfNeeded([DateTime? now]) {
+    final today = _todayIso(now);
+    if (_questsDate != today) {
+      _questsDate = today;
+      _questShiftDone = false;
+      _questHighAccDone = false;
+      _questLabDone = false;
+      _questBonusClaimed = false;
+    }
+  }
+
+  Future<void> _persistQuests() async {
+    if (_questsDate != null) {
+      await _prefs?.setString(_kQuestsDate, _questsDate!);
+    }
+    await _prefs?.setBool(_kQuestShiftDone, _questShiftDone);
+    await _prefs?.setBool(_kQuestHighAccDone, _questHighAccDone);
+    await _prefs?.setBool(_kQuestLabDone, _questLabDone);
+    await _prefs?.setBool(_kQuestBonusClaimed, _questBonusClaimed);
+  }
+
+  Future<void> markLabSessionCompleted([DateTime? nowOverride]) async {
+    _rolloverQuestsIfNeeded(nowOverride);
+    _questLabDone = true;
+    await _persistQuests();
+    notifyListeners();
+  }
+
+  Future<int> claimDailyQuestBonus({bool doubled = false}) async {
+    if (!canClaimDailyQuestBonus) return 0;
+    final bonus = doubled ? 200 : 100;
+    _questBonusClaimed = true;
+    _totalXp += bonus;
+    await _persistQuests();
+    await _prefs?.setInt(_kXp, _totalXp);
+    notifyListeners();
+    onProgressChanged?.call();
+    return bonus;
   }
 
   Future<void> unlockBadge(String badgeId) async {
