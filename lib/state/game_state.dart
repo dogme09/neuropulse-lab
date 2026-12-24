@@ -1,8 +1,117 @@
+import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/clinical_models.dart';
 import '../services/sound_service.dart';
+
+/// Anki / FSRS-inspired recall rating scale for clinical active-recall flashcards.
+enum SrsRating { again, hard, good, easy }
+
+/// Persisted FSRS-style memory state (Stability, Difficulty, Reps, Lapses, Due)
+/// for a single electroneurophysiology flashcard.
+class SrsCardState {
+  final String cardId;
+  final double stability; // days
+  final double difficulty; // 1.0 (easiest) .. 10.0 (hardest)
+  final int reps;
+  final int lapses;
+  final int dueEpochMs;
+
+  const SrsCardState({
+    required this.cardId,
+    this.stability = 0.0,
+    this.difficulty = 5.0,
+    this.reps = 0,
+    this.lapses = 0,
+    this.dueEpochMs = 0,
+  });
+
+  bool isDue(DateTime now) => dueEpochMs <= now.millisecondsSinceEpoch;
+  bool get isNew => reps == 0 && lapses == 0 && dueEpochMs == 0;
+  bool get isMastered => reps >= 1 && stability >= 7.0;
+
+  /// Computes next interval in days (`0` means immediate 1-minute relearning step).
+  int previewIntervalDays(SrsRating rating) {
+    switch (rating) {
+      case SrsRating.again:
+        return 0;
+      case SrsRating.hard:
+        if (reps == 0) return 1;
+        return max(1, (stability * 1.2).round()).clamp(1, 180);
+      case SrsRating.good:
+        if (reps == 0) return 3;
+        final factor = (2.6 - difficulty * 0.1).clamp(1.3, 2.5);
+        return max(3, (stability * factor).round()).clamp(1, 365);
+      case SrsRating.easy:
+        if (reps == 0) return 7;
+        final factor = (3.4 - difficulty * 0.1).clamp(1.8, 3.2);
+        return max(7, (stability * factor).round()).clamp(1, 365);
+    }
+  }
+
+  SrsCardState schedule(SrsRating rating, {DateTime? now}) {
+    final ts = now ?? DateTime.now();
+    final nextDays = previewIntervalDays(rating);
+    switch (rating) {
+      case SrsRating.again:
+        return SrsCardState(
+          cardId: cardId,
+          stability: max(0.5, stability * 0.4),
+          difficulty: (difficulty + 1.1).clamp(1.0, 10.0),
+          reps: 0,
+          lapses: lapses + 1,
+          dueEpochMs: ts.add(const Duration(minutes: 1)).millisecondsSinceEpoch,
+        );
+      case SrsRating.hard:
+        return SrsCardState(
+          cardId: cardId,
+          stability: nextDays.toDouble(),
+          difficulty: (difficulty + 0.45).clamp(1.0, 10.0),
+          reps: reps + 1,
+          lapses: lapses,
+          dueEpochMs: ts.add(Duration(days: nextDays)).millisecondsSinceEpoch,
+        );
+      case SrsRating.good:
+        return SrsCardState(
+          cardId: cardId,
+          stability: nextDays.toDouble(),
+          difficulty: (difficulty - 0.15).clamp(1.0, 10.0),
+          reps: reps + 1,
+          lapses: lapses,
+          dueEpochMs: ts.add(Duration(days: nextDays)).millisecondsSinceEpoch,
+        );
+      case SrsRating.easy:
+        return SrsCardState(
+          cardId: cardId,
+          stability: nextDays.toDouble(),
+          difficulty: (difficulty - 0.6).clamp(1.0, 10.0),
+          reps: reps + 1,
+          lapses: lapses,
+          dueEpochMs: ts.add(Duration(days: nextDays)).millisecondsSinceEpoch,
+        );
+    }
+  }
+
+  Map<String, dynamic> toJson() => {
+        's': stability,
+        'd': difficulty,
+        'r': reps,
+        'l': lapses,
+        'due': dueEpochMs,
+      };
+
+  static SrsCardState fromJson(String cardId, Map<String, dynamic> raw) {
+    return SrsCardState(
+      cardId: cardId,
+      stability: (raw['s'] as num?)?.toDouble() ?? 0.0,
+      difficulty: (raw['d'] as num?)?.toDouble() ?? 5.0,
+      reps: (raw['r'] as num?)?.toInt() ?? 0,
+      lapses: (raw['l'] as num?)?.toInt() ?? 0,
+      dueEpochMs: (raw['due'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
 
 class GameState extends ChangeNotifier {
   static const int maxHearts = 5;
@@ -38,6 +147,9 @@ class GameState extends ChangeNotifier {
   static const _kXpBoostShifts = 'np_xp_boost_shifts';
   static const _kFiftyFifty = 'np_fifty_fifty';
   static const _kCaseStarPrefix = 'np_case_star_';
+  static const _kSrsCards = 'np_srs_cards';
+  static const _kSrsReviews = 'np_srs_reviews';
+  static const _kActivityLog = 'np_activity_log';
 
   static const int maxStreakFreezes = 3;
   static const int costStreakFreeze = 50;
@@ -87,6 +199,7 @@ class GameState extends ChangeNotifier {
   int _streakFreezes = 0;
   int _xpBoostShiftsLeft = 0;
   int _fiftyFiftyCount = 2; // 2 free starter 50:50 lifeline kits
+  int _srsTotalReviews = 0;
 
   final Map<String, int> _moduleMastery = {
     GameModuleId.tenTwenty.storageKey: 0,
@@ -99,6 +212,9 @@ class GameState extends ChangeNotifier {
   final Map<String, int> _caseStars = {
     for (final id in patientCaseIds) id: 0,
   };
+
+  final Map<String, SrsCardState> _srsCards = {};
+  final Map<String, int> _activityLog = {};
 
   final Set<String> _unlockedBadges = {};
   final Set<String> _mistakeIds = {};
@@ -151,6 +267,75 @@ class GameState extends ChangeNotifier {
   int get totalCaseStars =>
       _caseStars.values.fold<int>(0, (sum, s) => sum + s);
   int get maxTotalCaseStars => patientCaseIds.length * 3;
+  int get srsTotalReviews => _srsTotalReviews;
+  int get srsMasteredCount =>
+      _srsCards.values.where((c) => c.isMastered).length;
+  Map<String, int> get activityLog => Map.unmodifiable(_activityLog);
+
+  SrsCardState srsStateFor(String cardId) =>
+      _srsCards[cardId] ?? SrsCardState(cardId: cardId);
+
+  int srsDueCount([DateTime? now]) {
+    final ts = now ?? DateTime.now();
+    int overdue = 0;
+    int unseen = 0;
+    for (final q in ClinicalDataBank.allQuestions) {
+      final card = _srsCards[q.id];
+      if (card == null) {
+        unseen++;
+      } else if (card.isDue(ts)) {
+        overdue++;
+      }
+    }
+    return overdue + min(unseen, 12);
+  }
+
+  List<ClinicalQuestion> buildDueSrsDeck({int limit = 12, DateTime? now}) {
+    final ts = now ?? DateTime.now();
+    final overdue = <ClinicalQuestion>[];
+    final unseen = <ClinicalQuestion>[];
+    final upcoming = <ClinicalQuestion>[];
+    for (final q in ClinicalDataBank.allQuestions) {
+      final card = _srsCards[q.id];
+      if (card == null) {
+        unseen.add(q);
+      } else if (card.isDue(ts)) {
+        overdue.add(q);
+      } else {
+        upcoming.add(q);
+      }
+    }
+    overdue.sort((a, b) =>
+        _srsCards[a.id]!.dueEpochMs.compareTo(_srsCards[b.id]!.dueEpochMs));
+    final deck = <ClinicalQuestion>[
+      ...overdue,
+      ...unseen,
+      if (overdue.isEmpty && unseen.isEmpty) ...upcoming,
+    ];
+    return deck.take(limit).toList();
+  }
+
+  int activityCountForDate(DateTime date) => _activityLog[_dateIso(date)] ?? 0;
+
+  int totalActiveDays({int days = 84, DateTime? now}) {
+    final today = now ?? DateTime.now();
+    int active = 0;
+    for (int i = 0; i < days; i++) {
+      final key = _dateIso(today.subtract(Duration(days: i)));
+      if ((_activityLog[key] ?? 0) > 0) active++;
+    }
+    return active;
+  }
+
+  int totalActivities({int days = 84, DateTime? now}) {
+    final today = now ?? DateTime.now();
+    int total = 0;
+    for (int i = 0; i < days; i++) {
+      final key = _dateIso(today.subtract(Duration(days: i)));
+      total += _activityLog[key] ?? 0;
+    }
+    return total;
+  }
 
   static String _dateIso(DateTime dt) =>
       '${dt.year.toString().padLeft(4, '0')}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
@@ -263,6 +448,7 @@ class GameState extends ChangeNotifier {
         (_prefs?.getInt(_kStreakFreezes) ?? 0).clamp(0, maxStreakFreezes);
     _xpBoostShiftsLeft = (_prefs?.getInt(_kXpBoostShifts) ?? 0).clamp(0, 5);
     _fiftyFiftyCount = (_prefs?.getInt(_kFiftyFifty) ?? 2).clamp(0, 99);
+    _srsTotalReviews = _prefs?.getInt(_kSrsReviews) ?? 0;
 
     for (final key in _moduleMastery.keys) {
       _moduleMastery[key] = _prefs?.getInt('$_kMasteryPrefix$key') ?? 0;
@@ -270,6 +456,32 @@ class GameState extends ChangeNotifier {
 
     for (final id in patientCaseIds) {
       _caseStars[id] = (_prefs?.getInt('$_kCaseStarPrefix$id') ?? 0).clamp(0, 3);
+    }
+
+    _srsCards.clear();
+    final rawSrs = _prefs?.getString(_kSrsCards);
+    if (rawSrs != null && rawSrs.isNotEmpty) {
+      try {
+        final decoded = json.decode(rawSrs) as Map<String, dynamic>;
+        decoded.forEach((k, v) {
+          if (v is Map<String, dynamic>) {
+            _srsCards[k] = SrsCardState.fromJson(k, v);
+          }
+        });
+      } catch (_) {}
+    }
+
+    _activityLog.clear();
+    final rawActivity = _prefs?.getString(_kActivityLog);
+    if (rawActivity != null && rawActivity.isNotEmpty) {
+      try {
+        final decoded = json.decode(rawActivity) as Map<String, dynamic>;
+        decoded.forEach((k, v) {
+          if (v is num && v.toInt() > 0) {
+            _activityLog[k] = v.toInt();
+          }
+        });
+      } catch (_) {}
     }
 
     final savedBadges = _prefs?.getStringList(_kBadges) ?? [];
@@ -475,6 +687,7 @@ class GameState extends ChangeNotifier {
       _questHighAccDone = true;
     }
     await _persistQuests();
+    await _recordDailyActivity(delta: max(1, correctAnswers), now: nowOverride);
 
     _shiftsSinceInterstitial++;
     final shouldShowInterstitial = _shiftsSinceInterstitial >= 2;
@@ -519,6 +732,7 @@ class GameState extends ChangeNotifier {
       _questHighAccDone = true;
     }
     await _persistQuests();
+    await _recordDailyActivity(delta: max(1, solved));
 
     notifyListeners();
     onProgressChanged?.call();
@@ -549,6 +763,7 @@ class GameState extends ChangeNotifier {
     _rolloverQuestsIfNeeded(nowOverride);
     _questLabDone = true;
     await _persistQuests();
+    await _recordDailyActivity(delta: 2, now: nowOverride);
     notifyListeners();
   }
 
@@ -819,9 +1034,66 @@ class GameState extends ChangeNotifier {
       _questHighAccDone = true;
     }
     await _persistQuests();
+    await _recordDailyActivity(delta: 3);
 
     notifyListeners();
     onProgressChanged?.call();
+  }
+
+  /// Schedules a clinical flashcard using the FSRS-inspired algorithm (Anki style),
+  /// awards XP & NP Coins for successful recall, logs heatmap activity, and unlocks
+  /// `badge_srs_master` once 10 reviews are completed.
+  Future<SrsCardState> recordSrsReview({
+    required String cardId,
+    required SrsRating rating,
+    DateTime? now,
+  }) async {
+    final ts = now ?? DateTime.now();
+    final prev = srsStateFor(cardId);
+    final updated = prev.schedule(rating, now: ts);
+    _srsCards[cardId] = updated;
+    _srsTotalReviews += 1;
+
+    if (rating != SrsRating.again) {
+      _totalXp += 15;
+      _clinicalCoins += 5;
+      await _prefs?.setInt(_kXp, _totalXp);
+      await _prefs?.setInt(_kCoins, _clinicalCoins);
+    }
+
+    if (_srsTotalReviews >= 10 || srsMasteredCount >= 5) {
+      _unlockedBadges.add('badge_srs_master');
+      await _prefs?.setStringList(_kBadges, _unlockedBadges.toList());
+    }
+
+    await _prefs?.setInt(_kSrsReviews, _srsTotalReviews);
+    await _prefs?.setString(
+      _kSrsCards,
+      json.encode({
+        for (final entry in _srsCards.entries) entry.key: entry.value.toJson(),
+      }),
+    );
+
+    _rolloverQuestsIfNeeded(ts);
+    _questLabDone = true;
+    await _persistQuests();
+    await _recordDailyActivity(delta: 1, now: ts);
+
+    notifyListeners();
+    onProgressChanged?.call();
+    return updated;
+  }
+
+  Future<void> _recordDailyActivity({int delta = 1, DateTime? now}) async {
+    final ts = now ?? DateTime.now();
+    final key = _dateIso(ts);
+    _activityLog[key] = (_activityLog[key] ?? 0) + max(1, delta);
+
+    // Prune entries older than 120 days to keep SharedPreferences compact
+    final cutoff = _dateIso(ts.subtract(const Duration(days: 120)));
+    _activityLog.removeWhere((k, _) => k.compareTo(cutoff) < 0);
+
+    await _prefs?.setString(_kActivityLog, json.encode(_activityLog));
   }
 
   Future<void> resetAllProgress() async {
@@ -839,6 +1111,9 @@ class GameState extends ChangeNotifier {
     _streakFreezes = 0;
     _xpBoostShiftsLeft = 0;
     _fiftyFiftyCount = 2;
+    _srsTotalReviews = 0;
+    _srsCards.clear();
+    _activityLog.clear();
     _unlockedBadges.clear();
     _mistakeIds.clear();
     for (final key in _moduleMastery.keys) {
@@ -865,6 +1140,9 @@ class GameState extends ChangeNotifier {
     await _prefs?.remove(_kStreakFreezes);
     await _prefs?.remove(_kXpBoostShifts);
     await _prefs?.remove(_kFiftyFifty);
+    await _prefs?.remove(_kSrsCards);
+    await _prefs?.remove(_kSrsReviews);
+    await _prefs?.remove(_kActivityLog);
     notifyListeners();
   }
 }

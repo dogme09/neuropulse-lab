@@ -358,3 +358,17 @@
    - Persisted `GameState.soundEnabled` preference and live **`Real Audio Effects (CC0)`** toggle in `SettingsScreen` (`EN` / `TR` / `DE` — **1,009 canonical keys**).
 3. **Full Gameplay & Lab Audio Integration:**
    - Wired authentic sound cues across `ClinicalQuizScreen`, `TenTwentyGameScreen`, `PatientCaseSimScreen`, `IonmAlarmLabScreen`, `PsgStagingLabScreen`, `BlitzShiftScreen`, `LabShopSheet`, and `ShiftSummaryScreen`.
+
+---
+
+## 22. Phase 15 Expansion Plan (v2.4 — Open-Source Ecosystem Features: Anki/FSRS, EDFbrowser/MNE/YASA & Study Heatmap) — ✅ Completed
+
+1. **Anki / Open Spaced Repetition (`FSRS`) Active-Recall Flashcard Deck (`SrsFlashcardScreen` + `SrsCardState`):**
+   - Full FSRS-inspired Stability ($S$), Difficulty ($D$), Repetitions, and Lapses scheduler persisted in `GameState` covering all **61 clinical ENP cases** with live `NeuroWaveformMonitor` front cards and **Again (`1m`) / Hard / Good / Easy** rating buttons.
+   - In-session `Again` re-queueing, `+15 XP` & `+5 NP Coins` per reviewed card, real CC0 sound cues, and the **14th Career Badge (`badge_srs_master` — FSRS Recall Scholar)**.
+2. **EDFbrowser / MNE-Python / YASA Multi-Channel EEG Montage, Live TFR Spectrogram & EDF+ Annotation Workstation (`EdfWorkstationScreen`):**
+   - Real mathematical 7-electrode scalp voltage synthesizer with instant live re-referencing between **Longitudinal Bipolar ("Double Banana")**, **Referential (`A1` Ear)**, and **Common Average Reference (`CAR`)** showing true polarity inversion and CAR contamination.
+   - Live `15/30/60 mm/s` timebase, `5/7/10/15 µV/mm` sensitivity, `LIVE/FREEZE` toggle, scrolling `0.5–32 Hz` **Time-Frequency Spectrogram (`inferno` TFR Heatmap)**, and interactive **EDF+ Clinical Event Annotation** challenges (`F7 Spike Focus`, `10 Hz Alpha Burst`, `Fp1 Eye Blink`, `3 Hz Absence`) with an EDF+ Annotation Editor Log.
+3. **12-Week (84-Day) Study Consistency Heatmap (`CareerScreen` — Anki Review Heatmap & GitHub Style):**
+   - Persisted daily study intensity log (`np_activity_log`) across shifts, Blitz, interactive labs, Patient Cases, and FSRS reviews visualized as an 84-day glowing phosphor activity grid across **1,060 localized keys (`EN` / `TR` / `DE`)**.
+

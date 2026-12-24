@@ -10,6 +10,7 @@ import 'package:neuropulse_lab/main.dart';
 import 'package:neuropulse_lab/models/clinical_models.dart';
 import 'package:neuropulse_lab/screens/career_screen.dart';
 import 'package:neuropulse_lab/screens/clinical_quiz_screen.dart';
+import 'package:neuropulse_lab/screens/edf_workstation_screen.dart';
 import 'package:neuropulse_lab/screens/filter_sandbox_screen.dart';
 import 'package:neuropulse_lab/screens/ionm_alarm_lab_screen.dart';
 import 'package:neuropulse_lab/screens/lab_shop_sheet.dart';
@@ -21,6 +22,7 @@ import 'package:neuropulse_lab/screens/patient_case_sim_screen.dart';
 import 'package:neuropulse_lab/screens/psg_staging_lab_screen.dart';
 import 'package:neuropulse_lab/screens/settings_screen.dart';
 import 'package:neuropulse_lab/screens/shift_summary_screen.dart';
+import 'package:neuropulse_lab/screens/srs_flashcard_screen.dart';
 import 'package:neuropulse_lab/screens/ten_twenty_game_screen.dart';
 import 'package:neuropulse_lab/services/firebase_cloud_service.dart';
 import 'package:neuropulse_lab/services/sound_service.dart';
@@ -1217,6 +1219,159 @@ void main() {
       await tester.pumpAndSettle();
       expect(state.soundEnabled, isTrue);
       expect(SoundService.instance.enabled, isTrue);
+    });
+
+    test(
+        'FSRS spaced repetition schedules Stability/Difficulty, logs 84-day heatmap, and unlocks badge_srs_master',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      final baseNow = DateTime(2026, 7, 10, 9, 0);
+      final qIds = ClinicalDataBank.allQuestions.take(5).map((q) => q.id).toList();
+
+      // Easy ratings immediately schedule 7-day stability -> mastered
+      for (final id in qIds) {
+        final updated = await state.recordSrsReview(
+          cardId: id,
+          rating: SrsRating.easy,
+          now: baseNow,
+        );
+        expect(updated.stability, 7.0);
+        expect(updated.isMastered, isTrue);
+      }
+
+      expect(state.srsTotalReviews, 5);
+      expect(state.srsMasteredCount, 5);
+      expect(state.unlockedBadges.contains('badge_srs_master'), isTrue);
+      expect(state.activityCountForDate(baseNow), 5);
+      expect(state.totalActiveDays(days: 84, now: baseNow), 1);
+
+      // Again rating increases lapses and resets reps
+      final lapsed = await state.recordSrsReview(
+        cardId: qIds.first,
+        rating: SrsRating.again,
+        now: baseNow.add(const Duration(minutes: 5)),
+      );
+      expect(lapsed.lapses, 1);
+      expect(lapsed.reps, 0);
+    });
+
+    testWidgets(
+        'SrsFlashcardScreen reveals clinical answer, schedules Easy review, and awards XP/Coins',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: SrsFlashcardScreen(gameState: state),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump(const Duration(milliseconds: 120));
+
+      expect(find.text('Anki / FSRS Flashcards'), findsOneWidget);
+      final revealBtn = find.byKey(const Key('srs_reveal_btn'));
+      await tester.ensureVisible(revealBtn);
+      await tester.tap(revealBtn);
+      await tester.pump(const Duration(milliseconds: 120));
+
+      expect(find.byKey(const Key('srs_answer_panel')), findsOneWidget);
+      await tester.drag(find.byType(ListView), const Offset(0, -320));
+      await tester.pump(const Duration(milliseconds: 100));
+      final easyBtn = find.byKey(const Key('srs_rate_easy'));
+      await tester.ensureVisible(easyBtn);
+      await tester.tap(easyBtn);
+      await tester.pump(const Duration(milliseconds: 120));
+
+      expect(state.srsTotalReviews, 1);
+      expect(state.srsMasteredCount, 1);
+      expect(state.totalXp, 15);
+      expect(state.clinicalCoins, 65);
+    });
+
+    testWidgets(
+        'EdfWorkstationScreen switches live montages, drops EDF+ annotation, and CareerScreen renders Study Heatmap',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: EdfWorkstationScreen(gameState: state),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump(const Duration(milliseconds: 120));
+
+      expect(find.text('EDF+ Montage & TFR Lab'), findsOneWidget);
+      expect(find.byKey(const Key('edf_polygraph_monitor')), findsOneWidget);
+
+      // Live re-referencing switch: Double Banana -> Referential (A1) -> Common Avg (CAR)
+      await tester.tap(find.byKey(const Key('edf_montage_referential')));
+      await tester.pump(const Duration(milliseconds: 80));
+      await tester.tap(find.byKey(const Key('edf_montage_car')));
+      await tester.pump(const Duration(milliseconds: 80));
+
+      // Scroll down to inspect live TFR Spectrogram and drop matching EDF+ Spike annotation (+30 XP)
+      await tester.drag(find.byType(ListView), const Offset(0, -360));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const Key('edf_tfr_spectrogram')), findsOneWidget);
+
+      final spikeBtn = find.byKey(const Key('edf_annotate_spike'));
+      await tester.drag(find.byType(ListView), const Offset(0, -240));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.ensureVisible(spikeBtn);
+      await tester.tap(spikeBtn);
+      await tester.pump(const Duration(milliseconds: 120));
+
+      expect(state.totalXp, 30);
+      expect(find.text('1/4 EDF+'), findsOneWidget);
+
+      // Verify 12-week Study Consistency Heatmap renders inside CareerScreen
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: Scaffold(body: CareerScreen(gameState: state)),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('study_activity_heatmap')),
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.byKey(const Key('study_activity_heatmap')), findsOneWidget);
+      expect(find.text('12-Week Study Heatmap'), findsOneWidget);
     });
   });
 }

@@ -38,6 +38,8 @@ class CareerScreen extends StatelessWidget {
         Icons.monitor_heart_rounded, AppColors.coral),
     _BadgeDef('badge_case_master', 'badge_case_master_t', 'badge_case_master_d',
         Icons.local_hospital_rounded, AppColors.gold),
+    _BadgeDef('badge_srs_master', 'badge_srs_master_t', 'badge_srs_master_d',
+        Icons.style_rounded, AppColors.cyan),
   ];
 
   @override
@@ -241,6 +243,13 @@ class CareerScreen extends StatelessWidget {
               ),
             ],
           ),
+        ),
+        const SizedBox(height: 18),
+
+        // 12-Week Study Consistency Heatmap (Anki Review Heatmap / GitHub Style)
+        _StudyActivityHeatmapCard(
+          key: const Key('study_activity_heatmap'),
+          gameState: gameState,
         ),
         const SizedBox(height: 18),
 
@@ -849,3 +858,162 @@ class _CompetencyRadarPainter extends CustomPainter {
     return false;
   }
 }
+
+/// 12-Week (84-Day) Clinical Study Consistency Heatmap inspired by Anki Review
+/// Heatmap & GitHub contributions graph.
+class _StudyActivityHeatmapCard extends StatelessWidget {
+  final GameState gameState;
+
+  const _StudyActivityHeatmapCard({super.key, required this.gameState});
+
+  Color _cellColor(int count) {
+    if (count <= 0) return const Color(0xFF0E1B2B);
+    if (count <= 2) return AppColors.teal.withValues(alpha: 0.35);
+    if (count <= 5) return AppColors.teal.withValues(alpha: 0.65);
+    if (count <= 9) return AppColors.phosphorGreen.withValues(alpha: 0.8);
+    return AppColors.phosphorGreen;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final today = DateTime.now();
+    final activeDays = gameState.totalActiveDays(days: 84, now: today);
+    final totalCount = gameState.totalActivities(days: 84, now: today);
+
+    // 12 columns (weeks) x 7 rows (days) ending at today
+    const weeks = 12;
+    const daysPerWeek = 7;
+    const totalDays = weeks * daysPerWeek;
+    final start = today.subtract(const Duration(days: totalDays - 1));
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.calendar_view_month_rounded,
+                  size: 18, color: AppColors.phosphorGreen),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l10n.tr('heatmap_title'),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.phosphorGreen.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  l10n.tr('heatmap_summary', {
+                    'days': '$activeDays',
+                    'total': '$totalCount',
+                  }),
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.phosphorGreen,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (_, constraints) {
+              const gap = 4.0;
+              final cellSize =
+                  ((constraints.maxWidth - (weeks - 1) * gap) / weeks)
+                      .clamp(10.0, 22.0);
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: List.generate(weeks, (w) {
+                  return Column(
+                    children: List.generate(daysPerWeek, (d) {
+                      final dayIndex = w * daysPerWeek + d;
+                      final date = start.add(Duration(days: dayIndex));
+                      final count = gameState.activityCountForDate(date);
+                      final isToday = dayIndex == totalDays - 1;
+                      return Container(
+                        width: cellSize,
+                        height: cellSize,
+                        margin: EdgeInsets.only(
+                            bottom: d == daysPerWeek - 1 ? 0 : gap),
+                        decoration: BoxDecoration(
+                          color: _cellColor(count),
+                          borderRadius: BorderRadius.circular(3.5),
+                          border: isToday
+                              ? Border.all(
+                                  color: AppColors.cyan,
+                                  width: 1.2,
+                                )
+                              : Border.all(
+                                  color: Colors.white.withValues(alpha: 0.05),
+                                  width: 0.6,
+                                ),
+                        ),
+                      );
+                    }),
+                  );
+                }),
+              );
+            },
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Text(
+                l10n.tr('heatmap_srs_stat', {
+                  'reviews': '${gameState.srsTotalReviews}',
+                  'mastered': '${gameState.srsMasteredCount}',
+                }),
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                l10n.tr('heatmap_less'),
+                style: const TextStyle(
+                    fontSize: 10, color: AppColors.textSecondary),
+              ),
+              const SizedBox(width: 4),
+              for (final lvl in [0, 1, 4, 7, 12])
+                Container(
+                  width: 10,
+                  height: 10,
+                  margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                  decoration: BoxDecoration(
+                    color: _cellColor(lvl),
+                    borderRadius: BorderRadius.circular(2.5),
+                  ),
+                ),
+              const SizedBox(width: 4),
+              Text(
+                l10n.tr('heatmap_more'),
+                style: const TextStyle(
+                    fontSize: 10, color: AppColors.textSecondary),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+

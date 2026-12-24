@@ -10,6 +10,7 @@ import 'atlas_screen.dart';
 import 'blitz_shift_screen.dart';
 import 'career_screen.dart';
 import 'clinical_quiz_screen.dart';
+import 'edf_workstation_screen.dart';
 import 'filter_sandbox_screen.dart';
 import 'ionm_alarm_lab_screen.dart';
 import 'lab_shop_sheet.dart';
@@ -21,6 +22,7 @@ import 'ncs_lab_screen.dart';
 import 'patient_case_sim_screen.dart';
 import 'psg_staging_lab_screen.dart';
 import 'settings_screen.dart';
+import 'srs_flashcard_screen.dart';
 import 'ten_twenty_game_screen.dart';
 
 class SplashIntroScreen extends StatefulWidget {
@@ -811,6 +813,36 @@ class _HomeShellState extends State<HomeShell> {
                     label: Text(
                       '${l10n.tr('casesim_open_btn')} (${widget.gameState.totalCaseStars}★)',
                     ),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('home_srs_btn'),
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              SrsFlashcardScreen(gameState: widget.gameState),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.style_rounded,
+                        size: 18, color: AppColors.cyan),
+                    label: Text(
+                      '${l10n.tr('srs_open_btn')} (${widget.gameState.srsDueCount()})',
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('home_edf_btn'),
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              EdfWorkstationScreen(gameState: widget.gameState),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.multiline_chart_rounded,
+                        size: 18, color: AppColors.phosphorGreen),
+                    label: Text(l10n.tr('edf_open_btn')),
                   ),
                   OutlinedButton.icon(
                     onPressed: () {
