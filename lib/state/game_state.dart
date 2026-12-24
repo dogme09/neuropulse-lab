@@ -150,6 +150,12 @@ class GameState extends ChangeNotifier {
   static const _kSrsCards = 'np_srs_cards';
   static const _kSrsReviews = 'np_srs_reviews';
   static const _kActivityLog = 'np_activity_log';
+  static const _kSpinDate = 'np_spin_date';
+  static const _kFreeSpinUsed = 'np_spin_free_used';
+  static const _kAdSpinsUsed = 'np_spin_ad_used';
+  static const _kAdChestDate = 'np_ad_chest_date';
+  static const _kAdChestSteps = 'np_ad_chest_steps';
+  static const _kAdChestMegaClaimed = 'np_ad_chest_mega';
 
   static const int maxStreakFreezes = 3;
   static const int costStreakFreeze = 50;
@@ -158,6 +164,8 @@ class GameState extends ChangeNotifier {
   static const int costHeartRefill = 35;
   static const int costDirectFiftyFifty = 25;
   static const int adCoinChestReward = 50;
+  static const int maxDailyAdSpins = 3;
+  static const int adMilestoneTarget = 3;
 
   static const List<String> patientCaseIds = [
     'pcase_1',
@@ -200,6 +208,12 @@ class GameState extends ChangeNotifier {
   int _xpBoostShiftsLeft = 0;
   int _fiftyFiftyCount = 2; // 2 free starter 50:50 lifeline kits
   int _srsTotalReviews = 0;
+  String? _spinDate;
+  bool _freeSpinUsed = false;
+  int _adSpinsUsed = 0;
+  String? _adChestDate;
+  int _adChestSteps = 0;
+  bool _adChestMegaClaimed = false;
 
   final Map<String, int> _moduleMastery = {
     GameModuleId.tenTwenty.storageKey: 0,
@@ -243,6 +257,25 @@ class GameState extends ChangeNotifier {
     final elapsed = DateTime.now().millisecondsSinceEpoch - _lastSupplyDropMs;
     return elapsed >= supplyDropCooldown.inMilliseconds;
   }
+
+  bool get canFreeSpinToday => _spinDate != _todayIso() || !_freeSpinUsed;
+  int get adSpinsRemainingToday {
+    if (_spinDate != _todayIso()) return maxDailyAdSpins;
+    return (maxDailyAdSpins - _adSpinsUsed).clamp(0, maxDailyAdSpins);
+  }
+
+  bool get canSpinWheelToday => canFreeSpinToday || adSpinsRemainingToday > 0;
+
+  int get dailyAdMilestoneCount {
+    if (_adChestDate != _todayIso()) return 0;
+    return _adChestSteps.clamp(0, adMilestoneTarget);
+  }
+
+  bool get dailyMegaChestClaimed =>
+      _adChestDate == _todayIso() && _adChestMegaClaimed;
+
+  bool get canClaimDailyMegaChest =>
+      dailyAdMilestoneCount >= adMilestoneTarget && !dailyMegaChestClaimed;
 
   bool get questShiftDone => _questsDate == _todayIso() && _questShiftDone;
   bool get questHighAccDone => _questsDate == _todayIso() && _questHighAccDone;
@@ -455,6 +488,13 @@ class GameState extends ChangeNotifier {
     _xpBoostShiftsLeft = (_prefs?.getInt(_kXpBoostShifts) ?? 0).clamp(0, 5);
     _fiftyFiftyCount = (_prefs?.getInt(_kFiftyFifty) ?? 2).clamp(0, 99);
     _srsTotalReviews = _prefs?.getInt(_kSrsReviews) ?? 0;
+    _spinDate = _prefs?.getString(_kSpinDate);
+    _freeSpinUsed = _prefs?.getBool(_kFreeSpinUsed) ?? false;
+    _adSpinsUsed = (_prefs?.getInt(_kAdSpinsUsed) ?? 0).clamp(0, maxDailyAdSpins);
+    _adChestDate = _prefs?.getString(_kAdChestDate);
+    _adChestSteps =
+        (_prefs?.getInt(_kAdChestSteps) ?? 0).clamp(0, adMilestoneTarget);
+    _adChestMegaClaimed = _prefs?.getBool(_kAdChestMegaClaimed) ?? false;
 
     for (final key in _moduleMastery.keys) {
       _moduleMastery[key] = _prefs?.getInt('$_kMasteryPrefix$key') ?? 0;
@@ -978,10 +1018,110 @@ class GameState extends ChangeNotifier {
     return true;
   }
 
-  Future<void> grantCoinChestFromAd() async {
-    _clinicalCoins += adCoinChestReward;
+  Future<void> addBonusCoins(int coins) async {
+    if (coins <= 0) return;
+    _clinicalCoins += coins;
     await _prefs?.setInt(_kCoins, _clinicalCoins);
     notifyListeners();
+  }
+
+  /// Grants +50 NP Coins from an opt-in Shop Rewarded Ad and advances the
+  /// 3-step Daily Ad Milestone track toward the Mega Clinical Chest.
+  Future<void> grantCoinChestFromAd([DateTime? now]) async {
+    final today = _todayIso(now);
+    if (_adChestDate != today) {
+      _adChestDate = today;
+      _adChestSteps = 0;
+      _adChestMegaClaimed = false;
+    }
+    _clinicalCoins += adCoinChestReward;
+    if (_adChestSteps < adMilestoneTarget) {
+      _adChestSteps += 1;
+    }
+    await _prefs?.setInt(_kCoins, _clinicalCoins);
+    await _prefs?.setString(_kAdChestDate, today);
+    await _prefs?.setInt(_kAdChestSteps, _adChestSteps);
+    await _prefs?.setBool(_kAdChestMegaClaimed, _adChestMegaClaimed);
+    notifyListeners();
+  }
+
+  /// Claims the 3/3 Daily Ad Milestone Mega Chest (+150 NP Coins, +1 Streak Freeze, +1 2× XP Booster).
+  Future<bool> claimDailyMegaChest([DateTime? now]) async {
+    final today = _todayIso(now);
+    if (_adChestDate != today ||
+        _adChestSteps < adMilestoneTarget ||
+        _adChestMegaClaimed) {
+      return false;
+    }
+    _adChestMegaClaimed = true;
+    _clinicalCoins += 150;
+    _streakFreezes = min(maxStreakFreezes, _streakFreezes + 1);
+    _xpBoostShiftsLeft = min(5, _xpBoostShiftsLeft + 1);
+    await _prefs?.setBool(_kAdChestMegaClaimed, true);
+    await _prefs?.setInt(_kCoins, _clinicalCoins);
+    await _prefs?.setInt(_kStreakFreezes, _streakFreezes);
+    await _prefs?.setInt(_kXpBoostShifts, _xpBoostShiftsLeft);
+    notifyListeners();
+    onProgressChanged?.call();
+    return true;
+  }
+
+  /// Applies a won slice from the Daily Clinical Bonus Wheel (1 free spin + up to 3 opt-in Ad spins/day).
+  Future<bool> claimWheelReward({
+    int xp = 0,
+    int coins = 0,
+    int streakFreezes = 0,
+    int xpBoosters = 0,
+    int fiftyFiftyKits = 0,
+    bool refillHearts = false,
+    required bool viaAd,
+    DateTime? now,
+  }) async {
+    final ts = now ?? DateTime.now();
+    final today = _todayIso(ts);
+    if (_spinDate != today) {
+      _spinDate = today;
+      _freeSpinUsed = false;
+      _adSpinsUsed = 0;
+    }
+
+    if (viaAd) {
+      if (_adSpinsUsed >= maxDailyAdSpins) return false;
+      _adSpinsUsed += 1;
+    } else {
+      if (_freeSpinUsed) return false;
+      _freeSpinUsed = true;
+    }
+
+    if (xp > 0) _totalXp += xp;
+    if (coins > 0) _clinicalCoins += coins;
+    if (streakFreezes > 0) {
+      _streakFreezes = min(maxStreakFreezes, _streakFreezes + streakFreezes);
+    }
+    if (xpBoosters > 0) {
+      _xpBoostShiftsLeft = min(5, _xpBoostShiftsLeft + xpBoosters);
+    }
+    if (fiftyFiftyKits > 0) {
+      _fiftyFiftyCount = min(99, _fiftyFiftyCount + fiftyFiftyKits);
+    }
+    if (refillHearts) {
+      _hearts = maxHearts;
+    }
+
+    await _prefs?.setString(_kSpinDate, today);
+    await _prefs?.setBool(_kFreeSpinUsed, _freeSpinUsed);
+    await _prefs?.setInt(_kAdSpinsUsed, _adSpinsUsed);
+    await _prefs?.setInt(_kXp, _totalXp);
+    await _prefs?.setInt(_kCoins, _clinicalCoins);
+    await _prefs?.setInt(_kStreakFreezes, _streakFreezes);
+    await _prefs?.setInt(_kXpBoostShifts, _xpBoostShiftsLeft);
+    await _prefs?.setInt(_kFiftyFifty, _fiftyFiftyCount);
+    await _prefs?.setInt(_kHearts, _hearts);
+    await _recordDailyActivity(delta: 1, now: ts);
+
+    notifyListeners();
+    onProgressChanged?.call();
+    return true;
   }
 
   /// Uses 1 stored 50:50 lifeline kit, or spends 25 Coins if no kits remain.
@@ -1127,6 +1267,12 @@ class GameState extends ChangeNotifier {
     _xpBoostShiftsLeft = 0;
     _fiftyFiftyCount = 2;
     _srsTotalReviews = 0;
+    _spinDate = null;
+    _freeSpinUsed = false;
+    _adSpinsUsed = 0;
+    _adChestDate = null;
+    _adChestSteps = 0;
+    _adChestMegaClaimed = false;
     _srsCards.clear();
     _activityLog.clear();
     _unlockedBadges.clear();
@@ -1164,6 +1310,12 @@ class GameState extends ChangeNotifier {
     await _prefs?.remove(_kSrsCards);
     await _prefs?.remove(_kSrsReviews);
     await _prefs?.remove(_kActivityLog);
+    await _prefs?.remove(_kSpinDate);
+    await _prefs?.remove(_kFreeSpinUsed);
+    await _prefs?.remove(_kAdSpinsUsed);
+    await _prefs?.remove(_kAdChestDate);
+    await _prefs?.remove(_kAdChestSteps);
+    await _prefs?.remove(_kAdChestMegaClaimed);
     notifyListeners();
   }
 }

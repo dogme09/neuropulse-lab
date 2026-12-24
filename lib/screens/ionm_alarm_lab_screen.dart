@@ -7,6 +7,7 @@ import '../services/ad_service.dart';
 import '../services/sound_service.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ad_banner_slot.dart';
 import 'shift_summary_screen.dart';
 
 enum _IonmScenarioPattern {
@@ -320,6 +321,7 @@ class _IonmAlarmLabScreenState extends State<IonmAlarmLabScreen>
     final isHit = _selectedIdx == _correctShuffledIdx;
 
     return Scaffold(
+      bottomNavigationBar: const SafeArea(top: false, child: AdBannerSlot()),
       appBar: AppBar(
         title: Text(l10n.tr('ionm_lab_title')),
         actions: [

@@ -5,6 +5,7 @@ import '../l10n/app_localizations.dart';
 import '../models/clinical_models.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ad_banner_slot.dart';
 import 'shift_summary_screen.dart';
 
 /// Pure ACNS bipolar polarity engine for the Left Parasagittal Double Banana chain.
@@ -166,6 +167,7 @@ class _MontageLabScreenState extends State<MontageLabScreen>
     final isHit = _selectedElectrodeIdx == _currentFocusIdx;
 
     return Scaffold(
+      bottomNavigationBar: const SafeArea(top: false, child: AdBannerSlot()),
       appBar: AppBar(
         title: Text(l10n.tr('montage_title')),
         actions: [

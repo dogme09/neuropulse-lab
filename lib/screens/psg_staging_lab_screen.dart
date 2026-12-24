@@ -7,6 +7,7 @@ import '../services/ad_service.dart';
 import '../services/sound_service.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ad_banner_slot.dart';
 import 'shift_summary_screen.dart';
 
 enum PsgSleepStage {
@@ -250,6 +251,7 @@ class _PsgStagingLabScreenState extends State<PsgStagingLabScreen>
     final total = PsgSleepStudyData.overnightEpochs.length;
 
     return Scaffold(
+      bottomNavigationBar: const SafeArea(top: false, child: AdBannerSlot()),
       appBar: AppBar(
         title: Text(l10n.tr('psg_lab_title')),
         actions: [

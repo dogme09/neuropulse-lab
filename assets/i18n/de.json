@@ -160,7 +160,7 @@
   "settings_confirm": "Zurücksetzen",
   "settings_about_title": "Über NeuroPulse Lab",
   "settings_about_body": "Entwickelt von Kuralgames für Studierende und Fachkräfte der Elektroneurophysiologie (MT-F). Reine Bildungssimulation — nicht zur Patientendiagnostik bestimmt.",
-  "settings_version": "Version 2.4.1 • Google Play bereit",
+  "settings_version": "Version 2.5.0 • Google Play bereit",
   "el_fp1_clue": "Linke frontopolare Elektrode — Hauptableitung für Blinzelartefakte",
   "el_fp1_pearl": "Fp1 liegt links 10% oberhalb des Nasions. Durch die Aufwärtsrotation des Hornhaut-Netzhaut-Dipols entstehen hier große langsame Blinzel-Ausschläge.",
   "el_fp2_clue": "Rechte frontopolare Elektrode — 10% oberhalb des Nasions rechts",
@@ -1058,6 +1058,23 @@
   "heatmap_summary": "{days}T • {total} Akt.",
   "heatmap_srs_stat": "FSRS: {reviews} Wdh. • {mastered} gemeistert",
   "heatmap_less": "Weniger",
-  "heatmap_more": "Mehr"
+  "heatmap_more": "Mehr",
+  "spin_title": "Tägliches Klinik-Bonusrad",
+  "spin_subtitle": "Drehe für NP-Münzen, XP, Serien-Schutz, 2× XP-Booster & 50:50-Pakete",
+  "spin_home_free_desc": "1 Gratis-Dreh bereit! Plus bis zu 3 optionale Werbe-Drehs heute.",
+  "spin_home_ad_desc": "Heute noch {left} zusätzliche Werbe-Drehs verfügbar.",
+  "spin_open_free": "GRATIS-DREH",
+  "spin_open_btn": "Rad drehen",
+  "spin_free_btn": "Tägliches Gratis-Rad drehen",
+  "spin_ad_btn": "Werbung für Extra-Dreh ({left} übrig)",
+  "spin_all_done": "Alle heutigen Drehs genutzt — komm morgen wieder!",
+  "spin_won_msg": "Bonus erhalten: {prize}!",
+  "shop_ad_track_title": "Tägliche Werbe-Mega-Truhe",
+  "shop_ad_track_desc": "Sieh heute 3 optionale Werbevideos (je +50 NP) für +150 NP + 1 Serien-Schutz + 1 2× XP!",
+  "shop_mega_claim_btn": "Mega-Truhe öffnen (+150 NP + 2 Booster)",
+  "shop_mega_claimed_toast": "Mega-Kliniktruhe geöffnet! +150 NP, +1 Schutz & +1 2× XP!",
+  "srs_double_ad_btn": "Werbung ansehen: 2× XP & 2× NP-Münzen",
+  "edf_hint_ad_btn": "Montage- & TFR-Hinweis (Werbung)",
+  "casesim_stabilize_ad_btn": "Patient stabilisieren (+40% HP — Werbung)"
 }
 

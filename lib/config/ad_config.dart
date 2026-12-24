@@ -26,8 +26,8 @@ class AdConfig {
   /// True while running test ads (default in dev/QA).
   static bool get useTestAds => !_envUseProd;
 
-  /// Minimum cooldown between interstitial ads (policy-friendly UX).
-  static const Duration interstitialCooldown = Duration(seconds: 90);
+  /// Minimum cooldown between interstitial ads (policy-friendly UX between shifts).
+  static const Duration interstitialCooldown = Duration(seconds: 60);
 
   // Official Google AdMob Android Test Ad Unit IDs
   static const String _testAndroidBannerId =

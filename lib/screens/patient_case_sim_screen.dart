@@ -7,6 +7,7 @@ import '../services/ad_service.dart';
 import '../services/sound_service.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ad_banner_slot.dart';
 import '../widgets/neuro_waveform_canvas.dart';
 
 class _CaseStage {
@@ -211,6 +212,7 @@ class PatientCaseSimScreen extends StatelessWidget {
         final totalStars = gameState.totalCaseStars;
         final maxStars = gameState.maxTotalCaseStars;
         return Scaffold(
+          bottomNavigationBar: const SafeArea(top: false, child: AdBannerSlot()),
           appBar: AppBar(
             title: Text(l10n.tr('casesim_title')),
           ),
@@ -498,6 +500,24 @@ class _PatientWorkupScreenState extends State<_PatientWorkupScreen> {
 
   bool _advancing = false;
   bool _loadingAd = false;
+  bool _stabilizerUsed = false;
+
+  Future<void> _stabilizeWithAd() async {
+    if (_stabilizerUsed || _loadingAd || _stability >= 100) return;
+    _loadingAd = true;
+    try {
+      final earned = await AdService.instance.showRewardedAd(context);
+      if (earned && mounted) {
+        SoundService.instance.playLifeline();
+        setState(() {
+          _stabilizerUsed = true;
+          _stability = min(100, _stability + 40);
+        });
+      }
+    } finally {
+      _loadingAd = false;
+    }
+  }
 
   Future<void> _advance() async {
     if (_advancing) return;
@@ -555,6 +575,7 @@ class _PatientWorkupScreenState extends State<_PatientWorkupScreen> {
     if (_completed) {
       final stars = _starsEarned;
       return Scaffold(
+        bottomNavigationBar: const SafeArea(top: false, child: AdBannerSlot()),
         appBar: AppBar(title: Text(l10n.tr(widget.caseDef.titleKey))),
         body: SafeArea(
           child: Center(
@@ -659,6 +680,7 @@ class _PatientWorkupScreenState extends State<_PatientWorkupScreen> {
     final isHit = _selectedIdx == _correctShuffledIdx;
 
     return Scaffold(
+      bottomNavigationBar: const SafeArea(top: false, child: AdBannerSlot()),
       appBar: AppBar(
         title: Text(l10n.tr(widget.caseDef.titleKey)),
         actions: [
@@ -738,6 +760,29 @@ class _PatientWorkupScreenState extends State<_PatientWorkupScreen> {
                       height: 1.38,
                     ),
                   ),
+                  if (_stability < 100 && !_stabilizerUsed) ...[
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        key: const Key('casesim_stabilize_ad_btn'),
+                        onPressed: _stabilizeWithAd,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.phosphorGreen,
+                          side: const BorderSide(color: AppColors.phosphorGreen),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                        ),
+                        icon: const Icon(Icons.play_circle_fill, size: 17),
+                        label: Text(
+                          l10n.tr('casesim_stabilize_ad_btn'),
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

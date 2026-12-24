@@ -10,6 +10,7 @@ import 'package:neuropulse_lab/main.dart';
 import 'package:neuropulse_lab/models/clinical_models.dart';
 import 'package:neuropulse_lab/screens/career_screen.dart';
 import 'package:neuropulse_lab/screens/clinical_quiz_screen.dart';
+import 'package:neuropulse_lab/screens/daily_spin_sheet.dart';
 import 'package:neuropulse_lab/screens/edf_workstation_screen.dart';
 import 'package:neuropulse_lab/screens/filter_sandbox_screen.dart';
 import 'package:neuropulse_lab/screens/ionm_alarm_lab_screen.dart';
@@ -346,6 +347,11 @@ void main() {
       });
       await tester.pumpAndSettle();
 
+      await tester.scrollUntilVisible(
+        find.text('3 Hz Spike-and-Wave Case'),
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Case-by-Case Review'), findsOneWidget);
       expect(find.text('Alpha Rhythm Case'), findsOneWidget);
       expect(find.text('3 Hz Spike-and-Wave Case'), findsOneWidget);
@@ -1454,6 +1460,137 @@ void main() {
 
       expect(find.textContaining('game_incorrect'), findsNothing);
       expect(find.textContaining('Incorrect Assessment'), findsOneWidget);
+    });
+
+    test(
+        'v2.5 Daily Bonus Wheel & 3-Step Ad Milestone Mega Chest enforce daily caps and reset cleanly',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      final day1 = DateTime.now();
+      expect(state.canFreeSpinToday, isTrue);
+      expect(state.adSpinsRemainingToday, GameState.maxDailyAdSpins);
+
+      // 1 Free Spin succeeds; second free spin on same day is rejected
+      expect(
+        await state.claimWheelReward(coins: 50, viaAd: false, now: day1),
+        isTrue,
+      );
+      expect(state.clinicalCoins, 110);
+      expect(
+        await state.claimWheelReward(coins: 50, viaAd: false, now: day1),
+        isFalse,
+      );
+
+      // Up to 3 Rewarded Ad spins succeed; 4th on same day is rejected
+      for (int i = 0; i < GameState.maxDailyAdSpins; i++) {
+        expect(
+          await state.claimWheelReward(xp: 100, viaAd: true, now: day1),
+          isTrue,
+        );
+      }
+      expect(state.totalXp, 300);
+      expect(
+        await state.claimWheelReward(xp: 100, viaAd: true, now: day1),
+        isFalse,
+      );
+
+      // 3-Step Daily Ad Milestone Mega Chest (0/3 -> 3/3 -> Claim +150 NP, +1 Freeze, +1 2x XP)
+      expect(state.dailyAdMilestoneCount, 0);
+      expect(await state.claimDailyMegaChest(day1), isFalse);
+
+      await state.grantCoinChestFromAd(day1);
+      await state.grantCoinChestFromAd(day1);
+      expect(state.dailyAdMilestoneCount, 2);
+      expect(await state.claimDailyMegaChest(day1), isFalse);
+
+      await state.grantCoinChestFromAd(day1);
+      expect(state.dailyAdMilestoneCount, 3);
+      final coinsBeforeMega = state.clinicalCoins;
+      final freezesBefore = state.streakFreezes;
+      final boostsBefore = state.xpBoostShiftsLeft;
+
+      expect(await state.claimDailyMegaChest(day1), isTrue);
+      expect(state.clinicalCoins, coinsBeforeMega + 150);
+      expect(state.streakFreezes, freezesBefore + 1);
+      expect(state.xpBoostShiftsLeft, boostsBefore + 1);
+      // Double claim on same day rejected
+      expect(await state.claimDailyMegaChest(day1), isFalse);
+
+      // resetAllProgress clears both wheel and ad milestone counters
+      await state.resetAllProgress();
+      expect(state.canFreeSpinToday, isTrue);
+      expect(state.adSpinsRemainingToday, GameState.maxDailyAdSpins);
+      expect(state.dailyAdMilestoneCount, 0);
+      expect(state.dailyMegaChestClaimed, isFalse);
+    });
+
+    testWidgets(
+        'v2.5 DailySpinSheet spins free wheel and LabShopSheet claims 3/3 Ad Milestone Mega Chest',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: Scaffold(body: DailySpinSheet(gameState: state)),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('daily_spin_wheel_canvas')), findsOneWidget);
+      final freeSpinBtn = find.byKey(const Key('spin_free_btn'));
+      expect(freeSpinBtn, findsOneWidget);
+
+      await tester.ensureVisible(freeSpinBtn);
+      await tester.tap(freeSpinBtn);
+      await tester.pumpAndSettle(const Duration(seconds: 4));
+
+      expect(state.canFreeSpinToday, isFalse);
+      expect(find.byKey(const Key('spin_won_banner')), findsOneWidget);
+      expect(find.byKey(const Key('spin_ad_btn')), findsOneWidget);
+
+      // Pre-fill 3/3 ad milestone steps and verify LabShopSheet claims Mega Chest
+      await state.grantCoinChestFromAd();
+      await state.grantCoinChestFromAd();
+      await state.grantCoinChestFromAd();
+      final coinsBefore = state.clinicalCoins;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: Scaffold(body: LabShopSheet(gameState: state)),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      final megaBtn = find.byKey(const Key('shop_claim_mega_btn'));
+      await tester.ensureVisible(megaBtn);
+      await tester.tap(megaBtn);
+      await tester.pumpAndSettle();
+
+      expect(state.dailyMegaChestClaimed, isTrue);
+      expect(state.clinicalCoins, coinsBefore + 150);
     });
   });
 }

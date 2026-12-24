@@ -372,3 +372,20 @@
 3. **12-Week (84-Day) Study Consistency Heatmap (`CareerScreen` — Anki Review Heatmap & GitHub Style):**
    - Persisted daily study intensity log (`np_activity_log`) across shifts, Blitz, interactive labs, Patient Cases, and FSRS reviews visualized as an 84-day glowing phosphor activity grid across **1,060 localized keys (`EN` / `TR` / `DE`)**.
 
+---
+
+## 23. Phase 16 Expansion Plan (v2.5 — Policy-Safe AdMob Revenue & Impression Multipliers) — ✅ Completed
+
+1. **Daily Clinical Bonus Wheel (`DailySpinSheet` + `HomeShell` Hub Card):**
+   - Animated 8-wedge clinical prize wheel giving **1 Free Daily Spin** + up to **3 Opt-In Rewarded Ad Spins/day** (`+25/+50/+75/+120 NP Coins`, `+100 XP`, `50:50 Filter Pack`, `2× XP Booster`, `Streak Freeze Shield`), powered by real CC0 audio (`sfx_click`, `sfx_coin`, `sfx_victory`) and persisted daily counters in `GameState`.
+2. **3-Step Daily Ad Milestone Mega Chest (`LabShopSheet`):**
+   - Watching up to 3 opt-in Rewarded Ads/day in the Lab Supply Shop awards `+50 NP Coins` each AND fills a `0/3 → 3/3` progress meter that unlocks the **Mega Clinical Chest (`+150 NP + 1 Streak Freeze + 1 2× XP Booster`)**, dramatically increasing rewarded ad completion rate per DAU.
+3. **Safe Anchored Adaptive Banner Expansion (`AdBannerSlot` across 10 High-Dwell Screens):**
+   - Anchored cleanly inside `Scaffold.bottomNavigationBar` wrapped in `SafeArea(top: false)` (zero overlap with interactive buttons, 100% Google AdMob accidental-click policy compliant) across `SrsFlashcardScreen`, `EdfWorkstationScreen`, `PatientCaseSimScreen` (Ward, Workup & Summary), `ClinicalQuizScreen`, `ShiftSummaryScreen`, `FilterSandboxScreen`, `PsgStagingLabScreen`, `IonmAlarmLabScreen`, `NcsLabScreen`, and `MontageLabScreen`.
+4. **High-Converting Opt-In Rewarded Ad Touchpoints & Interstitial Cadence Tuning:**
+   - Added **"Watch Ad: 2× XP & 2× NP Coins"** on `SrsFlashcardScreen` summary (+ policy-safe Interstitial on full deck finish), **"Montage & TFR Hint (Watch Ad)"** inside `EdfWorkstationScreen`, and **"Stabilize Patient (+40% HP — Watch Ad)"** inside `PatientCaseSimScreen` to rescue 3-star ratings.
+   - Tuned `AdConfig.interstitialCooldown` from `90s` to `60s` while strictly preserving natural transition gating, UMP/GDPR/CCPA/KVKK consent, and COPPA child-directed compliance across **1,077 localized keys (`EN` / `TR` / `DE`)**.
+5. **Next Monetization Phase Roadmap (Google Play Console Setup Required):**
+   - **Hybrid IAP + Subscriptions (`in_app_purchase`):** `Remove Ads Forever ($4.99)`, `NeuroPulse Pro ENP Exam Pass ($2.99/mo or $19.99/yr)` with unlimited hearts/hints & ad-free mode, and NP Coin bundles.
+   - **AdMob Open Bidding Mediation:** Enable Meta Audience Network, AppLovin, Unity Ads, and ironSource bidding inside AdMob Console to raise rewarded & interstitial eCPM by 30–60% without changing app UX.
+

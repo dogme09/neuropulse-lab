@@ -7,6 +7,7 @@ import '../services/ad_service.dart';
 import '../services/sound_service.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ad_banner_slot.dart';
 import '../widgets/neuro_waveform_canvas.dart';
 import 'shift_summary_screen.dart';
 
@@ -281,6 +282,7 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
       listenable: widget.gameState,
       builder: (context, _) {
         return Scaffold(
+          bottomNavigationBar: const SafeArea(top: false, child: AdBannerSlot()),
           appBar: AppBar(
             title: Text(l10n.tr(_titleKeyFor(widget.module))),
             actions: [

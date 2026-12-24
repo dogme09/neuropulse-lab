@@ -160,7 +160,7 @@
   "settings_confirm": "Reset",
   "settings_about_title": "About NeuroPulse Lab",
   "settings_about_body": "Developed by Kuralgames for electroneurophysiology students and clinical technicians. Educational simulation only — not intended for direct patient diagnosis.",
-  "settings_version": "Version 2.4.1 • Google Play Ready",
+  "settings_version": "Version 2.5.0 • Google Play Ready",
   "el_fp1_clue": "Left frontopolar electrode — primary site for eye blink artifact detection",
   "el_fp1_pearl": "Fp1 sits 10% above the Nasion on the left side. Cornea-retinal dipole upward rotation during blinks produces large slow deflections here.",
   "el_fp2_clue": "Right frontopolar electrode — sits 10% above the Nasion on the right",
@@ -1058,6 +1058,23 @@
   "heatmap_summary": "{days}d • {total} acts",
   "heatmap_srs_stat": "FSRS: {reviews} reviews • {mastered} mastered",
   "heatmap_less": "Less",
-  "heatmap_more": "More"
+  "heatmap_more": "More",
+  "spin_title": "Daily Clinical Bonus Wheel",
+  "spin_subtitle": "Spin for NP Coins, XP, Streak Freezes, 2× XP Boosters & 50:50 Packs",
+  "spin_home_free_desc": "1 Free Daily Spin ready! Plus up to 3 extra Rewarded Ad spins.",
+  "spin_home_ad_desc": "{left} extra Rewarded Ad spins available today.",
+  "spin_open_free": "FREE SPIN",
+  "spin_open_btn": "Spin Wheel",
+  "spin_free_btn": "Spin Free Daily Wheel",
+  "spin_ad_btn": "Watch Ad for Extra Spin ({left} left)",
+  "spin_all_done": "All spins claimed today — come back tomorrow!",
+  "spin_won_msg": "Bonus Unlocked: {prize}!",
+  "shop_ad_track_title": "Daily Ad Milestone Mega Chest",
+  "shop_ad_track_desc": "Watch 3 optional Rewarded Ads today (+50 NP each) to unlock +150 NP + 1 Streak Freeze + 1 2× XP!",
+  "shop_mega_claim_btn": "Claim Mega Chest (+150 NP + 2 Boosts)",
+  "shop_mega_claimed_toast": "Mega Clinical Chest claimed! +150 NP, +1 Freeze & +1 2× XP!",
+  "srs_double_ad_btn": "Watch Ad: 2× XP & 2× NP Coins",
+  "edf_hint_ad_btn": "Montage & TFR Hint (Watch Ad)",
+  "casesim_stabilize_ad_btn": "Stabilize Patient (+40% HP — Watch Ad)"
 }
 

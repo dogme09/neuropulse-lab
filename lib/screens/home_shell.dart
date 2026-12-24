@@ -10,6 +10,7 @@ import 'atlas_screen.dart';
 import 'blitz_shift_screen.dart';
 import 'career_screen.dart';
 import 'clinical_quiz_screen.dart';
+import 'daily_spin_sheet.dart';
 import 'edf_workstation_screen.dart';
 import 'filter_sandbox_screen.dart';
 import 'ionm_alarm_lab_screen.dart';
@@ -999,6 +1000,89 @@ class _HomeShellState extends State<HomeShell> {
                   ),
                 ),
                 child: Text(l10n.tr('blitz_start')),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Daily Clinical Bonus Wheel (1 Free Spin + 3 Opt-In Rewarded Ad Spins/day)
+        Container(
+          key: const Key('home_spin_card'),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceElevated,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: widget.gameState.canFreeSpinToday
+                  ? AppColors.gold.withValues(alpha: 0.7)
+                  : AppColors.teal.withValues(alpha: 0.4),
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: AppColors.gold.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.casino_rounded,
+                  color: AppColors.gold,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.tr('spin_title'),
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      widget.gameState.canFreeSpinToday
+                          ? l10n.tr('spin_home_free_desc')
+                          : l10n.tr('spin_home_ad_desc', {
+                              'left':
+                                  '${widget.gameState.adSpinsRemainingToday}',
+                            }),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                key: const Key('home_spin_btn'),
+                onPressed: () => DailySpinSheet.open(context, widget.gameState),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: widget.gameState.canFreeSpinToday
+                      ? AppColors.gold
+                      : AppColors.teal,
+                  foregroundColor: Colors.black,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  textStyle: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                child: Text(
+                  widget.gameState.canFreeSpinToday
+                      ? l10n.tr('spin_open_free')
+                      : l10n.tr('spin_open_btn'),
+                ),
               ),
             ],
           ),

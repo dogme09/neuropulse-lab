@@ -186,32 +186,136 @@ class LabShopSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
 
-                  // Optional Policy-Safe Rewarded Ad Coin Chest (+50 NP Coins)
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: () async {
-                        final earned =
-                            await AdService.instance.showRewardedAd(context);
-                        if (earned) {
-                          await gameState.grantCoinChestFromAd();
-                          SoundService.instance.playCoin();
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(l10n.tr('shop_ad_coins_toast')),
-                              ),
-                            );
-                          }
-                        }
-                      },
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.gold,
-                        side: const BorderSide(color: AppColors.gold),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                  // Policy-Safe Opt-In Daily Ad Milestone Track (0/3 -> 3/3 Mega Clinical Chest)
+                  Container(
+                    key: const Key('shop_ad_milestone_card'),
+                    padding: const EdgeInsets.all(13),
+                    decoration: BoxDecoration(
+                      color: AppColors.gold.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: AppColors.gold.withValues(alpha: 0.45),
                       ),
-                      icon: const Icon(Icons.play_circle_fill, size: 18),
-                      label: Text(l10n.tr('shop_ad_coins_btn')),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.card_giftcard_rounded,
+                                size: 18, color: AppColors.gold),
+                            const SizedBox(width: 7),
+                            Expanded(
+                              child: Text(
+                                l10n.tr('shop_ad_track_title'),
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.gold.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                '${gameState.dailyAdMilestoneCount}/${GameState.adMilestoneTarget}',
+                                style: const TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: AppColors.gold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          l10n.tr('shop_ad_track_desc'),
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: LinearProgressIndicator(
+                            value: gameState.dailyAdMilestoneCount /
+                                GameState.adMilestoneTarget,
+                            minHeight: 7,
+                            backgroundColor: AppColors.bg,
+                            valueColor: const AlwaysStoppedAnimation<Color>(
+                                AppColors.gold),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        if (gameState.canClaimDailyMegaChest)
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              key: const Key('shop_claim_mega_btn'),
+                              onPressed: () async {
+                                final ok =
+                                    await gameState.claimDailyMegaChest();
+                                if (ok && context.mounted) {
+                                  SoundService.instance.playVictory();
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                          l10n.tr('shop_mega_claimed_toast')),
+                                    ),
+                                  );
+                                }
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.phosphorGreen,
+                                foregroundColor: Colors.black,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 11),
+                              ),
+                              icon: const Icon(Icons.celebration_rounded,
+                                  size: 18),
+                              label: Text(l10n.tr('shop_mega_claim_btn')),
+                            ),
+                          )
+                        else
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              key: const Key('shop_ad_coins_btn'),
+                              onPressed: () async {
+                                final earned = await AdService.instance
+                                    .showRewardedAd(context);
+                                if (earned) {
+                                  await gameState.grantCoinChestFromAd();
+                                  SoundService.instance.playCoin();
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                            l10n.tr('shop_ad_coins_toast')),
+                                      ),
+                                    );
+                                  }
+                                }
+                              },
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.gold,
+                                side: const BorderSide(color: AppColors.gold),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 11),
+                              ),
+                              icon: const Icon(Icons.play_circle_fill, size: 18),
+                              label: Text(l10n.tr('shop_ad_coins_btn')),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ],

@@ -2,9 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import '../models/clinical_models.dart';
+import '../services/ad_service.dart';
 import '../services/sound_service.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ad_banner_slot.dart';
 import '../widgets/neuro_waveform_canvas.dart';
 
 /// Anki / Open-Spaced-Repetition (FSRS) inspired clinical active-recall
@@ -28,6 +30,8 @@ class _SrsFlashcardScreenState extends State<SrsFlashcardScreen> {
   bool _revealed = false;
   bool _finished = false;
   bool _isRating = false;
+  bool _doubledReward = false;
+  bool _loadingAd = false;
 
   @override
   void initState() {
@@ -44,6 +48,8 @@ class _SrsFlashcardScreenState extends State<SrsFlashcardScreen> {
     _revealed = false;
     _finished = _queue.isEmpty;
     _isRating = false;
+    _doubledReward = false;
+    _loadingAd = false;
   }
 
   ClinicalQuestion get _current => _queue.first;
@@ -79,10 +85,31 @@ class _SrsFlashcardScreenState extends State<SrsFlashcardScreen> {
     setState(() => _revealed = true);
   }
 
+  Future<void> _doubleDeckRewards() async {
+    if (_doubledReward || _loadingAd || (_sessionXp <= 0 && _sessionCoins <= 0)) {
+      return;
+    }
+    _loadingAd = true;
+    try {
+      final earned = await AdService.instance.showRewardedAd(context);
+      if (earned && mounted) {
+        await widget.gameState.addBonusXp(_sessionXp);
+        await widget.gameState.addBonusCoins(_sessionCoins);
+        SoundService.instance.playCoin();
+        if (mounted) {
+          setState(() => _doubledReward = true);
+        }
+      }
+    } finally {
+      _loadingAd = false;
+    }
+  }
+
   Future<void> _rate(SrsRating rating) async {
     if (_isRating || _finished || _queue.isEmpty) return;
     _isRating = true;
     final card = _current;
+    bool finishedNow = false;
     try {
       await widget.gameState.recordSrsReview(cardId: card.id, rating: rating);
 
@@ -123,9 +150,14 @@ class _SrsFlashcardScreenState extends State<SrsFlashcardScreen> {
         _revealed = false;
         if (_queue.isEmpty) {
           _finished = true;
+          finishedNow = true;
           SoundService.instance.playVictory();
         }
       });
+
+      if (finishedNow && mounted) {
+        await AdService.instance.showInterstitialIfEligible();
+      }
     } finally {
       _isRating = false;
     }
@@ -161,6 +193,7 @@ class _SrsFlashcardScreenState extends State<SrsFlashcardScreen> {
         ],
       ),
       body: _finished ? _buildSummary(l10n) : _buildCardView(l10n),
+      bottomNavigationBar: const SafeArea(top: false, child: AdBannerSlot()),
     );
   }
 
@@ -461,9 +494,15 @@ class _SrsFlashcardScreenState extends State<SrsFlashcardScreen> {
                 runSpacing: 8,
                 alignment: WrapAlignment.center,
                 children: [
-                  _MetaChip(label: '+$_sessionXp XP', color: AppColors.teal),
                   _MetaChip(
-                      label: '+$_sessionCoins NP', color: AppColors.gold),
+                    label: '+${_doubledReward ? _sessionXp * 2 : _sessionXp} XP',
+                    color: AppColors.teal,
+                  ),
+                  _MetaChip(
+                    label:
+                        '+${_doubledReward ? _sessionCoins * 2 : _sessionCoins} NP',
+                    color: AppColors.gold,
+                  ),
                   _MetaChip(
                     label: l10n.tr('srs_mastered_chip', {
                       'n': '${widget.gameState.srsMasteredCount}',
@@ -472,7 +511,24 @@ class _SrsFlashcardScreenState extends State<SrsFlashcardScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+              if (!_doubledReward && _sessionXp > 0) ...[
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    key: const Key('srs_double_reward_btn'),
+                    onPressed: _doubleDeckRewards,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.gold,
+                      side: const BorderSide(color: AppColors.gold),
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                    ),
+                    icon: const Icon(Icons.play_circle_fill, size: 18),
+                    label: Text(l10n.tr('srs_double_ad_btn')),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
               Row(
                 children: [
                   Expanded(

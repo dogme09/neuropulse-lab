@@ -160,7 +160,7 @@
   "settings_confirm": "Sıfırla",
   "settings_about_title": "NeuroPulse Lab Hakkında",
   "settings_about_body": "Kuralgames tarafından elektronörofizyoloji öğrencileri ve klinik teknikerleri için geliştirildi. Yalnızca eğitim simülasyonudur; doğrudan hasta tanısı amacıyla kullanılamaz.",
-  "settings_version": "Sürüm 2.4.1 • Google Play Hazır",
+  "settings_version": "Sürüm 2.5.0 • Google Play Hazır",
   "el_fp1_clue": "Sol frontopolar elektrot — göz kırpma artefaktının en belirgin olduğu bölge",
   "el_fp1_pearl": "Fp1, sol tarafta Nasion'un %10 yukarısındadır. Göz kırpmada pozitif kornea yukarı döndüğünden burada büyük yavaş sapma görülür.",
   "el_fp2_clue": "Sağ frontopolar elektrot — sağda Nasion'un %10 yukarısında",
@@ -1058,6 +1058,23 @@
   "heatmap_summary": "{days} gün • {total} işlem",
   "heatmap_srs_stat": "FSRS: {reviews} tekrar • {mastered} ustalık",
   "heatmap_less": "Az",
-  "heatmap_more": "Çok"
+  "heatmap_more": "Çok",
+  "spin_title": "Günlük Klinik Bonus Çarkı",
+  "spin_subtitle": "NP Coin, XP, Seri Dondurma, 2× XP Güçlendirici ve 50:50 Paketi kazan",
+  "spin_home_free_desc": "1 Ücretsiz Günlük Çark hazır! Ayrıca günde 3 Ödüllü Reklam hakkı.",
+  "spin_home_ad_desc": "Bugün {left} ekstra Ödüllü Reklam çarkı hakkın kaldı.",
+  "spin_open_free": "ÜCRETSİZ ÇARK",
+  "spin_open_btn": "Çarkı Çevir",
+  "spin_free_btn": "Ücretsiz Günlük Çarkı Çevir",
+  "spin_ad_btn": "Reklam İzle & Ekstra Çevir ({left} kaldı)",
+  "spin_all_done": "Bugünkü tüm çark hakları kullanıldı — yarın tekrar gel!",
+  "spin_won_msg": "Bonus Kazanıldı: {prize}!",
+  "shop_ad_track_title": "Günlük Reklam Mega Sandığı",
+  "shop_ad_track_desc": "Bugün 3 isteğe bağlı Ödüllü Reklam izle (her biri +50 NP) ve +150 NP + 1 Seri Kalkanı + 1 2× XP kazan!",
+  "shop_mega_claim_btn": "Mega Sandığı Aç (+150 NP + 2 Güçlendirici)",
+  "shop_mega_claimed_toast": "Mega Klinik Sandık açıldı! +150 NP, +1 Kalkan ve +1 2× XP!",
+  "srs_double_ad_btn": "Reklam İzle: 2× XP & 2× NP Coin",
+  "edf_hint_ad_btn": "Montaj & TFR İpucu (Reklam İzle)",
+  "casesim_stabilize_ad_btn": "Hastayı Stabilize Et (+%40 HP — Reklam İzle)"
 }
 

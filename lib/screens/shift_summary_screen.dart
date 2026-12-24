@@ -5,6 +5,7 @@ import '../services/ad_service.dart';
 import '../services/sound_service.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ad_banner_slot.dart';
 import 'clinical_quiz_screen.dart';
 import 'ten_twenty_game_screen.dart';
 
@@ -120,6 +121,7 @@ class _ShiftSummaryScreenState extends State<ShiftSummaryScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
+      bottomNavigationBar: const SafeArea(top: false, child: AdBannerSlot()),
       appBar: AppBar(
         title: Text(l10n.tr('summary_title')),
         automaticallyImplyLeading: false,

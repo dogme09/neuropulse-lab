@@ -5,6 +5,7 @@ import '../l10n/app_localizations.dart';
 import '../models/clinical_models.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ad_banner_slot.dart';
 import '../widgets/neuro_waveform_canvas.dart';
 import 'shift_summary_screen.dart';
 
@@ -340,6 +341,7 @@ class _NcsLabScreenState extends State<NcsLabScreen> {
         _selectedPos != null && _optionOrder[_selectedPos!] == study.correctIndex;
 
     return Scaffold(
+      bottomNavigationBar: const SafeArea(top: false, child: AdBannerSlot()),
       appBar: AppBar(
         title: Text(l10n.tr('ncs_lab_title')),
         actions: [

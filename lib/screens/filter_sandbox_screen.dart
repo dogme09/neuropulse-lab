@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ad_banner_slot.dart';
 
 /// Interactive EEG Amplifier, Filter, Sensitivity & Electrode Impedance Simulator.
 /// Lets ENP technicians experiment live with LFF, HFF, Notch, µV/mm, and kΩ.
@@ -73,6 +74,7 @@ class _FilterSandboxScreenState extends State<FilterSandboxScreen>
     final status = _evaluateStatus();
 
     return Scaffold(
+      bottomNavigationBar: const SafeArea(top: false, child: AdBannerSlot()),
       appBar: AppBar(
         title: Text(l10n.tr('sandbox_title')),
         actions: [

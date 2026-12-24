@@ -2,9 +2,11 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
+import '../services/ad_service.dart';
 import '../services/sound_service.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ad_banner_slot.dart';
 
 /// Supported live EEG re-referencing montages inspired by EDFbrowser & MNE-Python.
 enum EdfMontageMode { bipolar, referential, commonAverage }
@@ -229,6 +231,7 @@ class _EdfWorkstationScreenState extends State<EdfWorkstationScreen>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
+      bottomNavigationBar: const SafeArea(top: false, child: AdBannerSlot()),
       appBar: AppBar(
         title: Text(l10n.tr('edf_title')),
         actions: [
@@ -567,6 +570,36 @@ class _EdfWorkstationScreenState extends State<EdfWorkstationScreen>
                     ),
                   ],
                 ),
+                if (!_solvedCases.contains(_activeCase.id)) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      key: const Key('edf_hint_ad_btn'),
+                      onPressed: () async {
+                        final earned =
+                            await AdService.instance.showRewardedAd(context);
+                        if (earned && mounted) {
+                          SoundService.instance.playLifeline();
+                          setState(() {
+                            _feedbackKey = _activeCase.pearlKey;
+                            _feedbackPositive = true;
+                          });
+                        }
+                      },
+                      icon: const Icon(Icons.play_circle_outline,
+                          size: 16, color: AppColors.amber),
+                      label: Text(
+                        l10n.tr('edf_hint_ad_btn'),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.amber,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
                 if (_feedbackKey != null) ...[
                   const SizedBox(height: 12),
                   Container(
