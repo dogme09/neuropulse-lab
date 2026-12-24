@@ -16,6 +16,8 @@ enum FirestoreOperationType {
   write,
 }
 
+enum _CloudPullOutcome { merged, noDoc, error }
+
 class LeaderboardEntry {
   final String uid;
   final String displayName;
@@ -89,6 +91,15 @@ class FirebaseCloudService extends ChangeNotifier {
     return clean;
   }
 
+  GameState? _attachedGameState;
+  String? _pulledUid;
+  bool _syncInFlight = false;
+  bool _syncPending = false;
+
+  void attachGameState(GameState gameState) {
+    _attachedGameState = gameState;
+  }
+
   FirebaseFirestore get _db => FirebaseFirestore.instanceFor(
         app: Firebase.app(),
         databaseId: DefaultFirebaseOptions.firestoreDatabaseId,
@@ -104,7 +115,14 @@ class FirebaseCloudService extends ChangeNotifier {
       _currentUser = FirebaseAuth.instance.currentUser;
       _authSub?.cancel();
       _authSub = FirebaseAuth.instance.authStateChanges().listen((user) {
+        final prevUid = _currentUser?.uid;
         _currentUser = user;
+        if (user == null) {
+          _pulledUid = null;
+        } else if (user.uid != prevUid && _attachedGameState != null) {
+          // Pull & merge cloud state whenever auth restores asynchronously (e.g. Web)
+          unawaited(pullCloudProgress(_attachedGameState!));
+        }
         notifyListeners();
       });
       notifyListeners();
@@ -118,6 +136,7 @@ class FirebaseCloudService extends ChangeNotifier {
   /// Signs in with Google via Firebase Auth (popup on Web, native Chrome Custom
   /// Tabs OAuth flow on Android/iOS — zero debug SHA-1 friction).
   Future<bool> signInWithGoogle(GameState gameState) async {
+    _attachedGameState = gameState;
     if (!_initialized) {
       await initialize();
       if (!_initialized) return false;
@@ -139,8 +158,11 @@ class FirebaseCloudService extends ChangeNotifier {
       }
       _currentUser = cred.user;
       if (_currentUser != null) {
-        await pullCloudProgress(gameState);
-        await syncProgressToCloud(gameState);
+        final pullOutcome = await _pullCloudProgressDetailed(gameState);
+        // Only push local state if pull succeeded (merged or confirmed no doc) — never overwrite on read error
+        if (pullOutcome != _CloudPullOutcome.error) {
+          await syncProgressToCloud(gameState);
+        }
       }
       return _currentUser != null;
     } catch (e) {
@@ -160,6 +182,7 @@ class FirebaseCloudService extends ChangeNotifier {
     try {
       await FirebaseAuth.instance.signOut();
       _currentUser = null;
+      _pulledUid = null;
       _lastSyncedAt = null;
       _lastError = null;
     } catch (e) {
@@ -174,31 +197,70 @@ class FirebaseCloudService extends ChangeNotifier {
   /// Pulls the user's private cloud save from `technicians/{uid}` and merges
   /// higher progress into local [GameState] without discarding offline progress.
   Future<bool> pullCloudProgress(GameState gameState) async {
+    final outcome = await _pullCloudProgressDetailed(gameState);
+    return outcome == _CloudPullOutcome.merged;
+  }
+
+  Future<_CloudPullOutcome> _pullCloudProgressDetailed(
+      GameState gameState) async {
     final user = _currentUser;
-    if (!_initialized || user == null) return false;
+    if (!_initialized || user == null) return _CloudPullOutcome.error;
 
     final path = 'technicians/${user.uid}';
     try {
       final snap = await _db.collection('technicians').doc(user.uid).get();
+      _pulledUid = user.uid;
       if (snap.exists && snap.data() != null) {
         await gameState.mergeFromCloud(snap.data()!);
         _lastSyncedAt = DateTime.now();
         notifyListeners();
-        return true;
+        return _CloudPullOutcome.merged;
       }
-      return false;
+      return _CloudPullOutcome.noDoc;
     } catch (e) {
       _logFirestoreError(e, FirestoreOperationType.get, path);
-      return false;
+      return _CloudPullOutcome.error;
     }
   }
 
   /// Writes both the private cloud save (`technicians/{uid}`) and the PII-free
   /// leaderboard entry (`leaderboard/{uid}`) strictly conforming to `firestore.rules`.
+  /// Serializes concurrent calls so rapid progress events never overwrite newer state.
   Future<bool> syncProgressToCloud(GameState gameState) async {
     final user = _currentUser;
     if (!_initialized || user == null) return false;
 
+    if (_syncInFlight) {
+      _syncPending = true;
+      return true;
+    }
+
+    _syncInFlight = true;
+    bool lastOk = false;
+    try {
+      do {
+        _syncPending = false;
+        final activeUser = _currentUser;
+        if (activeUser == null) break;
+
+        // Guarantee we have pulled & merged existing cloud progress at least once for this UID
+        if (_pulledUid != activeUser.uid) {
+          final pull = await _pullCloudProgressDetailed(gameState);
+          if (pull == _CloudPullOutcome.error) {
+            lastOk = false;
+            break;
+          }
+        }
+
+        lastOk = await _writeCloudDocs(activeUser, gameState);
+      } while (_syncPending);
+    } finally {
+      _syncInFlight = false;
+    }
+    return lastOk;
+  }
+
+  Future<bool> _writeCloudDocs(User user, GameState gameState) async {
     final techPath = 'technicians/${user.uid}';
     final lbPath = 'leaderboard/${user.uid}';
 

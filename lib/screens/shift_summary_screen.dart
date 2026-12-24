@@ -76,21 +76,33 @@ class _ShiftSummaryScreenState extends State<ShiftSummaryScreen> {
     return AppColors.amber;
   }
 
+  bool _loadingAd = false;
+
   Future<void> _watchAdForDoubleXp() async {
-    if (_doubleXpClaimed || widget.earnedXp <= 0) return;
-    final rewarded = await AdService.instance.showRewardedAd(context);
-    if (rewarded && mounted) {
-      await widget.gameState.addBonusXp(widget.earnedXp);
-      setState(() {
-        _doubleXpClaimed = true;
-        _displayedXp = widget.earnedXp * 2;
-      });
+    if (_doubleXpClaimed || _loadingAd || widget.earnedXp <= 0) return;
+    _loadingAd = true;
+    try {
+      final rewarded = await AdService.instance.showRewardedAd(context);
+      if (rewarded && mounted) {
+        await widget.gameState.addBonusXp(widget.earnedXp);
+        if (mounted) {
+          setState(() {
+            _doubleXpClaimed = true;
+            _displayedXp = widget.earnedXp * 2;
+          });
+        }
+      }
+    } finally {
+      _loadingAd = false;
     }
   }
 
-  void _playAgain() {
+  Future<void> _playAgain() async {
     if (widget.gameState.hearts == 0) {
-      widget.gameState.refillHearts();
+      final refilled = await AdService.instance.showRewardedAd(context);
+      if (!refilled || !mounted) return;
+      await widget.gameState.refillHearts();
+      if (!mounted) return;
     }
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(

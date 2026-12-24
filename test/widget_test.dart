@@ -1373,5 +1373,87 @@ void main() {
       expect(find.byKey(const Key('study_activity_heatmap')), findsOneWidget);
       expect(find.text('12-Week Study Heatmap'), findsOneWidget);
     });
+
+    test(
+        'QA Regression: resetAllProgress clears quests/supply drop, mergeFromCloud preserves casesCorrect, and 50:50 enforces 99 cap',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      // Claim supply drop & complete quests
+      await state.claimSupplyDrop();
+      expect(state.canClaimSupplyDrop, isFalse);
+      await state.markLabSessionCompleted();
+      expect(state.questLabDone, isTrue);
+
+      // Reset must clear supply drop cooldown and daily quests completely
+      await state.resetAllProgress();
+      expect(state.canClaimSupplyDrop, isTrue);
+      expect(state.questLabDone, isFalse);
+      expect(state.dailyQuestsCompletedCount, 0);
+
+      // mergeFromCloud must never lower local casesCorrect when cloud has higher solved but lower correct
+      await state.recordShiftResult(
+        module: GameModuleId.eegLab,
+        totalQuestions: 10,
+        correctAnswers: 10,
+        earnedXp: 100,
+        sessionBestStreak: 10,
+      );
+      await state.mergeFromCloud({
+        'totalXp': 120,
+        'casesSolved': 12,
+        'casesCorrect': 5,
+      });
+      expect(state.casesSolved, 12);
+      expect(state.casesCorrect, 10);
+
+      // 50:50 cap at 99 must not deduct coins once full
+      SharedPreferences.setMockInitialValues({
+        'np_coins': 500,
+        'np_fifty_fifty': 99,
+      });
+      final capped = GameState();
+      await capped.init();
+      expect(await capped.buyFiftyFiftyPack(), isFalse);
+      expect(capped.clinicalCoins, 500);
+      expect(capped.fiftyFiftyCount, 99);
+    });
+
+    testWidgets(
+        'QA Regression: PSG wrong answer shows localized Incorrect Assessment (never raw game_incorrect)',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: PsgStagingLabScreen(gameState: state),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump(const Duration(milliseconds: 120));
+
+      // First epoch is Wake; tap N3 (wrong) to trigger feedback banner
+      await tester.drag(find.byType(ListView), const Offset(0, -180));
+      await tester.pump(const Duration(milliseconds: 80));
+      await tester.tap(find.text('N3'));
+      await tester.pump(const Duration(milliseconds: 120));
+      await tester.drag(find.byType(ListView), const Offset(0, -280));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.textContaining('game_incorrect'), findsNothing);
+      expect(find.textContaining('Incorrect Assessment'), findsOneWidget);
+    });
   });
 }

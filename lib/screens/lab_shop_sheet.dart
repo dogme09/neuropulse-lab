@@ -149,7 +149,8 @@ class LabShopSheet extends StatelessWidget {
                     ownedLabel: '${gameState.fiftyFiftyCount}x',
                     cost: GameState.costFiftyFiftyPack,
                     canAfford:
-                        gameState.clinicalCoins >= GameState.costFiftyFiftyPack,
+                        gameState.clinicalCoins >= GameState.costFiftyFiftyPack &&
+                            gameState.fiftyFiftyCount < 99,
                     onBuy: () async {
                       final ok = await gameState.buyFiftyFiftyPack();
                       if (ok && context.mounted) {

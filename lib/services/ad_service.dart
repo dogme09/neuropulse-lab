@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/services.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:material_ui/material_ui.dart';
 import '../config/ad_config.dart';
@@ -17,6 +18,8 @@ class AdService {
   bool _privacyOptionsRequired = false;
   bool _isMinorProtected = false;
   bool _nonPersonalizedAds = false;
+  bool _loadingInterstitial = false;
+  bool _loadingRewarded = false;
 
   InterstitialAd? _interstitialAd;
   RewardedAd? _rewardedAd;
@@ -26,6 +29,14 @@ class AdService {
   bool get isPrivacyOptionsRequired => _privacyOptionsRequired;
   bool get isMinorProtected => _isMinorProtected;
   bool get nonPersonalizedAds => _nonPersonalizedAds || _isMinorProtected;
+
+  bool get _isTestEnvironment {
+    try {
+      return ServicesBinding.instance.runtimeType.toString().contains('Test');
+    } catch (_) {
+      return false;
+    }
+  }
 
   /// Builds a legally compliant [AdRequest] honoring CCPA/GDPR/KVKK non-personalized opt-out.
   AdRequest buildAdRequest() {
@@ -38,11 +49,14 @@ class AdService {
   Future<void> applyComplianceConfiguration({
     required bool isMinorProtected,
     required bool nonPersonalizedAdsOnly,
+    bool reloadAds = true,
   }) async {
     _isMinorProtected = isMinorProtected;
     _nonPersonalizedAds = isMinorProtected || nonPersonalizedAdsOnly;
 
-    if (!AdConfig.isMobileAdsSupported || !_initialized) return;
+    if (!AdConfig.isMobileAdsSupported || !_initialized || _isTestEnvironment) {
+      return;
+    }
     try {
       await MobileAds.instance.updateRequestConfiguration(
         RequestConfiguration(
@@ -59,7 +73,7 @@ class AdService {
       _interstitialAd = null;
       _rewardedAd?.dispose();
       _rewardedAd = null;
-      if (_initialized) {
+      if (reloadAds && _initialized) {
         _loadInterstitial();
         _loadRewarded();
       }
@@ -76,8 +90,14 @@ class AdService {
     _isMinorProtected = isMinorProtected;
     _nonPersonalizedAds = isMinorProtected || nonPersonalizedAdsOnly;
 
-    if (_initialized) return;
-    if (!AdConfig.isMobileAdsSupported) {
+    if (_initialized) {
+      await applyComplianceConfiguration(
+        isMinorProtected: _isMinorProtected,
+        nonPersonalizedAdsOnly: _nonPersonalizedAds,
+      );
+      return;
+    }
+    if (!AdConfig.isMobileAdsSupported || _isTestEnvironment) {
       _initialized = true;
       return;
     }
@@ -89,11 +109,12 @@ class AdService {
       // In production, strictly refuse to initialize ads unless UMP permits requesting ads
       if (canRequest || AdConfig.useTestAds) {
         await MobileAds.instance.initialize();
+        _initialized = true;
         await applyComplianceConfiguration(
           isMinorProtected: _isMinorProtected,
           nonPersonalizedAdsOnly: _nonPersonalizedAds,
+          reloadAds: false,
         );
-        _initialized = true;
         _loadInterstitial();
         _loadRewarded();
       }
@@ -103,46 +124,53 @@ class AdService {
   }
 
   Future<void> _gatherConsent() async {
-    final completer = Completer<void>();
+    final infoCompleter = Completer<bool>();
     try {
       final params = ConsentRequestParameters(
         tagForUnderAgeOfConsent: _isMinorProtected,
       );
       ConsentInformation.instance.requestConsentInfoUpdate(
         params,
-        () async {
-          try {
-            await ConsentForm.loadAndShowConsentFormIfRequired((formError) {
-              if (formError != null) {
-                debugPrint('UMP ConsentForm error: ${formError.message}');
-              }
-            });
-            final status = await ConsentInformation.instance
-                .getPrivacyOptionsRequirementStatus();
-            _privacyOptionsRequired =
-                status == PrivacyOptionsRequirementStatus.required;
-          } catch (e) {
-            debugPrint('UMP flow warning: $e');
-          } finally {
-            if (!completer.isCompleted) completer.complete();
-          }
+        () {
+          if (!infoCompleter.isCompleted) infoCompleter.complete(true);
         },
         (FormError error) {
           debugPrint('UMP consent info update error: ${error.message}');
-          if (!completer.isCompleted) completer.complete();
+          if (!infoCompleter.isCompleted) infoCompleter.complete(false);
         },
       );
     } catch (e) {
       debugPrint('UMP unavailable: $e');
-      if (!completer.isCompleted) completer.complete();
+      if (!infoCompleter.isCompleted) infoCompleter.complete(false);
     }
-    return completer.future.timeout(
-      const Duration(seconds: 4),
-      onTimeout: () {},
+
+    // Timeout only applies to the network info fetch — never cut off a user reading the UMP form!
+    final infoReady = await infoCompleter.future.timeout(
+      const Duration(seconds: 6),
+      onTimeout: () => false,
     );
+    if (!infoReady) return;
+
+    try {
+      final formCompleter = Completer<void>();
+      ConsentForm.loadAndShowConsentFormIfRequired((formError) {
+        if (formError != null) {
+          debugPrint('UMP ConsentForm error: ${formError.message}');
+        }
+        if (!formCompleter.isCompleted) formCompleter.complete();
+      });
+      await formCompleter.future;
+      final status = await ConsentInformation.instance
+          .getPrivacyOptionsRequirementStatus();
+      _privacyOptionsRequired =
+          status == PrivacyOptionsRequirementStatus.required;
+    } catch (e) {
+      debugPrint('UMP flow warning: $e');
+    }
   }
 
-  /// Opens the Google UMP Privacy Options form on Android/iOS (GDPR & US State Privacy).
+  /// Opens the Google UMP Privacy Options form on Android/iOS (GDPR & US State Privacy)
+  /// and immediately refreshes ad consent / SDK state afterwards.
   Future<bool> showPrivacyOptionsForm() async {
     if (!AdConfig.isMobileAdsSupported) return false;
     final completer = Completer<bool>();
@@ -157,40 +185,76 @@ class AdService {
       debugPrint('UMP privacy options unavailable: $e');
       if (!completer.isCompleted) completer.complete(false);
     }
-    return completer.future;
+    final ok = await completer.future;
+
+    // Refresh SDK & cached ads based on updated UMP consent state
+    try {
+      final canRequest = await ConsentInformation.instance.canRequestAds();
+      if (canRequest) {
+        if (!_initialized) {
+          await MobileAds.instance.initialize();
+          _initialized = true;
+        }
+        await applyComplianceConfiguration(
+          isMinorProtected: _isMinorProtected,
+          nonPersonalizedAdsOnly: _nonPersonalizedAds,
+        );
+      } else if (!AdConfig.useTestAds) {
+        _interstitialAd?.dispose();
+        _interstitialAd = null;
+        _rewardedAd?.dispose();
+        _rewardedAd = null;
+        _initialized = false;
+      }
+    } catch (e) {
+      debugPrint('UMP post-privacy refresh warning: $e');
+    }
+    return ok;
   }
 
   void _loadInterstitial() {
-    if (!AdConfig.isMobileAdsSupported) return;
+    if (!AdConfig.isMobileAdsSupported ||
+        !_initialized ||
+        _loadingInterstitial) {
+      return;
+    }
+    _loadingInterstitial = true;
     InterstitialAd.load(
       adUnitId: AdConfig.interstitialAdUnitId,
       request: buildAdRequest(),
       adLoadCallback: InterstitialAdLoadCallback(
         onAdLoaded: (ad) {
+          _loadingInterstitial = false;
+          _interstitialAd?.dispose();
           _interstitialAd = ad;
           ad.setImmersiveMode(true);
         },
         onAdFailedToLoad: (error) {
+          _loadingInterstitial = false;
           debugPrint('InterstitialAd failed to load: ${error.message}');
-          _interstitialAd = null;
         },
       ),
     );
   }
 
   void _loadRewarded() {
-    if (!AdConfig.isMobileAdsSupported) return;
+    if (!AdConfig.isMobileAdsSupported || !_initialized || _loadingRewarded) {
+      return;
+    }
+    _loadingRewarded = true;
     RewardedAd.load(
       adUnitId: AdConfig.rewardedAdUnitId,
       request: buildAdRequest(),
       rewardedAdLoadCallback: RewardedAdLoadCallback(
         onAdLoaded: (ad) {
+          _loadingRewarded = false;
+          _rewardedAd?.dispose();
           _rewardedAd = ad;
           ad.setImmersiveMode(true);
         },
         onAdFailedToLoad: (error) {
+          _loadingRewarded = false;
           debugPrint('RewardedAd failed to load: ${error.message}');
-          _rewardedAd = null;
         },
       ),
     );
@@ -209,37 +273,43 @@ class AdService {
       _lastInterstitialShownAt = now;
       return;
     }
+    if (!_initialized) return;
 
     final ad = _interstitialAd;
     if (ad == null) {
       _loadInterstitial();
       return;
     }
+    _interstitialAd = null;
 
     final completer = Completer<void>();
     ad.fullScreenContentCallback = FullScreenContentCallback(
       onAdDismissedFullScreenContent: (ad) {
         ad.dispose();
-        _interstitialAd = null;
         _loadInterstitial();
         if (!completer.isCompleted) completer.complete();
       },
       onAdFailedToShowFullScreenContent: (ad, error) {
         ad.dispose();
-        _interstitialAd = null;
         _loadInterstitial();
         if (!completer.isCompleted) completer.complete();
       },
     );
 
     _lastInterstitialShownAt = now;
-    await ad.show();
-    await completer.future;
+    try {
+      await ad.show();
+      await completer.future;
+    } catch (e) {
+      debugPrint('InterstitialAd show error: $e');
+      ad.dispose();
+      _loadInterstitial();
+    }
   }
 
   /// Plays an opt-in Rewarded Ad (live AdMob on Android/iOS, safe test preview on Web).
   Future<bool> showRewardedAd(BuildContext context) async {
-    if (AdConfig.isMobileAdsSupported && _rewardedAd != null) {
+    if (AdConfig.isMobileAdsSupported && _initialized && _rewardedAd != null) {
       final ad = _rewardedAd!;
       _rewardedAd = null;
       bool rewarded = false;
@@ -258,15 +328,22 @@ class AdService {
         },
       );
 
-      await ad.show(
-        onUserEarnedReward: (ad, reward) {
-          rewarded = true;
-        },
-      );
-      return completer.future;
+      try {
+        await ad.show(
+          onUserEarnedReward: (ad, reward) {
+            rewarded = true;
+          },
+        );
+        return await completer.future;
+      } catch (e) {
+        debugPrint('RewardedAd show error: $e');
+        ad.dispose();
+        _loadRewarded();
+        return false;
+      }
     }
 
-    if (AdConfig.isMobileAdsSupported) {
+    if (AdConfig.isMobileAdsSupported && _initialized) {
       _loadRewarded();
     }
 

@@ -567,8 +567,9 @@ class _NeuroWaveformPainter extends CustomPainter {
 
     final pillW = tp.width + 12;
     final pillH = tp.height + 6;
-    final midX = ((x0 + x1) / 2 - pillW / 2)
-        .clamp(leftLabelWidth + 2, leftLabelWidth + traceWidth - pillW - 2);
+    final minX = leftLabelWidth + 2;
+    final maxX = max(minX, leftLabelWidth + traceWidth - pillW - 2);
+    final midX = ((x0 + x1) / 2 - pillW / 2).clamp(minX, maxX);
     final pillRect = RRect.fromRectAndRadius(
       Rect.fromLTWH(midX, topY + 2, pillW, pillH),
       const Radius.circular(6),
@@ -911,7 +912,7 @@ class _NeuroWaveformPainter extends CustomPainter {
       case WaveformVisualType.epFlashErg:
         return ['ERG-OD', 'ERG-OS'];
       case WaveformVisualType.epSsepAveragingSnr:
-        return ['N=100', 'N=1600'];
+        return ['N=500', 'N=2000'];
       case WaveformVisualType.ionmTcMepTiva:
         return ['TIVA', 'SEVO 1%'];
       case WaveformVisualType.ionmPedicleTemg:
@@ -934,6 +935,8 @@ class _NeuroWaveformPainter extends CustomPainter {
         return ['CORTEX', 'C7-ROOT'];
       case WaveformVisualType.eegNeonatalTraceAlternant:
         return ['Fp1-C3', 'C3-O1', 'Fp2-C4', 'C4-O2'];
+      case WaveformVisualType.eegEyeBlink:
+        return ['Fp1-F3', 'Fp2-F4', 'C3-P3', 'P3-O1'];
       default:
         return ['Fp1-F3', 'F3-C3', 'C3-P3', 'P3-O1'];
     }

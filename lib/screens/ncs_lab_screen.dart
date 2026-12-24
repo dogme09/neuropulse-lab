@@ -287,6 +287,8 @@ class _NcsLabScreenState extends State<NcsLabScreen> {
     });
   }
 
+  bool _finishing = false;
+
   Future<void> _nextOrFinish() async {
     if (_index + 1 < _cases.length) {
       setState(() {
@@ -298,6 +300,8 @@ class _NcsLabScreenState extends State<NcsLabScreen> {
       return;
     }
 
+    if (_finishing) return;
+    _finishing = true;
     await widget.gameState.recordShiftResult(
       module: GameModuleId.emgNcs,
       totalQuestions: _cases.length,
@@ -359,7 +363,6 @@ class _NcsLabScreenState extends State<NcsLabScreen> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
                   l10n.tr('ncs_lab_case_progress', {
@@ -372,12 +375,18 @@ class _NcsLabScreenState extends State<NcsLabScreen> {
                     color: AppColors.textSecondary,
                   ),
                 ),
-                Text(
-                  isTr ? study.nerveNameTr : study.nerveNameEn,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.cyan,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    isTr ? study.nerveNameTr : study.nerveNameEn,
+                    textAlign: TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.cyan,
+                    ),
                   ),
                 ),
               ],

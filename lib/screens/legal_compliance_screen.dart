@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import '../services/ad_service.dart';
@@ -26,9 +27,11 @@ class _LegalOnboardingDialogState extends State<LegalOnboardingDialog> {
       isMinor: _isMinor,
       nonPersonalizedAds: _nonPersonalized,
     );
-    await AdService.instance.applyComplianceConfiguration(
-      isMinorProtected: widget.gameState.isMinorProtected,
-      nonPersonalizedAdsOnly: widget.gameState.nonPersonalizedAdsOnly,
+    unawaited(
+      AdService.instance.initialize(
+        isMinorProtected: widget.gameState.isMinorProtected,
+        nonPersonalizedAdsOnly: widget.gameState.nonPersonalizedAdsOnly,
+      ),
     );
     if (mounted) {
       Navigator.of(context).pop(true);

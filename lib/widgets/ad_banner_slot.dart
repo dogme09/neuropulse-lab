@@ -24,7 +24,7 @@ class _AdBannerSlotState extends State<AdBannerSlot> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_loadStarted) {
+    if (!_loadStarted && AdService.instance.isInitialized) {
       _loadStarted = true;
       _loadAdaptiveBanner();
     }
@@ -32,6 +32,7 @@ class _AdBannerSlotState extends State<AdBannerSlot> {
 
   Future<void> _loadAdaptiveBanner() async {
     if (!AdConfig.isMobileAdsSupported || !AdService.instance.isInitialized) {
+      _loadStarted = false;
       return;
     }
     try {
@@ -56,6 +57,7 @@ class _AdBannerSlotState extends State<AdBannerSlot> {
             }
           },
           onAdFailedToLoad: (ad, error) {
+            if (_bannerAd == ad) _bannerAd = null;
             ad.dispose();
             debugPrint('Adaptive BannerAd failed: ${error.message}');
           },
@@ -71,6 +73,7 @@ class _AdBannerSlotState extends State<AdBannerSlot> {
   @override
   void dispose() {
     _bannerAd?.dispose();
+    _bannerAd = null;
     super.dispose();
   }
 

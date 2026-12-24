@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../config/ad_config.dart';
 import '../l10n/app_localizations.dart';
 import '../services/ad_service.dart';
+import '../services/firebase_cloud_service.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
 import 'legal_compliance_screen.dart';
@@ -372,6 +373,9 @@ class SettingsScreen extends StatelessWidget {
             );
             if (ok == true) {
               await gameState.resetAllProgress();
+              if (FirebaseCloudService.instance.isSignedIn) {
+                await FirebaseCloudService.instance.deleteCloudUserData();
+              }
             }
           },
           style: OutlinedButton.styleFrom(

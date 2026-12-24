@@ -236,7 +236,11 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
     });
   }
 
+  bool _finishing = false;
+
   Future<void> _finishShift() async {
+    if (_finishing) return;
+    _finishing = true;
     final answeredCount = _answered ? _index + 1 : _index;
     final total = max(1, answeredCount);
     final shouldShowInterstitial = await widget.gameState.recordShiftResult(
@@ -493,50 +497,55 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
                           ),
                         )
                       else if (!_answered)
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            if (_eliminatedOptions.isEmpty)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Wrap(
+                            alignment: WrapAlignment.end,
+                            spacing: 4,
+                            runSpacing: 2,
+                            children: [
+                              if (_eliminatedOptions.isEmpty)
+                                TextButton.icon(
+                                  key: const Key('quiz_fifty_fifty_btn'),
+                                  onPressed: _useFiftyFifty,
+                                  icon: const Icon(Icons.filter_2_rounded,
+                                      size: 16, color: AppColors.cyan),
+                                  label: Text(
+                                    widget.gameState.fiftyFiftyCount > 0
+                                        ? '50:50 (${widget.gameState.fiftyFiftyCount})'
+                                        : (widget.gameState.clinicalCoins >=
+                                                GameState.costDirectFiftyFifty
+                                            ? '50:50 (${GameState.costDirectFiftyFifty})'
+                                            : l10n.tr('game_fifty_fifty_ad')),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.cyan,
+                                    ),
+                                  ),
+                                ),
                               TextButton.icon(
-                                key: const Key('quiz_fifty_fifty_btn'),
-                                onPressed: _useFiftyFifty,
-                                icon: const Icon(Icons.filter_2_rounded,
-                                    size: 16, color: AppColors.cyan),
+                                onPressed: _unlockHint,
+                                icon: Icon(
+                                  _freeHintsLeft > 0
+                                      ? Icons.lightbulb_outline
+                                      : Icons.play_circle_outline,
+                                  size: 16,
+                                  color: AppColors.amber,
+                                ),
                                 label: Text(
-                                  widget.gameState.fiftyFiftyCount > 0
-                                      ? '50:50 (${widget.gameState.fiftyFiftyCount})'
-                                      : (widget.gameState.clinicalCoins >=
-                                              GameState.costDirectFiftyFifty
-                                          ? '50:50 (${GameState.costDirectFiftyFifty})'
-                                          : l10n.tr('game_fifty_fifty_ad')),
+                                  _freeHintsLeft > 0
+                                      ? '${l10n.tr('game_hint_free')} ($_freeHintsLeft)'
+                                      : l10n.tr('game_hint_ad'),
                                   style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.cyan,
+                                    color: AppColors.amber,
                                   ),
                                 ),
                               ),
-                            TextButton.icon(
-                              onPressed: _unlockHint,
-                              icon: Icon(
-                                _freeHintsLeft > 0
-                                    ? Icons.lightbulb_outline
-                                    : Icons.play_circle_outline,
-                                size: 16,
-                                color: AppColors.amber,
-                              ),
-                              label: Text(
-                                _freeHintsLeft > 0
-                                    ? '${l10n.tr('game_hint_free')} ($_freeHintsLeft)'
-                                    : l10n.tr('game_hint_ad'),
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.amber,
-                                ),
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                     ],
                   ),

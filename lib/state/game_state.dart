@@ -283,11 +283,11 @@ class GameState extends ChangeNotifier {
       final card = _srsCards[q.id];
       if (card == null) {
         unseen++;
-      } else if (card.isDue(ts)) {
+      } else if (card.isDue(ts) || (card.lapses > 0 && card.reps == 0)) {
         overdue++;
       }
     }
-    return overdue + min(unseen, 12);
+    return min(12, overdue + unseen);
   }
 
   List<ClinicalQuestion> buildDueSrsDeck({int limit = 12, DateTime? now}) {
@@ -299,13 +299,15 @@ class GameState extends ChangeNotifier {
       final card = _srsCards[q.id];
       if (card == null) {
         unseen.add(q);
-      } else if (card.isDue(ts)) {
+      } else if (card.isDue(ts) || (card.lapses > 0 && card.reps == 0)) {
         overdue.add(q);
       } else {
         upcoming.add(q);
       }
     }
     overdue.sort((a, b) =>
+        _srsCards[a.id]!.dueEpochMs.compareTo(_srsCards[b.id]!.dueEpochMs));
+    upcoming.sort((a, b) =>
         _srsCards[a.id]!.dueEpochMs.compareTo(_srsCards[b.id]!.dueEpochMs));
     final deck = <ClinicalQuestion>[
       ...overdue,
@@ -317,11 +319,15 @@ class GameState extends ChangeNotifier {
 
   int activityCountForDate(DateTime date) => _activityLog[_dateIso(date)] ?? 0;
 
+  /// Calendar-date arithmetic (`DateTime(y, m, d - offset)`) avoids DST 23h/25h drift.
+  static DateTime _subtractCalendarDays(DateTime dt, int days) =>
+      DateTime(dt.year, dt.month, dt.day - days);
+
   int totalActiveDays({int days = 84, DateTime? now}) {
     final today = now ?? DateTime.now();
     int active = 0;
     for (int i = 0; i < days; i++) {
-      final key = _dateIso(today.subtract(Duration(days: i)));
+      final key = _dateIso(_subtractCalendarDays(today, i));
       if ((_activityLog[key] ?? 0) > 0) active++;
     }
     return active;
@@ -331,7 +337,7 @@ class GameState extends ChangeNotifier {
     final today = now ?? DateTime.now();
     int total = 0;
     for (int i = 0; i < days; i++) {
-      final key = _dateIso(today.subtract(Duration(days: i)));
+      final key = _dateIso(_subtractCalendarDays(today, i));
       total += _activityLog[key] ?? 0;
     }
     return total;
@@ -517,6 +523,7 @@ class GameState extends ChangeNotifier {
   }
 
   Future<void> claimSupplyDrop() async {
+    if (!canClaimSupplyDrop) return;
     _lastSupplyDropMs = DateTime.now().millisecondsSinceEpoch;
     _totalXp += 100;
     _clinicalCoins += 50;
@@ -576,6 +583,7 @@ class GameState extends ChangeNotifier {
     if (bonusXp <= 0) return;
     _totalXp += bonusXp;
     await _prefs?.setInt(_kXp, _totalXp);
+    await _recordDailyActivity(delta: 1);
     notifyListeners();
     onProgressChanged?.call();
   }
@@ -608,8 +616,8 @@ class GameState extends ChangeNotifier {
     if (module == GameModuleId.dailyChallenge) {
       final now = nowOverride ?? DateTime.now();
       final today = _todayIso(now);
-      final yesterday = _dateIso(now.subtract(const Duration(days: 1)));
-      final twoDaysAgo = _dateIso(now.subtract(const Duration(days: 2)));
+      final yesterday = _dateIso(_subtractCalendarDays(now, 1));
+      final twoDaysAgo = _dateIso(_subtractCalendarDays(now, 2));
       if (_lastDailyDate != today) {
         if (_lastDailyDate == yesterday) {
           _dailyStreak += 1;
@@ -629,16 +637,14 @@ class GameState extends ChangeNotifier {
       }
     }
 
-    final accuracyPct = totalQuestions == 0
+    final accuracyPct = totalQuestions <= 0
         ? 0
-        : ((correctAnswers / totalQuestions) * 100).round();
+        : ((correctAnswers / totalQuestions) * 100).round().clamp(0, 100);
 
     if (module != GameModuleId.examShift &&
         module != GameModuleId.dailyChallenge) {
       final prev = _moduleMastery[module.storageKey] ?? 0;
-      final blended = max(prev, ((prev * 0.35) + (accuracyPct * 0.65)).round())
-          .clamp(0, 100);
-      _moduleMastery[module.storageKey] = max(prev, max(accuracyPct, blended));
+      _moduleMastery[module.storageKey] = max(prev, accuracyPct).clamp(0, 100);
       await _prefs?.setInt(
         '$_kMasteryPrefix${module.storageKey}',
         _moduleMastery[module.storageKey]!,
@@ -859,7 +865,7 @@ class GameState extends ChangeNotifier {
     final cloudCorrect = readInt('casesCorrect', 0, cloudSolved);
     if (cloudSolved > _casesSolved) {
       _casesSolved = cloudSolved;
-      _casesCorrect = cloudCorrect;
+      _casesCorrect = max(_casesCorrect, cloudCorrect).clamp(0, _casesSolved);
     } else if (cloudSolved == _casesSolved) {
       _casesCorrect = max(_casesCorrect, cloudCorrect).clamp(0, _casesSolved);
     }
@@ -949,7 +955,9 @@ class GameState extends ChangeNotifier {
   }
 
   Future<bool> buyFiftyFiftyPack() async {
-    if (_clinicalCoins < costFiftyFiftyPack) return false;
+    if (_clinicalCoins < costFiftyFiftyPack || _fiftyFiftyCount >= 99) {
+      return false;
+    }
     _clinicalCoins -= costFiftyFiftyPack;
     _fiftyFiftyCount = min(99, _fiftyFiftyCount + 3);
     await _prefs?.setInt(_kCoins, _clinicalCoins);
@@ -1089,8 +1097,8 @@ class GameState extends ChangeNotifier {
     final key = _dateIso(ts);
     _activityLog[key] = (_activityLog[key] ?? 0) + max(1, delta);
 
-    // Prune entries older than 120 days to keep SharedPreferences compact
-    final cutoff = _dateIso(ts.subtract(const Duration(days: 120)));
+    // Prune entries older than 120 calendar days to keep SharedPreferences compact
+    final cutoff = _dateIso(_subtractCalendarDays(ts, 120));
     _activityLog.removeWhere((k, _) => k.compareTo(cutoff) < 0);
 
     await _prefs?.setString(_kActivityLog, json.encode(_activityLog));
@@ -1106,6 +1114,13 @@ class GameState extends ChangeNotifier {
     _dailyStreak = 0;
     _bestBlitzScore = 0;
     _lastDailyDate = null;
+    _lastSupplyDropMs = 0;
+    _shiftsSinceInterstitial = 0;
+    _questsDate = null;
+    _questShiftDone = false;
+    _questHighAccDone = false;
+    _questLabDone = false;
+    _questBonusClaimed = false;
     _mistakesClearedCount = 0;
     _clinicalCoins = 60;
     _streakFreezes = 0;
@@ -1133,6 +1148,12 @@ class GameState extends ChangeNotifier {
     await _prefs?.remove(_kDailyStreak);
     await _prefs?.remove(_kBestBlitzScore);
     await _prefs?.remove(_kLastDailyDate);
+    await _prefs?.remove(_kLastSupplyDrop);
+    await _prefs?.remove(_kQuestsDate);
+    await _prefs?.remove(_kQuestShiftDone);
+    await _prefs?.remove(_kQuestHighAccDone);
+    await _prefs?.remove(_kQuestLabDone);
+    await _prefs?.remove(_kQuestBonusClaimed);
     await _prefs?.remove(_kBadges);
     await _prefs?.remove(_kMistakes);
     await _prefs?.remove(_kMistakesCleared);

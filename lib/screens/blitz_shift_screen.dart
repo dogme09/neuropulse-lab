@@ -159,57 +159,65 @@ class _BlitzShiftScreenState extends State<BlitzShiftScreen> {
     });
   }
 
+  bool _overtimePromptOpen = false;
+
   Future<void> _onTimeUp() async {
-    if (_finished) return;
+    if (_finished || _overtimePromptOpen) return;
+    _timer?.cancel();
     if (!_overtimeUsed && mounted) {
-      final l10n = AppLocalizations.of(context);
-      final wantOvertime = await showDialog<bool>(
-        context: context,
-        barrierDismissible: false,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: AppColors.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: const BorderSide(color: AppColors.amber),
-          ),
-          title: Row(
-            children: [
-              const Icon(Icons.timer_off_outlined, color: AppColors.amber),
-              const SizedBox(width: 8),
-              Expanded(child: Text(l10n.tr('blitz_time_up_title'))),
+      _overtimePromptOpen = true;
+      try {
+        final l10n = AppLocalizations.of(context);
+        final wantOvertime = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: AppColors.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: const BorderSide(color: AppColors.amber),
+            ),
+            title: Row(
+              children: [
+                const Icon(Icons.timer_off_outlined, color: AppColors.amber),
+                const SizedBox(width: 8),
+                Expanded(child: Text(l10n.tr('blitz_time_up_title'))),
+              ],
+            ),
+            content: Text(
+              l10n.tr('blitz_time_up_desc'),
+              style:
+                  const TextStyle(color: AppColors.textSecondary, height: 1.45),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: Text(l10n.tr('blitz_finish_btn')),
+              ),
+              ElevatedButton.icon(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                icon: const Icon(Icons.play_circle_filled, size: 18),
+                label: Text(l10n.tr('blitz_overtime_btn')),
+              ),
             ],
           ),
-          content: Text(
-            l10n.tr('blitz_time_up_desc'),
-            style:
-                const TextStyle(color: AppColors.textSecondary, height: 1.45),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(l10n.tr('blitz_finish_btn')),
-            ),
-            ElevatedButton.icon(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              icon: const Icon(Icons.play_circle_filled, size: 18),
-              label: Text(l10n.tr('blitz_overtime_btn')),
-            ),
-          ],
-        ),
-      );
+        );
 
-      if (wantOvertime == true && mounted) {
-        final rewarded = await AdService.instance.showRewardedAd(context);
-        if (rewarded && mounted) {
-          setState(() {
-            _overtimeUsed = true;
-            _secondsLeft = 30;
-            _flashChoiceIdx = null;
-            _flashWasCorrect = null;
-          });
-          _startTimer();
-          return;
+        if (wantOvertime == true && mounted) {
+          final rewarded = await AdService.instance.showRewardedAd(context);
+          if (rewarded && mounted) {
+            setState(() {
+              _overtimeUsed = true;
+              _secondsLeft = 30;
+              _flashChoiceIdx = null;
+              _flashWasCorrect = null;
+            });
+            _startTimer();
+            return;
+          }
         }
+      } finally {
+        _overtimePromptOpen = false;
       }
     }
 
@@ -291,9 +299,12 @@ class _BlitzShiftScreenState extends State<BlitzShiftScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
           children: [
-            // Score & combo bar
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            // Score & combo bar (Wrap prevents overflow on 320-360px in TR/DE)
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
               children: [
                 Text(
                   '${l10n.tr('blitz_score_label')}: $_score',

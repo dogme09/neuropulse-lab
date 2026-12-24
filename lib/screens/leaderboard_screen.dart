@@ -18,6 +18,21 @@ class LeaderboardScreen extends StatefulWidget {
 class _LeaderboardScreenState extends State<LeaderboardScreen> {
   bool _byBlitz = false;
   bool _syncing = false;
+  Stream<List<LeaderboardEntry>>? _cachedStream;
+  bool? _cachedByBlitz;
+  String? _cachedUid;
+
+  Stream<List<LeaderboardEntry>> _getStream(FirebaseCloudService cloud) {
+    final uid = cloud.currentUser?.uid;
+    if (_cachedStream == null ||
+        _cachedByBlitz != _byBlitz ||
+        _cachedUid != uid) {
+      _cachedByBlitz = _byBlitz;
+      _cachedUid = uid;
+      _cachedStream = cloud.watchTopLeaderboard(byBlitz: _byBlitz);
+    }
+    return _cachedStream!;
+  }
 
   Future<void> _signIn() async {
     final ok =
@@ -113,7 +128,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   child: !cloud.isSignedIn
                       ? _buildSignInPrompt(l10n, cloud.isBusy)
                       : StreamBuilder<List<LeaderboardEntry>>(
-                          stream: cloud.watchTopLeaderboard(byBlitz: _byBlitz),
+                          stream: _getStream(cloud),
                           builder: (context, snapshot) {
                             if (snapshot.connectionState ==
                                 ConnectionState.waiting) {

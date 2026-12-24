@@ -87,6 +87,7 @@ class _EdfWorkstationScreenState extends State<EdfWorkstationScreen>
   ];
 
   late final AnimationController _controller;
+  final Stopwatch _elapsedWatch = Stopwatch();
 
   int _caseIdx = 0;
   EdfMontageMode _montage = EdfMontageMode.bipolar;
@@ -94,7 +95,6 @@ class _EdfWorkstationScreenState extends State<EdfWorkstationScreen>
   int _sensitivityUvMm = 7; // 5, 7, 10, 15 µV/mm
   bool _frozen = false;
   bool _showSpectrogram = true;
-  double _elapsedSec = 0.0;
   String? _feedbackKey;
   bool? _feedbackPositive;
 
@@ -104,21 +104,34 @@ class _EdfWorkstationScreenState extends State<EdfWorkstationScreen>
   @override
   void initState() {
     super.initState();
+    _elapsedWatch.start();
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 6),
     )..repeat();
-    _controller.addListener(() {
-      if (!_frozen) {
-        _elapsedSec += 0.016;
-      }
-    });
   }
 
   @override
   void dispose() {
+    _elapsedWatch.stop();
     _controller.dispose();
     super.dispose();
+  }
+
+  double get _elapsedSec => _elapsedWatch.elapsedMilliseconds / 1000.0;
+
+  void _toggleFreeze() {
+    SoundService.instance.playClick();
+    setState(() {
+      _frozen = !_frozen;
+      if (_frozen) {
+        _controller.stop(canceled: false);
+        _elapsedWatch.stop();
+      } else {
+        _elapsedWatch.start();
+        _controller.repeat();
+      }
+    });
   }
 
   _EdfRecordingCase get _activeCase => _cases[_caseIdx];
@@ -301,10 +314,7 @@ class _EdfWorkstationScreenState extends State<EdfWorkstationScreen>
                     // Freeze / Live button
                     GestureDetector(
                       key: const Key('edf_freeze_btn'),
-                      onTap: () {
-                        SoundService.instance.playClick();
-                        setState(() => _frozen = !_frozen);
-                      },
+                      onTap: _toggleFreeze,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 3),
@@ -420,7 +430,7 @@ class _EdfWorkstationScreenState extends State<EdfWorkstationScreen>
                 builder: (_, _) => CustomPaint(
                   size: const Size(double.infinity, 250),
                   painter: _EdfPolygraphPainter(
-                    phase: _frozen ? 0.35 : _controller.value,
+                    phase: _controller.value,
                     caseIndex: _caseIdx,
                     montage: _montage,
                     channelLabels: _channelLabels,
@@ -452,16 +462,20 @@ class _EdfWorkstationScreenState extends State<EdfWorkstationScreen>
                       const Icon(Icons.gradient_rounded,
                           size: 14, color: AppColors.cyan),
                       const SizedBox(width: 6),
-                      Text(
-                        l10n.tr('edf_tfr_title'),
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.cyan,
+                      Expanded(
+                        child: Text(
+                          l10n.tr('edf_tfr_title'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.cyan,
+                          ),
                         ),
                       ),
-                      const Spacer(),
+                      const SizedBox(width: 6),
                       const Text(
                         '0.5 – 32 Hz • dB',
                         style: TextStyle(
@@ -480,8 +494,9 @@ class _EdfWorkstationScreenState extends State<EdfWorkstationScreen>
                       animation: _controller,
                       builder: (_, _) => CustomPaint(
                         painter: _TfrSpectrogramPainter(
-                          phase: _frozen ? 0.35 : _controller.value,
+                          phase: _controller.value,
                           caseIndex: _caseIdx,
+                          timebaseMmSec: _timebaseMmSec,
                         ),
                       ),
                     ),
@@ -946,10 +961,12 @@ class _EdfPolygraphPainter extends CustomPainter {
 class _TfrSpectrogramPainter extends CustomPainter {
   final double phase;
   final int caseIndex;
+  final int timebaseMmSec;
 
   const _TfrSpectrogramPainter({
     required this.phase,
     required this.caseIndex,
+    this.timebaseMmSec = 30,
   });
 
   Color _infernoColor(double v) {
@@ -975,10 +992,11 @@ class _TfrSpectrogramPainter extends CustomPainter {
     const leftPad = 28.0;
     final w = (size.width - leftPad) / cols;
     final h = size.height / rows;
+    final secondsVisible = 4.0 * (30.0 / timebaseMmSec);
     final paint = Paint();
 
     for (int col = 0; col < cols; col++) {
-      final t = phase * 6.0 + (col / cols) * 4.0;
+      final t = phase * 6.0 + (col / cols) * secondsVisible;
       for (int row = 0; row < rows; row++) {
         // row 0 = 32 Hz (top), row rows-1 = 0.5 Hz (bottom)
         final freq = 32.0 - (row / (rows - 1)) * 31.5;
@@ -1042,5 +1060,7 @@ class _TfrSpectrogramPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _TfrSpectrogramPainter old) =>
-      old.phase != phase || old.caseIndex != caseIndex;
+      old.phase != phase ||
+      old.caseIndex != caseIndex ||
+      old.timebaseMmSec != timebaseMmSec;
 }

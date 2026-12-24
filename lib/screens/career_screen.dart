@@ -881,11 +881,10 @@ class _StudyActivityHeatmapCard extends StatelessWidget {
     final activeDays = gameState.totalActiveDays(days: 84, now: today);
     final totalCount = gameState.totalActivities(days: 84, now: today);
 
-    // 12 columns (weeks) x 7 rows (days) ending at today
+    // 12 columns (weeks) x 7 rows (days) ending at today (DST-safe calendar arithmetic)
     const weeks = 12;
     const daysPerWeek = 7;
     const totalDays = weeks * daysPerWeek;
-    final start = today.subtract(const Duration(days: totalDays - 1));
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -945,9 +944,11 @@ class _StudyActivityHeatmapCard extends StatelessWidget {
                   return Column(
                     children: List.generate(daysPerWeek, (d) {
                       final dayIndex = w * daysPerWeek + d;
-                      final date = start.add(Duration(days: dayIndex));
+                      final daysAgo = (totalDays - 1) - dayIndex;
+                      final date =
+                          DateTime(today.year, today.month, today.day - daysAgo);
                       final count = gameState.activityCountForDate(date);
-                      final isToday = dayIndex == totalDays - 1;
+                      final isToday = daysAgo == 0;
                       return Container(
                         width: cellSize,
                         height: cellSize,
@@ -974,7 +975,11 @@ class _StudyActivityHeatmapCard extends StatelessWidget {
             },
           ),
           const SizedBox(height: 10),
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
             children: [
               Text(
                 l10n.tr('heatmap_srs_stat', {
@@ -986,28 +991,32 @@ class _StudyActivityHeatmapCard extends StatelessWidget {
                   color: AppColors.textSecondary,
                 ),
               ),
-              const Spacer(),
-              Text(
-                l10n.tr('heatmap_less'),
-                style: const TextStyle(
-                    fontSize: 10, color: AppColors.textSecondary),
-              ),
-              const SizedBox(width: 4),
-              for (final lvl in [0, 1, 4, 7, 12])
-                Container(
-                  width: 10,
-                  height: 10,
-                  margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                  decoration: BoxDecoration(
-                    color: _cellColor(lvl),
-                    borderRadius: BorderRadius.circular(2.5),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    l10n.tr('heatmap_less'),
+                    style: const TextStyle(
+                        fontSize: 10, color: AppColors.textSecondary),
                   ),
-                ),
-              const SizedBox(width: 4),
-              Text(
-                l10n.tr('heatmap_more'),
-                style: const TextStyle(
-                    fontSize: 10, color: AppColors.textSecondary),
+                  const SizedBox(width: 4),
+                  for (final lvl in [0, 1, 4, 7, 12])
+                    Container(
+                      width: 10,
+                      height: 10,
+                      margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                      decoration: BoxDecoration(
+                        color: _cellColor(lvl),
+                        borderRadius: BorderRadius.circular(2.5),
+                      ),
+                    ),
+                  const SizedBox(width: 4),
+                  Text(
+                    l10n.tr('heatmap_more'),
+                    style: const TextStyle(
+                        fontSize: 10, color: AppColors.textSecondary),
+                  ),
+                ],
               ),
             ],
           ),

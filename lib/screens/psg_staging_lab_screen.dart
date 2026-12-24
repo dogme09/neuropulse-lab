@@ -196,6 +196,8 @@ class _PsgStagingLabScreenState extends State<PsgStagingLabScreen>
     });
   }
 
+  bool _finishing = false;
+
   Future<void> _next() async {
     if (_index + 1 < PsgSleepStudyData.overnightEpochs.length) {
       setState(() {
@@ -207,6 +209,8 @@ class _PsgStagingLabScreenState extends State<PsgStagingLabScreen>
       return;
     }
 
+    if (_finishing) return;
+    _finishing = true;
     final total = PsgSleepStudyData.overnightEpochs.length;
     final showInterstitial = await widget.gameState.recordShiftResult(
       module: GameModuleId.psgSafety,
@@ -281,16 +285,20 @@ class _PsgStagingLabScreenState extends State<PsgStagingLabScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        l10n.tr('psg_lab_hypnogram_title'),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.teal,
+                      Expanded(
+                        child: Text(
+                          l10n.tr('psg_lab_hypnogram_title'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.teal,
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Text(
                         '${l10n.tr('psg_lab_epoch_time', {'time': _current.clockTime})} • 30s',
                         style: const TextStyle(
@@ -310,8 +318,9 @@ class _PsgStagingLabScreenState extends State<PsgStagingLabScreen>
                       painter: _HypnogramPainter(
                         totalEpochs: total,
                         currentIndex: _index,
-                        scoredStages: _scoredStages,
-                        scoredCorrect: _scoredCorrect,
+                        scoredStages:
+                            List<PsgSleepStage>.unmodifiable(_scoredStages),
+                        scoredCorrect: List<bool>.unmodifiable(_scoredCorrect),
                       ),
                     ),
                   ),
@@ -485,7 +494,7 @@ class _PsgStagingLabScreenState extends State<PsgStagingLabScreen>
                     Text(
                       _selectedStage == _current.stage
                           ? l10n.tr('game_correct')
-                          : '${l10n.tr('game_incorrect')} (${_current.stage.code})',
+                          : '${l10n.tr('game_wrong')} (${_current.stage.code})',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,

@@ -496,7 +496,11 @@ class _PatientWorkupScreenState extends State<_PatientWorkupScreen> {
     });
   }
 
+  bool _advancing = false;
+  bool _loadingAd = false;
+
   Future<void> _advance() async {
+    if (_advancing) return;
     if (_stageIdx + 1 < widget.caseDef.stages.length) {
       SoundService.instance.playClick();
       setState(() {
@@ -507,6 +511,7 @@ class _PatientWorkupScreenState extends State<_PatientWorkupScreen> {
       return;
     }
 
+    _advancing = true;
     final stars = _starsEarned;
     _earnedXp = stars * 45;
     _earnedCoins = stars * 15 + 10;
@@ -523,13 +528,20 @@ class _PatientWorkupScreenState extends State<_PatientWorkupScreen> {
   }
 
   Future<void> _doubleRewardWithAd() async {
-    if (_doubledReward) return;
-    final earned = await AdService.instance.showRewardedAd(context);
-    if (earned && mounted) {
-      await widget.gameState.addBonusXp(_earnedXp);
-      await widget.gameState.grantCoinChestFromAd();
-      SoundService.instance.playCoin();
-      setState(() => _doubledReward = true);
+    if (_doubledReward || _loadingAd) return;
+    _loadingAd = true;
+    try {
+      final earned = await AdService.instance.showRewardedAd(context);
+      if (earned && mounted) {
+        await widget.gameState.addBonusXp(_earnedXp);
+        await widget.gameState.grantCoinChestFromAd();
+        SoundService.instance.playCoin();
+        if (mounted) {
+          setState(() => _doubledReward = true);
+        }
+      }
+    } finally {
+      _loadingAd = false;
     }
   }
 

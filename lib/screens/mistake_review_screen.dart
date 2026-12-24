@@ -410,7 +410,7 @@ class _MistakeReviewScreenState extends State<MistakeReviewScreen> {
                     Text(
                       isCorrect
                           ? l10n.tr('mistakes_cleared_case')
-                          : l10n.tr('game_incorrect'),
+                          : l10n.tr('game_wrong'),
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
                         color: isCorrect

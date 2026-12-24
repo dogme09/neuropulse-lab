@@ -29,6 +29,7 @@ class SoundService {
 
   bool _enabled = true;
   final List<AudioPlayer> _pool = [];
+  Future<void>? _poolInitFuture;
   int _nextIdx = 0;
 
   /// Exposed for unit/widget tests to verify real audio cues trigger cleanly.
@@ -38,6 +39,13 @@ class SoundService {
 
   void setEnabled(bool value) {
     _enabled = value;
+    if (!value) {
+      for (final p in _pool) {
+        try {
+          p.stop();
+        } catch (_) {}
+      }
+    }
   }
 
   bool get _isTestEnvironment {
@@ -48,6 +56,30 @@ class SoundService {
     }
   }
 
+  Future<void> _ensurePoolInitialized() {
+    if (_pool.isNotEmpty) return Future.value();
+    return _poolInitFuture ??= () async {
+      final created = <AudioPlayer>[];
+      try {
+        for (int i = 0; i < 3; i++) {
+          final p = AudioPlayer();
+          await p.setReleaseMode(ReleaseMode.stop);
+          created.add(p);
+        }
+        _pool.addAll(created);
+      } catch (_) {
+        for (final p in created) {
+          try {
+            await p.dispose();
+          } catch (_) {}
+        }
+        rethrow;
+      } finally {
+        _poolInitFuture = null;
+      }
+    }();
+  }
+
   /// Plays a real bundled CC0 audio file if sound effects are enabled.
   Future<void> play(SoundCue cue) async {
     if (!_enabled) return;
@@ -55,13 +87,8 @@ class SoundService {
     if (_isTestEnvironment) return;
 
     try {
-      if (_pool.isEmpty) {
-        for (int i = 0; i < 2; i++) {
-          final p = AudioPlayer();
-          await p.setReleaseMode(ReleaseMode.stop);
-          _pool.add(p);
-        }
-      }
+      await _ensurePoolInitialized();
+      if (_pool.isEmpty || !_enabled) return;
       final player = _pool[_nextIdx % _pool.length];
       _nextIdx++;
       await player.stop();
@@ -87,11 +114,13 @@ class SoundService {
   void playAlarm() => play(SoundCue.alarm);
 
   Future<void> dispose() async {
-    for (final p in _pool) {
+    final snapshot = List<AudioPlayer>.of(_pool);
+    _pool.clear();
+    _poolInitFuture = null;
+    for (final p in snapshot) {
       try {
         await p.dispose();
       } catch (_) {}
     }
-    _pool.clear();
   }
 }

@@ -11,6 +11,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final gameState = GameState();
   await gameState.init();
+  FirebaseCloudService.instance.attachGameState(gameState);
   await FirebaseCloudService.instance.initialize();
   gameState.onProgressChanged = () {
     if (FirebaseCloudService.instance.isSignedIn) {
@@ -20,10 +21,12 @@ Future<void> main() async {
   if (FirebaseCloudService.instance.isSignedIn) {
     unawaited(FirebaseCloudService.instance.pullCloudProgress(gameState));
   }
-  await AdService.instance.initialize(
-    isMinorProtected: gameState.isMinorProtected,
-    nonPersonalizedAdsOnly: gameState.nonPersonalizedAdsOnly,
-  );
+  if (gameState.legalAccepted) {
+    await AdService.instance.initialize(
+      isMinorProtected: gameState.isMinorProtected,
+      nonPersonalizedAdsOnly: gameState.nonPersonalizedAdsOnly,
+    );
+  }
   runApp(NeuroPulseApp(gameState: gameState));
 }
 

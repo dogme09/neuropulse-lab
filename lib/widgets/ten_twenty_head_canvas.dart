@@ -30,7 +30,9 @@ class TenTwentyHeadMap extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final side = min(constraints.maxWidth, constraints.maxHeight);
-        final mapSize = side.clamp(240.0, 370.0);
+        final safeMax = side.isFinite && side > 0 ? min(side, 370.0) : 240.0;
+        final safeMin = min(240.0, safeMax);
+        final mapSize = side.clamp(safeMin, safeMax);
 
         return Center(
           child: SizedBox(

@@ -120,6 +120,8 @@ class _MontageLabScreenState extends State<MontageLabScreen>
     });
   }
 
+  bool _finishing = false;
+
   Future<void> _nextOrFinish() async {
     if (_roundIndex + 1 < _rounds.length) {
       setState(() {
@@ -130,6 +132,8 @@ class _MontageLabScreenState extends State<MontageLabScreen>
       return;
     }
 
+    if (_finishing) return;
+    _finishing = true;
     await widget.gameState.recordShiftResult(
       module: GameModuleId.eegLab,
       totalQuestions: _rounds.length,
@@ -137,6 +141,7 @@ class _MontageLabScreenState extends State<MontageLabScreen>
       earnedXp: _xpEarned,
       sessionBestStreak: _bestStreak,
     );
+    await widget.gameState.markLabSessionCompleted();
 
     if (!mounted) return;
     Navigator.of(context).pushReplacement(

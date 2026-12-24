@@ -162,7 +162,11 @@ class _TenTwentyGameScreenState extends State<TenTwentyGameScreen> {
     });
   }
 
+  bool _finishing = false;
+
   Future<void> _finishShift() async {
+    if (_finishing) return;
+    _finishing = true;
     final answeredCount = _answered ? _index + 1 : _index;
     final total = max(1, answeredCount);
     final shouldShowInterstitial = await widget.gameState.recordShiftResult(

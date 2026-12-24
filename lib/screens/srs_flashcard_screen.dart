@@ -27,6 +27,7 @@ class _SrsFlashcardScreenState extends State<SrsFlashcardScreen> {
   int _againRequeues = 0;
   bool _revealed = false;
   bool _finished = false;
+  bool _isRating = false;
 
   @override
   void initState() {
@@ -42,6 +43,7 @@ class _SrsFlashcardScreenState extends State<SrsFlashcardScreen> {
     _againRequeues = 0;
     _revealed = false;
     _finished = _queue.isEmpty;
+    _isRating = false;
   }
 
   ClinicalQuestion get _current => _queue.first;
@@ -78,47 +80,55 @@ class _SrsFlashcardScreenState extends State<SrsFlashcardScreen> {
   }
 
   Future<void> _rate(SrsRating rating) async {
+    if (_isRating || _finished || _queue.isEmpty) return;
+    _isRating = true;
     final card = _current;
-    await widget.gameState.recordSrsReview(cardId: card.id, rating: rating);
+    try {
+      await widget.gameState.recordSrsReview(cardId: card.id, rating: rating);
 
-    switch (rating) {
-      case SrsRating.again:
-        SoundService.instance.playWrong();
-        if (widget.gameState.hapticsEnabled) HapticFeedback.heavyImpact();
-        break;
-      case SrsRating.hard:
-        SoundService.instance.playClick();
-        if (widget.gameState.hapticsEnabled) HapticFeedback.lightImpact();
-        break;
-      case SrsRating.good:
-        SoundService.instance.playCorrect();
-        if (widget.gameState.hapticsEnabled) HapticFeedback.lightImpact();
-        break;
-      case SrsRating.easy:
-        SoundService.instance.playCorrect(fever: true);
-        if (widget.gameState.hapticsEnabled) HapticFeedback.mediumImpact();
-        break;
+      switch (rating) {
+        case SrsRating.again:
+          SoundService.instance.playWrong();
+          if (widget.gameState.hapticsEnabled) HapticFeedback.heavyImpact();
+          break;
+        case SrsRating.hard:
+          SoundService.instance.playClick();
+          if (widget.gameState.hapticsEnabled) HapticFeedback.lightImpact();
+          break;
+        case SrsRating.good:
+          SoundService.instance.playCorrect();
+          if (widget.gameState.hapticsEnabled) HapticFeedback.lightImpact();
+          break;
+        case SrsRating.easy:
+          SoundService.instance.playCorrect(fever: true);
+          if (widget.gameState.hapticsEnabled) HapticFeedback.mediumImpact();
+          break;
+      }
+
+      if (!mounted) return;
+      setState(() {
+        if (_queue.isNotEmpty) {
+          _queue.removeAt(0);
+        }
+        if (rating == SrsRating.again) {
+          // Anki-style in-session relearning step: re-insert card back into queue
+          _againRequeues++;
+          final insertIdx = _queue.length >= 2 ? 2 : _queue.length;
+          _queue.insert(insertIdx, card);
+        } else {
+          _completedCount++;
+          _sessionXp += 15;
+          _sessionCoins += 5;
+        }
+        _revealed = false;
+        if (_queue.isEmpty) {
+          _finished = true;
+          SoundService.instance.playVictory();
+        }
+      });
+    } finally {
+      _isRating = false;
     }
-
-    if (!mounted) return;
-    setState(() {
-      _queue.removeAt(0);
-      if (rating == SrsRating.again) {
-        // Anki-style in-session relearning step: re-insert card back into queue
-        _againRequeues++;
-        final insertIdx = _queue.length >= 2 ? 2 : _queue.length;
-        _queue.insert(insertIdx, card);
-      } else {
-        _completedCount++;
-        _sessionXp += 15;
-        _sessionCoins += 5;
-      }
-      _revealed = false;
-      if (_queue.isEmpty) {
-        _finished = true;
-        SoundService.instance.playVictory();
-      }
-    });
   }
 
   @override

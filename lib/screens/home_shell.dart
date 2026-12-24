@@ -217,167 +217,182 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final currentLang = SupportedLanguage.fromCode(widget.gameState.languageCode);
+    return ListenableBuilder(
+      listenable: widget.gameState,
+      builder: (context, _) {
+        final currentLang =
+            SupportedLanguage.fromCode(widget.gameState.languageCode);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Image.asset(
-                'assets/icon/app_icon.png',
-                width: 28,
-                height: 28,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Text(l10n.tr('app_name')),
-          ],
-        ),
-        actions: [
-          // NP Coins pill (tap to open Lab Supply Shop)
-          GestureDetector(
-            key: const Key('home_coins_pill'),
-            onTap: () => LabShopSheet.open(context, widget.gameState),
-            child: Container(
-              margin: const EdgeInsets.symmetric(vertical: 10),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.gold.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: AppColors.gold.withValues(alpha: 0.55),
+        return Scaffold(
+          appBar: AppBar(
+            title: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.asset(
+                    'assets/icon/app_icon.png',
+                    width: 28,
+                    height: 28,
+                  ),
                 ),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.monetization_on_rounded,
-                      color: AppColors.gold, size: 15),
-                  const SizedBox(width: 3),
-                  Text(
-                    '${widget.gameState.clinicalCoins}',
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 12,
-                      fontWeight: FontWeight.w900,
-                      color: AppColors.gold,
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    l10n.tr('app_name'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              // NP Coins pill (tap to open Lab Supply Shop)
+              GestureDetector(
+                key: const Key('home_coins_pill'),
+                onTap: () => LabShopSheet.open(context, widget.gameState),
+                child: Container(
+                  margin: const EdgeInsets.symmetric(vertical: 10),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.gold.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: AppColors.gold.withValues(alpha: 0.55),
                     ),
                   ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          // Hearts pill (tap to refill via Rewarded Ad when < 5)
-          GestureDetector(
-            onTap: widget.gameState.hearts < GameState.maxHearts
-                ? _refillHeartsWithAd
-                : null,
-            child: Container(
-              margin: const EdgeInsets.symmetric(vertical: 10),
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: widget.gameState.hearts < GameState.maxHearts
-                      ? AppColors.amber.withValues(alpha: 0.7)
-                      : AppColors.border,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.monetization_on_rounded,
+                          color: AppColors.gold, size: 15),
+                      const SizedBox(width: 3),
+                      Text(
+                        '${widget.gameState.clinicalCoins}',
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.gold,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              child: Row(
-                children: [
-                  const Icon(Icons.favorite, color: AppColors.coral, size: 15),
-                  const SizedBox(width: 4),
-                  Text(
-                    '${widget.gameState.hearts}/${GameState.maxHearts}',
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
+              const SizedBox(width: 6),
+              // Hearts pill (tap to refill via Rewarded Ad when < 5)
+              GestureDetector(
+                onTap: widget.gameState.hearts < GameState.maxHearts
+                    ? _refillHeartsWithAd
+                    : null,
+                child: Container(
+                  margin: const EdgeInsets.symmetric(vertical: 10),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: widget.gameState.hearts < GameState.maxHearts
+                          ? AppColors.amber.withValues(alpha: 0.7)
+                          : AppColors.border,
                     ),
                   ),
-                  if (widget.gameState.hearts < GameState.maxHearts) ...[
-                    const SizedBox(width: 4),
-                    const Icon(Icons.play_circle_fill,
-                        color: AppColors.amber, size: 14),
-                  ],
-                ],
+                  child: Row(
+                    children: [
+                      const Icon(Icons.favorite,
+                          color: AppColors.coral, size: 15),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${widget.gameState.hearts}/${GameState.maxHearts}',
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      if (widget.gameState.hearts < GameState.maxHearts) ...[
+                        const SizedBox(width: 4),
+                        const Icon(Icons.play_circle_fill,
+                            color: AppColors.amber, size: 14),
+                      ],
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          // Quick EN / TR / DE language toggle button
-          Padding(
-            padding: const EdgeInsets.only(right: 10),
-            child: InkWell(
-              onTap: _toggleQuickLanguage,
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                decoration: BoxDecoration(
-                  color: AppColors.teal.withValues(alpha: 0.14),
+              const SizedBox(width: 6),
+              // Quick EN / TR / DE language toggle button
+              Padding(
+                padding: const EdgeInsets.only(right: 10),
+                child: InkWell(
+                  onTap: _toggleQuickLanguage,
                   borderRadius: BorderRadius.circular(10),
-                  border:
-                      Border.all(color: AppColors.teal.withValues(alpha: 0.45)),
-                ),
-                child: Text(
-                  currentLang.flagLabel,
-                  style: const TextStyle(
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12,
-                    color: AppColors.teal,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: AppColors.teal.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                          color: AppColors.teal.withValues(alpha: 0.45)),
+                    ),
+                    child: Text(
+                      currentLang.flagLabel,
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
+                        color: AppColors.teal,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-          ),
-        ],
-      ),
-      body: IndexedStack(
-        index: _tabIndex,
-        children: [
-          _buildLabHub(l10n),
-          const AtlasScreen(),
-          CareerScreen(gameState: widget.gameState),
-          SettingsScreen(gameState: widget.gameState),
-        ],
-      ),
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const AdBannerSlot(),
-          NavigationBar(
-            selectedIndex: _tabIndex,
-            onDestinationSelected: (i) => setState(() => _tabIndex = i),
-            destinations: [
-              NavigationDestination(
-                icon: const Icon(Icons.biotech_outlined),
-                selectedIcon: const Icon(Icons.biotech),
-                label: l10n.tr('nav_home'),
-              ),
-              NavigationDestination(
-                icon: const Icon(Icons.menu_book_outlined),
-                selectedIcon: const Icon(Icons.menu_book),
-                label: l10n.tr('nav_atlas'),
-              ),
-              NavigationDestination(
-                icon: const Icon(Icons.workspace_premium_outlined),
-                selectedIcon: const Icon(Icons.workspace_premium),
-                label: l10n.tr('nav_profile'),
-              ),
-              NavigationDestination(
-                icon: const Icon(Icons.settings_outlined),
-                selectedIcon: const Icon(Icons.settings),
-                label: l10n.tr('nav_settings'),
               ),
             ],
           ),
-        ],
-      ),
+          body: IndexedStack(
+            index: _tabIndex,
+            children: [
+              _buildLabHub(l10n),
+              const AtlasScreen(),
+              CareerScreen(gameState: widget.gameState),
+              SettingsScreen(gameState: widget.gameState),
+            ],
+          ),
+          bottomNavigationBar: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const AdBannerSlot(),
+              NavigationBar(
+                selectedIndex: _tabIndex,
+                onDestinationSelected: (i) => setState(() => _tabIndex = i),
+                destinations: [
+                  NavigationDestination(
+                    icon: const Icon(Icons.biotech_outlined),
+                    selectedIcon: const Icon(Icons.biotech),
+                    label: l10n.tr('nav_home'),
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.menu_book_outlined),
+                    selectedIcon: const Icon(Icons.menu_book),
+                    label: l10n.tr('nav_atlas'),
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.workspace_premium_outlined),
+                    selectedIcon: const Icon(Icons.workspace_premium),
+                    label: l10n.tr('nav_profile'),
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.settings_outlined),
+                    selectedIcon: const Icon(Icons.settings),
+                    label: l10n.tr('nav_settings'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -1496,12 +1511,14 @@ class _DailyQuestsCard extends StatelessWidget {
                 const Icon(Icons.verified,
                     size: 16, color: AppColors.phosphorGreen),
                 const SizedBox(width: 6),
-                Text(
-                  l10n.tr('quests_all_claimed'),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.phosphorGreen,
+                Expanded(
+                  child: Text(
+                    l10n.tr('quests_all_claimed'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.phosphorGreen,
+                    ),
                   ),
                 ),
               ],

@@ -277,7 +277,11 @@ class _IonmAlarmLabScreenState extends State<IonmAlarmLabScreen>
     }
   }
 
+  bool _finishing = false;
+
   Future<void> _finishLab() async {
+    if (_finishing) return;
+    _finishing = true;
     await widget.gameState.markLabSessionCompleted();
     final accuracyPct = ((_correct / _scenarios.length) * 100).round();
     if (accuracyPct >= 80) {
