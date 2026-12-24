@@ -21,6 +21,7 @@ import 'mistake_review_screen.dart';
 import 'montage_lab_screen.dart';
 import 'ncs_lab_screen.dart';
 import 'patient_case_sim_screen.dart';
+import 'pro_store_sheet.dart';
 import 'psg_staging_lab_screen.dart';
 import 'settings_screen.dart';
 import 'srs_flashcard_screen.dart';
@@ -281,9 +282,10 @@ class _HomeShellState extends State<HomeShell> {
                 ),
               ),
               const SizedBox(width: 6),
-              // Hearts pill (tap to refill via Rewarded Ad when < 5)
+              // Hearts pill (Unlimited ∞ for Pro, or tap to refill via Rewarded Ad when < 5)
               GestureDetector(
-                onTap: widget.gameState.hearts < GameState.maxHearts
+                onTap: !widget.gameState.hasUnlimitedHearts &&
+                        widget.gameState.hearts < GameState.maxHearts
                     ? _refillHeartsWithAd
                     : null,
                 child: Container(
@@ -294,25 +296,38 @@ class _HomeShellState extends State<HomeShell> {
                     color: AppColors.surface,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: widget.gameState.hearts < GameState.maxHearts
-                          ? AppColors.amber.withValues(alpha: 0.7)
-                          : AppColors.border,
+                      color: widget.gameState.hasUnlimitedHearts
+                          ? AppColors.gold.withValues(alpha: 0.75)
+                          : widget.gameState.hearts < GameState.maxHearts
+                              ? AppColors.amber.withValues(alpha: 0.7)
+                              : AppColors.border,
                     ),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.favorite,
-                          color: AppColors.coral, size: 15),
+                      Icon(
+                        Icons.favorite,
+                        color: widget.gameState.hasUnlimitedHearts
+                            ? AppColors.gold
+                            : AppColors.coral,
+                        size: 15,
+                      ),
                       const SizedBox(width: 4),
                       Text(
-                        '${widget.gameState.hearts}/${GameState.maxHearts}',
-                        style: const TextStyle(
+                        widget.gameState.hasUnlimitedHearts
+                            ? '∞'
+                            : '${widget.gameState.hearts}/${GameState.maxHearts}',
+                        style: TextStyle(
                           fontFamily: 'monospace',
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
+                          color: widget.gameState.hasUnlimitedHearts
+                              ? AppColors.gold
+                              : null,
                         ),
                       ),
-                      if (widget.gameState.hearts < GameState.maxHearts) ...[
+                      if (!widget.gameState.hasUnlimitedHearts &&
+                          widget.gameState.hearts < GameState.maxHearts) ...[
                         const SizedBox(width: 4),
                         const Icon(Icons.play_circle_fill,
                             color: AppColors.amber, size: 14),
@@ -585,6 +600,40 @@ class _HomeShellState extends State<HomeShell> {
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,
                               color: AppColors.teal,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  InkWell(
+                    key: const Key('home_pro_pill'),
+                    onTap: () => ProStoreSheet.open(context, widget.gameState),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: AppColors.gold.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: AppColors.gold.withValues(alpha: 0.7),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.workspace_premium_rounded,
+                              size: 12, color: AppColors.gold),
+                          const SizedBox(width: 4),
+                          Text(
+                            widget.gameState.isProSubscriber
+                                ? 'PRO VIP'
+                                : l10n.tr('iap_home_pill'),
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.gold,
                             ),
                           ),
                         ],

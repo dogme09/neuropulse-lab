@@ -26,6 +26,9 @@ jobs:
           cache: true
 
       - name: Install dependencies & build Flutter Web
+        env:
+          ADMOB_PUBLISHER_ID: ${{ secrets.ADMOB_PUBLISHER_ID }}
+          APP_ADS_EXTRA_LINES: ${{ secrets.APP_ADS_EXTRA_LINES }}
         run: |
           flutter pub get
           flutter build web --release --base-href /neuropulse-lab/
@@ -33,6 +36,16 @@ jobs:
           cp docs/kvkk.html build/web/kvkk.html
           cp docs/terms-of-use.html build/web/terms-of-use.html
           cp docs/app-ads.txt.example build/web/app-ads.txt.example
+          if [ -n "$ADMOB_PUBLISHER_ID" ]; then
+            printf "google.com, %s, DIRECT, f08c47fec0942fa0\n" "$ADMOB_PUBLISHER_ID" > build/web/app-ads.txt
+            if [ -n "$APP_ADS_EXTRA_LINES" ]; then
+              printf "%s\n" "$APP_ADS_EXTRA_LINES" >> build/web/app-ads.txt
+            fi
+            echo "Published live verified app-ads.txt from ADMOB_PUBLISHER_ID secret."
+          else
+            cp docs/app-ads.txt build/web/app-ads.txt
+            echo "Published template app-ads.txt (set ADMOB_PUBLISHER_ID secret to activate live verification)."
+          fi
           touch build/web/.nojekyll
 
       - uses: actions/configure-pages@v5

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/clinical_models.dart';
+import '../services/ad_service.dart';
 import '../services/sound_service.dart';
 
 /// Anki / FSRS-inspired recall rating scale for clinical active-recall flashcards.
@@ -156,6 +157,10 @@ class GameState extends ChangeNotifier {
   static const _kAdChestDate = 'np_ad_chest_date';
   static const _kAdChestSteps = 'np_ad_chest_steps';
   static const _kAdChestMegaClaimed = 'np_ad_chest_mega';
+  static const _kHasRemoveAds = 'np_iap_remove_ads';
+  static const _kIsProSubscriber = 'np_iap_pro_active';
+  static const _kProPlanId = 'np_iap_pro_plan_id';
+  static const _kProcessedTxIds = 'np_iap_processed_tx_ids';
 
   static const int maxStreakFreezes = 3;
   static const int costStreakFreeze = 50;
@@ -214,6 +219,10 @@ class GameState extends ChangeNotifier {
   String? _adChestDate;
   int _adChestSteps = 0;
   bool _adChestMegaClaimed = false;
+  bool _hasRemoveAds = false;
+  bool _isProSubscriber = false;
+  String? _proPlanId;
+  final Set<String> _processedTxIds = {};
 
   final Map<String, int> _moduleMastery = {
     GameModuleId.tenTwenty.storageKey: 0,
@@ -276,6 +285,12 @@ class GameState extends ChangeNotifier {
 
   bool get canClaimDailyMegaChest =>
       dailyAdMilestoneCount >= adMilestoneTarget && !dailyMegaChestClaimed;
+
+  bool get hasRemoveAds => _hasRemoveAds;
+  bool get isProSubscriber => _isProSubscriber;
+  String? get proPlanId => _proPlanId;
+  bool get isAdFree => _hasRemoveAds || _isProSubscriber;
+  bool get hasUnlimitedHearts => _isProSubscriber;
 
   bool get questShiftDone => _questsDate == _todayIso() && _questShiftDone;
   bool get questHighAccDone => _questsDate == _todayIso() && _questHighAccDone;
@@ -495,6 +510,16 @@ class GameState extends ChangeNotifier {
     _adChestSteps =
         (_prefs?.getInt(_kAdChestSteps) ?? 0).clamp(0, adMilestoneTarget);
     _adChestMegaClaimed = _prefs?.getBool(_kAdChestMegaClaimed) ?? false;
+    _hasRemoveAds = _prefs?.getBool(_kHasRemoveAds) ?? false;
+    _isProSubscriber = _prefs?.getBool(_kIsProSubscriber) ?? false;
+    _proPlanId = _prefs?.getString(_kProPlanId);
+    _processedTxIds
+      ..clear()
+      ..addAll(_prefs?.getStringList(_kProcessedTxIds) ?? const []);
+    AdService.instance.setEntitlements(
+      isAdFree: isAdFree,
+      isProVip: _isProSubscriber,
+    );
 
     for (final key in _moduleMastery.keys) {
       _moduleMastery[key] = _prefs?.getInt('$_kMasteryPrefix$key') ?? 0;
@@ -606,6 +631,7 @@ class GameState extends ChangeNotifier {
   }
 
   Future<void> spendHeart() async {
+    if (_isProSubscriber) return; // NeuroPulse Pro: Unlimited Clinical Hearts
     if (_hearts > 0) {
       _hearts--;
       await _prefs?.setInt(_kHearts, _hearts);
@@ -642,6 +668,9 @@ class GameState extends ChangeNotifier {
       effectiveXp = earnedXp * 2;
       _xpBoostShiftsLeft = max(0, _xpBoostShiftsLeft - 1);
       await _prefs?.setInt(_kXpBoostShifts, _xpBoostShiftsLeft);
+    }
+    if (_isProSubscriber && effectiveXp > 0) {
+      effectiveXp = (effectiveXp * 1.5).round();
     }
 
     final earnedCoins = (correctAnswers * 5) + (totalQuestions > 0 ? 15 : 0);
@@ -736,7 +765,7 @@ class GameState extends ChangeNotifier {
     await _recordDailyActivity(delta: max(1, correctAnswers), now: nowOverride);
 
     _shiftsSinceInterstitial++;
-    final shouldShowInterstitial = _shiftsSinceInterstitial >= 2;
+    final shouldShowInterstitial = !isAdFree && _shiftsSinceInterstitial >= 2;
     if (shouldShowInterstitial) {
       _shiftsSinceInterstitial = 0;
     }
@@ -1242,6 +1271,74 @@ class GameState extends ChangeNotifier {
     _activityLog.removeWhere((k, _) => k.compareTo(cutoff) < 0);
 
     await _prefs?.setString(_kActivityLog, json.encode(_activityLog));
+  }
+
+  Future<void> applyRemoveAdsEntitlement() async {
+    _hasRemoveAds = true;
+    await _prefs?.setBool(_kHasRemoveAds, true);
+    AdService.instance.setEntitlements(
+      isAdFree: isAdFree,
+      isProVip: _isProSubscriber,
+    );
+    notifyListeners();
+  }
+
+  Future<void> applyProSubscriptionEntitlement(String planId) async {
+    _isProSubscriber = true;
+    _proPlanId = planId;
+    _hearts = maxHearts;
+    await _prefs?.setBool(_kIsProSubscriber, true);
+    await _prefs?.setString(_kProPlanId, planId);
+    await _prefs?.setInt(_kHearts, _hearts);
+    AdService.instance.setEntitlements(
+      isAdFree: isAdFree,
+      isProVip: true,
+    );
+    notifyListeners();
+  }
+
+  Future<void> revokeProSubscriptionEntitlement() async {
+    _isProSubscriber = false;
+    _proPlanId = null;
+    await _prefs?.setBool(_kIsProSubscriber, false);
+    await _prefs?.remove(_kProPlanId);
+    AdService.instance.setEntitlements(
+      isAdFree: isAdFree,
+      isProVip: false,
+    );
+    notifyListeners();
+  }
+
+  /// Idempotently delivers consumable NP Coin packs from Google Play Billing.
+  Future<bool> grantPurchasedCoinPack({
+    required String productId,
+    required int coins,
+    String? transactionId,
+  }) async {
+    if (coins <= 0) return false;
+    final txKey = (transactionId != null && transactionId.isNotEmpty)
+        ? '$productId::$transactionId'
+        : null;
+    if (txKey != null && _processedTxIds.contains(txKey)) {
+      return false;
+    }
+    _clinicalCoins += coins;
+    await _prefs?.setInt(_kCoins, _clinicalCoins);
+    if (txKey != null) {
+      _processedTxIds.add(txKey);
+      // Keep bounded to the most recent 60 purchase IDs
+      final list = _processedTxIds.toList();
+      if (list.length > 60) {
+        list.removeRange(0, list.length - 60);
+        _processedTxIds
+          ..clear()
+          ..addAll(list);
+      }
+      await _prefs?.setStringList(_kProcessedTxIds, _processedTxIds.toList());
+    }
+    notifyListeners();
+    onProgressChanged?.call();
+    return true;
   }
 
   Future<void> resetAllProgress() async {

@@ -389,3 +389,21 @@
    - **Hybrid IAP + Subscriptions (`in_app_purchase`):** `Remove Ads Forever ($4.99)`, `NeuroPulse Pro ENP Exam Pass ($2.99/mo or $19.99/yr)` with unlimited hearts/hints & ad-free mode, and NP Coin bundles.
    - **AdMob Open Bidding Mediation:** Enable Meta Audience Network, AppLovin, Unity Ads, and ironSource bidding inside AdMob Console to raise rewarded & interstitial eCPM by 30–60% without changing app UX.
 
+---
+
+## 24. Phase 17 Expansion Plan (v2.6 — Google Play Billing IAP, NeuroPulse Pro Subscriptions & `app-ads.txt` Automation) — ✅ Completed
+
+1. **Official Google Play Billing Integration (`in_app_purchase ^3.2.0` + `BillingConfig` + `BillingService`):**
+   - Full Play Billing purchase stream, localized currency pricing (`localizedPriceFor`), `completePurchase` acknowledgement, mandatory `restorePurchases`, and idempotent transaction tracking (`_processedTxIds`) preventing duplicate consumable grants.
+   - 5 production-ready Play Store SKUs: `neuropulse_pro_yearly` (`\$19.99/yr`), `neuropulse_pro_monthly` (`\$2.99/mo`), `remove_ads_forever` (`\$4.99` one-time), `np_coins_500` (`+500 NP`), and `np_coins_2000` (`+2,000 NP`).
+2. **Real Entitlement Enforcement & Pro VIP Perks (`GameState` + `AdService` + `AdBannerSlot`):**
+   - **`isAdFree` (`hasRemoveAds || isProSubscriber`):** Immediately hides all `AdBannerSlot` widgets across all 11+ screens via reactive `ValueNotifier` and skips all Interstitial ads.
+   - **`NeuroPulse Pro` VIP Perks:** **Unlimited Clinical Hearts (`∞` in AppBar)**, **Instant VIP 2× Rewards (zero waiting on Rewarded Ad touchpoints)**, **Permanent `+50% XP` Career Boost**, and **`PRO VIP` status badges**.
+   - Paid entitlements strictly survive `GameState.resetAllProgress()` per Google Play Billing policy.
+3. **Storefront UI & Regulatory Compliance (`ProStoreSheet`, `HomeShell`, `LabShopSheet`, `SettingsScreen`):**
+   - Accessible from Home Hub (`PRO` gold pill), Lab Supply Shop upgrade banner, and Settings screen (plus dedicated **Restore Purchases** action).
+   - Displays transparent US FTC / EU Consumer Rights / Türkiye 6502 TKHK subscription auto-renewal & cancellation terms plus a COPPA guardian reminder for minor-protected profiles.
+4. **`app-ads.txt` CI Automation & Monetization Guide:**
+   - Added [docs/app-ads.txt](docs/app-ads.txt), automatic `ADMOB_PUBLISHER_ID` + `APP_ADS_EXTRA_LINES` publishing inside `.github/workflows/deploy_pages.yml`, and [docs/PLAY_STORE_MONETIZATION_GUIDE.md](docs/PLAY_STORE_MONETIZATION_GUIDE.md) across **1,114 localized keys (`EN` / `TR` / `DE`)**.
+
+

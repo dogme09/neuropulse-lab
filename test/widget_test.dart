@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:neuropulse_lab/config/ad_config.dart';
+import 'package:neuropulse_lab/config/billing_config.dart';
 import 'package:neuropulse_lab/l10n/app_localizations.dart';
 import 'package:neuropulse_lab/main.dart';
 import 'package:neuropulse_lab/models/clinical_models.dart';
@@ -20,14 +21,18 @@ import 'package:neuropulse_lab/screens/mistake_review_screen.dart';
 import 'package:neuropulse_lab/screens/montage_lab_screen.dart';
 import 'package:neuropulse_lab/screens/ncs_lab_screen.dart';
 import 'package:neuropulse_lab/screens/patient_case_sim_screen.dart';
+import 'package:neuropulse_lab/screens/pro_store_sheet.dart';
 import 'package:neuropulse_lab/screens/psg_staging_lab_screen.dart';
 import 'package:neuropulse_lab/screens/settings_screen.dart';
 import 'package:neuropulse_lab/screens/shift_summary_screen.dart';
 import 'package:neuropulse_lab/screens/srs_flashcard_screen.dart';
 import 'package:neuropulse_lab/screens/ten_twenty_game_screen.dart';
+import 'package:neuropulse_lab/services/ad_service.dart';
+import 'package:neuropulse_lab/services/billing_service.dart';
 import 'package:neuropulse_lab/services/firebase_cloud_service.dart';
 import 'package:neuropulse_lab/services/sound_service.dart';
 import 'package:neuropulse_lab/state/game_state.dart';
+import 'package:neuropulse_lab/widgets/ad_banner_slot.dart';
 import 'package:neuropulse_lab/widgets/neuro_waveform_canvas.dart';
 
 void main() {
@@ -169,9 +174,12 @@ void main() {
       await tester.tap(find.text('Ayarlar'));
       await tester.pumpAndSettle();
 
-      // Scroll slightly to make sure About card is visible
-      await tester.drag(find.byType(ListView).last, const Offset(0, -350));
-      await tester.pumpAndSettle();
+      // Scroll down to verify About card and Kuralgames credit
+      await tester.scrollUntilVisible(
+        find.text('Kuralgames tarafından geliştirildi'),
+        220,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(find.text('Kuralgames tarafından geliştirildi'), findsOneWidget);
     });
 
@@ -1591,6 +1599,151 @@ void main() {
 
       expect(state.dailyMegaChestClaimed, isTrue);
       expect(state.clinicalCoins, coinsBefore + 150);
+    });
+
+    test(
+        'v2.6 Google Play Billing delivers Remove Ads, Pro VIP perks, idempotent Coin packs & survives resetAllProgress',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      expect(state.isAdFree, isFalse);
+      expect(state.isProSubscriber, isFalse);
+      expect(AdService.instance.isAdFree, isFalse);
+
+      // 1. One-time Remove Ads suppresses interstitials & marks AdService ad-free
+      expect(
+        await BillingService.instance.deliverPurchaseForTest(
+          productId: BillingConfig.removeAdsForeverId,
+          targetState: state,
+        ),
+        isTrue,
+      );
+      expect(state.hasRemoveAds, isTrue);
+      expect(state.isAdFree, isTrue);
+      expect(AdService.instance.isAdFree, isTrue);
+
+      await state.recordShiftResult(
+        module: GameModuleId.eegLab,
+        totalQuestions: 5,
+        correctAnswers: 5,
+        earnedXp: 100,
+        sessionBestStreak: 5,
+      );
+      final secondShiftInterstitial = await state.recordShiftResult(
+        module: GameModuleId.eegLab,
+        totalQuestions: 5,
+        correctAnswers: 5,
+        earnedXp: 100,
+        sessionBestStreak: 5,
+      );
+      expect(secondShiftInterstitial, isFalse);
+
+      // 2. NeuroPulse Pro grants Unlimited Hearts + 50% XP boost + VIP instant rewards
+      expect(
+        await BillingService.instance.deliverPurchaseForTest(
+          productId: BillingConfig.proYearlyId,
+          targetState: state,
+        ),
+        isTrue,
+      );
+      expect(state.isProSubscriber, isTrue);
+      expect(state.hasUnlimitedHearts, isTrue);
+      expect(AdService.instance.isProVip, isTrue);
+
+      final heartsBefore = state.hearts;
+      await state.spendHeart();
+      expect(state.hearts, heartsBefore); // Unlimited hearts never decrement
+
+      final xpBeforeProShift = state.totalXp;
+      await state.recordShiftResult(
+        module: GameModuleId.emgNcs,
+        totalQuestions: 4,
+        correctAnswers: 4,
+        earnedXp: 100,
+        sessionBestStreak: 4,
+      );
+      expect(state.totalXp, xpBeforeProShift + 150); // +50% permanent Pro XP
+
+      // 3. Consumable NP Coin pack is idempotent per transactionId
+      final coinsBeforePack = state.clinicalCoins;
+      expect(
+        await BillingService.instance.deliverPurchaseForTest(
+          productId: BillingConfig.coinsPack500Id,
+          transactionId: 'gpa_tx_001',
+          targetState: state,
+        ),
+        isTrue,
+      );
+      expect(state.clinicalCoins, coinsBeforePack + 500);
+      // Re-delivery with same transactionId must be ignored
+      expect(
+        await BillingService.instance.deliverPurchaseForTest(
+          productId: BillingConfig.coinsPack500Id,
+          transactionId: 'gpa_tx_001',
+          targetState: state,
+        ),
+        isFalse,
+      );
+      expect(state.clinicalCoins, coinsBeforePack + 500);
+
+      // 4. resetAllProgress must NEVER wipe purchased Remove Ads or Pro entitlements
+      await state.resetAllProgress();
+      expect(state.hasRemoveAds, isTrue);
+      expect(state.isProSubscriber, isTrue);
+      expect(state.totalXp, 0);
+
+      // Clean up singleton state for subsequent tests
+      await state.revokeProSubscriptionEntitlement();
+      AdService.instance.setEntitlements(isAdFree: false, isProVip: false);
+    });
+
+    testWidgets(
+        'v2.6 ProStoreSheet renders all 5 SKUs, Restore button, and hides AdBannerSlot live on Pro unlock',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: Scaffold(
+            bottomNavigationBar: const AdBannerSlot(),
+            body: ProStoreSheet(gameState: state),
+          ),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      // Free user sees preview AD badge + FREE status pill + all 5 product cards
+      expect(find.text('AD'), findsOneWidget);
+      expect(find.text('FREE'), findsOneWidget);
+      expect(find.byKey(const Key('iap_card_pro_yearly')), findsOneWidget);
+      expect(find.byKey(const Key('iap_card_pro_monthly')), findsOneWidget);
+      expect(find.byKey(const Key('iap_card_remove_ads')), findsOneWidget);
+      expect(find.byKey(const Key('iap_card_coins_500')), findsOneWidget);
+      expect(find.byKey(const Key('iap_card_coins_2000')), findsOneWidget);
+      expect(find.byKey(const Key('iap_restore_btn')), findsOneWidget);
+
+      // Unlocking Pro immediately hides AdBannerSlot and switches pill to PRO VIP
+      await state.applyProSubscriptionEntitlement(BillingConfig.proYearlyId);
+      await tester.pumpAndSettle();
+
+      expect(find.text('AD'), findsNothing);
+      expect(find.text('PRO VIP'), findsOneWidget);
+
+      // Reset singleton AdService state
+      AdService.instance.setEntitlements(isAdFree: false, isProVip: false);
     });
   });
 }

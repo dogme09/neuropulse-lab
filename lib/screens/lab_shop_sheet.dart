@@ -4,6 +4,7 @@ import '../services/ad_service.dart';
 import '../services/sound_service.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
+import 'pro_store_sheet.dart';
 
 /// Duolingo-inspired Lab Supply Shop modal where technicians spend earned
 /// NP Coins on Streak Freezes, 2× XP Shift Boosters, 50:50 Lifeline Kits,
@@ -91,7 +92,64 @@ class LabShopSheet extends StatelessWidget {
                       color: AppColors.textSecondary,
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
+
+                  // Remove Ads / NeuroPulse Pro & Coin Packs Storefront Banner
+                  InkWell(
+                    key: const Key('shop_open_pro_btn'),
+                    onTap: () => ProStoreSheet.open(context, gameState),
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 13, vertical: 11),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF2B2310), Color(0xFF1A1E2E)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: AppColors.gold.withValues(alpha: 0.75),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.workspace_premium_rounded,
+                              color: AppColors.gold, size: 22),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  gameState.isProSubscriber
+                                      ? l10n.tr('iap_pro_active_banner')
+                                      : l10n.tr('iap_shop_banner_title'),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w900,
+                                    color: AppColors.gold,
+                                  ),
+                                ),
+                                Text(
+                                  l10n.tr('iap_shop_banner_desc'),
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right_rounded,
+                              color: AppColors.gold, size: 20),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
 
                   // 1. Streak Freeze Shield (Duolingo signature)
                   _ShopItemCard(

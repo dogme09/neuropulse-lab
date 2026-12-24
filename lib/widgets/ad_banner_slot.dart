@@ -31,7 +31,9 @@ class _AdBannerSlotState extends State<AdBannerSlot> {
   }
 
   Future<void> _loadAdaptiveBanner() async {
-    if (!AdConfig.isMobileAdsSupported || !AdService.instance.isInitialized) {
+    if (AdService.instance.isAdFree ||
+        !AdConfig.isMobileAdsSupported ||
+        !AdService.instance.isInitialized) {
       _loadStarted = false;
       return;
     }
@@ -41,7 +43,7 @@ class _AdBannerSlotState extends State<AdBannerSlot> {
           await AdSize.getLargeAnchoredAdaptiveBannerAdSize(
         width > 0 ? width : 320,
       );
-      if (!mounted) return;
+      if (!mounted || AdService.instance.isAdFree) return;
       final size = adaptiveSize ?? AdSize.banner;
       final ad = BannerAd(
         adUnitId: AdConfig.bannerAdUnitId,
@@ -49,11 +51,13 @@ class _AdBannerSlotState extends State<AdBannerSlot> {
         request: AdService.instance.buildAdRequest(),
         listener: BannerAdListener(
           onAdLoaded: (ad) {
-            if (mounted) {
+            if (mounted && !AdService.instance.isAdFree) {
               setState(() {
                 _adSize = size;
                 _loaded = true;
               });
+            } else {
+              ad.dispose();
             }
           },
           onAdFailedToLoad: (ad, error) {
@@ -79,6 +83,18 @@ class _AdBannerSlotState extends State<AdBannerSlot> {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: AdService.instance.adFreeNotifier,
+      builder: (context, isAdFree, _) {
+        if (isAdFree) {
+          return const SizedBox.shrink();
+        }
+        return _buildBannerContent(context);
+      },
+    );
+  }
+
+  Widget _buildBannerContent(BuildContext context) {
     if (AdConfig.isMobileAdsSupported &&
         _loaded &&
         _bannerAd != null &&

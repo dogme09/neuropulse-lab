@@ -25,10 +25,35 @@ class AdService {
   RewardedAd? _rewardedAd;
   DateTime? _lastInterstitialShownAt;
 
+  final ValueNotifier<bool> adFreeNotifier = ValueNotifier<bool>(false);
+  bool _isProVip = false;
+
   bool get isInitialized => _initialized;
   bool get isPrivacyOptionsRequired => _privacyOptionsRequired;
   bool get isMinorProtected => _isMinorProtected;
   bool get nonPersonalizedAds => _nonPersonalizedAds || _isMinorProtected;
+  bool get isAdFree => adFreeNotifier.value;
+  bool get isProVip => _isProVip;
+
+  /// Syncs purchased Google Play Billing entitlements (Remove Ads / NeuroPulse Pro).
+  void setEntitlements({
+    required bool isAdFree,
+    required bool isProVip,
+  }) {
+    final effectiveAdFree = isAdFree || isProVip;
+    _isProVip = isProVip;
+    if (adFreeNotifier.value != effectiveAdFree) {
+      adFreeNotifier.value = effectiveAdFree;
+    }
+    if (effectiveAdFree) {
+      _interstitialAd?.dispose();
+      _interstitialAd = null;
+    }
+    if (isProVip) {
+      _rewardedAd?.dispose();
+      _rewardedAd = null;
+    }
+  }
 
   bool get _isTestEnvironment {
     try {
@@ -213,7 +238,8 @@ class AdService {
   }
 
   void _loadInterstitial() {
-    if (!AdConfig.isMobileAdsSupported ||
+    if (isAdFree ||
+        !AdConfig.isMobileAdsSupported ||
         !_initialized ||
         _loadingInterstitial) {
       return;
@@ -238,7 +264,10 @@ class AdService {
   }
 
   void _loadRewarded() {
-    if (!AdConfig.isMobileAdsSupported || !_initialized || _loadingRewarded) {
+    if (_isProVip ||
+        !AdConfig.isMobileAdsSupported ||
+        !_initialized ||
+        _loadingRewarded) {
       return;
     }
     _loadingRewarded = true;
@@ -262,6 +291,7 @@ class AdService {
 
   /// Policy-compliant cooldown-guarded Interstitial between natural shift transitions.
   Future<void> showInterstitialIfEligible() async {
+    if (isAdFree) return;
     final now = DateTime.now();
     if (_lastInterstitialShownAt != null &&
         now.difference(_lastInterstitialShownAt!) <
@@ -307,8 +337,10 @@ class AdService {
     }
   }
 
-  /// Plays an opt-in Rewarded Ad (live AdMob on Android/iOS, safe test preview on Web).
+  /// Plays an opt-in Rewarded Ad (instant VIP claim for NeuroPulse Pro subscribers,
+  /// live AdMob on Android/iOS, safe test preview on Web).
   Future<bool> showRewardedAd(BuildContext context) async {
+    if (_isProVip) return true;
     if (AdConfig.isMobileAdsSupported && _initialized && _rewardedAd != null) {
       final ad = _rewardedAd!;
       _rewardedAd = null;

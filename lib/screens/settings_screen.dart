@@ -2,10 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import '../config/ad_config.dart';
 import '../l10n/app_localizations.dart';
 import '../services/ad_service.dart';
+import '../services/billing_service.dart';
 import '../services/firebase_cloud_service.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
 import 'legal_compliance_screen.dart';
+import 'pro_store_sheet.dart';
 
 class SettingsScreen extends StatelessWidget {
   final GameState gameState;
@@ -207,6 +209,46 @@ class SettingsScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  key: const Key('settings_pro_store_btn'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.gold,
+                    foregroundColor: const Color(0xFF0A121F),
+                  ),
+                  onPressed: () => ProStoreSheet.open(context, gameState),
+                  icon: const Icon(Icons.workspace_premium_rounded, size: 18),
+                  label: Text(
+                    gameState.isProSubscriber
+                        ? l10n.tr('iap_pro_active_banner')
+                        : l10n.tr('iap_store_title'),
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  key: const Key('settings_restore_purchases_btn'),
+                  onPressed: () async {
+                    await BillingService.instance.restorePurchases();
+                    if (context.mounted) {
+                      final msg = BillingService.instance.lastFeedback ==
+                              BillingFeedbackType.webPreviewOnly
+                          ? l10n.tr('iap_status_web_only')
+                          : l10n.tr('iap_status_restored');
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(msg)),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.restore_rounded, size: 18),
+                  label: Text(l10n.tr('iap_restore_btn')),
+                ),
+              ),
+              const SizedBox(height: 8),
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(

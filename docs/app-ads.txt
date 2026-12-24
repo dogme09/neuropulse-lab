@@ -1,0 +1,14 @@
+# NeuroPulse Lab (com.kuralgames.neuropulselab) — IAB Tech Lab Authorized Sellers for Apps
+# Developed by Kuralgames
+#
+# HOW TO ACTIVATE LIVE ADMOB VERIFICATION (2 OPTIONS):
+# Option A (Recommended — Zero code edits):
+#   In GitHub Repo → Settings → Secrets and variables → Actions, add:
+#     ADMOB_PUBLISHER_ID = pub-XXXXXXXXXXXXXXXX
+#   (Optional for AdMob Open Bidding Mediation partners):
+#     APP_ADS_EXTRA_LINES = additional Meta / AppLovin / Unity / ironSource lines
+#   Every push to `main` automatically publishes your verified live `app-ads.txt`.
+#
+# Option B (Direct commit):
+#   Replace pub-0000000000000000 below with your real AdMob Publisher ID from https://apps.admob.com
+google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0
