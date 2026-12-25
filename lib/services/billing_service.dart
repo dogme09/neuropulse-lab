@@ -12,6 +12,7 @@ enum BillingFeedbackType {
   purchasePending,
   purchaseSuccess,
   purchaseRestored,
+  restoreChecked,
   purchaseCancelled,
   purchaseError,
   webPreviewOnly,
@@ -27,6 +28,7 @@ class BillingService extends ChangeNotifier {
   static final BillingService instance = BillingService._();
 
   StreamSubscription<List<PurchaseDetails>>? _purchaseSub;
+  Timer? _busyTimeout;
   GameState? _gameState;
 
   bool _initialized = false;
@@ -42,6 +44,30 @@ class BillingService extends ChangeNotifier {
   BillingFeedbackType get lastFeedback => _lastFeedback;
   String? get lastErrorMessage => _lastErrorMessage;
   Map<String, ProductDetails> get products => Map.unmodifiable(_products);
+
+  /// Maps a [BillingFeedbackType] to its exact localized i18n key (or null if none).
+  static String? feedbackKeyFor(BillingFeedbackType type) {
+    switch (type) {
+      case BillingFeedbackType.none:
+        return null;
+      case BillingFeedbackType.purchasePending:
+        return 'iap_status_pending';
+      case BillingFeedbackType.purchaseSuccess:
+        return 'iap_status_success';
+      case BillingFeedbackType.purchaseRestored:
+        return 'iap_status_restored';
+      case BillingFeedbackType.restoreChecked:
+        return 'iap_status_restore_checked';
+      case BillingFeedbackType.purchaseCancelled:
+        return 'iap_status_cancelled';
+      case BillingFeedbackType.webPreviewOnly:
+        return 'iap_status_web_only';
+      case BillingFeedbackType.storeUnavailable:
+        return 'iap_status_unavailable';
+      case BillingFeedbackType.purchaseError:
+        return 'iap_status_error';
+    }
+  }
 
   bool get _isTestEnvironment {
     try {
@@ -69,6 +95,22 @@ class BillingService extends ChangeNotifier {
     }
   }
 
+  void _startBusyWatchdog() {
+    _busyTimeout?.cancel();
+    _busyTimeout = Timer(const Duration(seconds: 30), () {
+      if (_busy) {
+        _busy = false;
+        notifyListeners();
+      }
+    });
+  }
+
+  void _clearBusy() {
+    _busyTimeout?.cancel();
+    _busyTimeout = null;
+    _busy = false;
+  }
+
   Future<void> initialize(GameState gameState) async {
     _gameState = gameState;
     if (_initialized) return;
@@ -94,6 +136,7 @@ class BillingService extends ChangeNotifier {
         onDone: () => _purchaseSub?.cancel(),
         onError: (Object error) {
           debugPrint('BillingService stream error: $error');
+          _clearBusy();
           _setFeedback(BillingFeedbackType.purchaseError, error.toString());
         },
       );
@@ -128,6 +171,7 @@ class BillingService extends ChangeNotifier {
 
   /// Launches Google Play Billing sheet for [productId].
   Future<bool> purchaseProduct(String productId) async {
+    if (_busy) return false;
     if (!BillingConfig.isPlayBillingSupported) {
       _setFeedback(BillingFeedbackType.webPreviewOnly);
       return false;
@@ -150,6 +194,7 @@ class BillingService extends ChangeNotifier {
     }
 
     _busy = true;
+    _startBusyWatchdog();
     _lastFeedback = BillingFeedbackType.purchasePending;
     _lastErrorMessage = null;
     notifyListeners();
@@ -160,12 +205,12 @@ class BillingService extends ChangeNotifier {
           ? await InAppPurchase.instance.buyConsumable(purchaseParam: param)
           : await InAppPurchase.instance.buyNonConsumable(purchaseParam: param);
       if (!started) {
-        _busy = false;
+        _clearBusy();
         _setFeedback(BillingFeedbackType.purchaseError);
       }
       return started;
     } catch (e) {
-      _busy = false;
+      _clearBusy();
       _setFeedback(BillingFeedbackType.purchaseError, e.toString());
       return false;
     }
@@ -173,6 +218,7 @@ class BillingService extends ChangeNotifier {
 
   /// Restores previously purchased Remove Ads / Pro Subscription items from Google Play.
   Future<void> restorePurchases() async {
+    if (_busy) return;
     if (!BillingConfig.isPlayBillingSupported) {
       _setFeedback(BillingFeedbackType.webPreviewOnly);
       return;
@@ -182,14 +228,19 @@ class BillingService extends ChangeNotifier {
       return;
     }
     _busy = true;
+    _startBusyWatchdog();
+    _lastFeedback = BillingFeedbackType.none;
     _lastErrorMessage = null;
     notifyListeners();
     try {
       await InAppPurchase.instance.restorePurchases();
+      if (_lastFeedback == BillingFeedbackType.none) {
+        _lastFeedback = BillingFeedbackType.restoreChecked;
+      }
     } catch (e) {
       _setFeedback(BillingFeedbackType.purchaseError, e.toString());
     } finally {
-      _busy = false;
+      _clearBusy();
       notifyListeners();
     }
   }
@@ -199,12 +250,13 @@ class BillingService extends ChangeNotifier {
       switch (purchase.status) {
         case PurchaseStatus.pending:
           _busy = true;
+          _startBusyWatchdog();
           _setFeedback(BillingFeedbackType.purchasePending);
         case PurchaseStatus.canceled:
-          _busy = false;
+          _clearBusy();
           _setFeedback(BillingFeedbackType.purchaseCancelled);
         case PurchaseStatus.error:
-          _busy = false;
+          _clearBusy();
           _setFeedback(
             BillingFeedbackType.purchaseError,
             purchase.error?.message,
@@ -212,7 +264,7 @@ class BillingService extends ChangeNotifier {
         case PurchaseStatus.purchased:
         case PurchaseStatus.restored:
           await _deliverProduct(purchase);
-          _busy = false;
+          _clearBusy();
           _setFeedback(
             purchase.status == PurchaseStatus.restored
                 ? BillingFeedbackType.purchaseRestored
@@ -292,6 +344,7 @@ class BillingService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _busyTimeout?.cancel();
     _purchaseSub?.cancel();
     super.dispose();
   }

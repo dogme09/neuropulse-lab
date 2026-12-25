@@ -194,15 +194,19 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   Expanded(
                     child: Text(
-                      AdConfig.useTestAds
-                          ? l10n.tr('settings_admob_test')
-                          : l10n.tr('settings_admob_prod'),
+                      gameState.isAdFree
+                          ? l10n.tr('settings_admob_adfree')
+                          : AdConfig.useTestAds
+                              ? l10n.tr('settings_admob_test')
+                              : l10n.tr('settings_admob_prod'),
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: AdConfig.useTestAds
-                            ? AppColors.amber
-                            : AppColors.phosphorGreen,
+                        color: gameState.isAdFree
+                            ? AppColors.phosphorGreen
+                            : AdConfig.useTestAds
+                                ? AppColors.amber
+                                : AppColors.phosphorGreen,
                       ),
                     ),
                   ),
@@ -235,12 +239,12 @@ class SettingsScreen extends StatelessWidget {
                   onPressed: () async {
                     await BillingService.instance.restorePurchases();
                     if (context.mounted) {
-                      final msg = BillingService.instance.lastFeedback ==
-                              BillingFeedbackType.webPreviewOnly
-                          ? l10n.tr('iap_status_web_only')
-                          : l10n.tr('iap_status_restored');
+                      final key = BillingService.feedbackKeyFor(
+                            BillingService.instance.lastFeedback,
+                          ) ??
+                          'iap_status_restore_checked';
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(msg)),
+                        SnackBar(content: Text(l10n.tr(key))),
                       );
                     }
                   },

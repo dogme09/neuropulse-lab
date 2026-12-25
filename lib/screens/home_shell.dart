@@ -171,35 +171,57 @@ class _HomeShellState extends State<HomeShell> {
     widget.gameState.setLanguage(next.code);
   }
 
+  bool _busyAdAction = false;
+
   Future<void> _claimSupplyDrop() async {
-    if (!widget.gameState.canClaimSupplyDrop) return;
-    final earned = await AdService.instance.showRewardedAd(context);
-    if (earned && mounted) {
-      await widget.gameState.claimSupplyDrop();
-      if (mounted) {
-        final l10n = AppLocalizations.of(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.tr('supply_drop_claimed'))),
-        );
+    if (_busyAdAction || !widget.gameState.canClaimSupplyDrop) return;
+    _busyAdAction = true;
+    try {
+      final earned = await AdService.instance.showRewardedAd(context);
+      if (earned && mounted) {
+        await widget.gameState.claimSupplyDrop();
+        if (mounted) {
+          final l10n = AppLocalizations.of(context);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(l10n.tr('supply_drop_claimed'))),
+          );
+        }
       }
+    } finally {
+      _busyAdAction = false;
     }
   }
 
   Future<void> _refillHeartsWithAd() async {
-    if (widget.gameState.hearts >= GameState.maxHearts) return;
-    final earned = await AdService.instance.showRewardedAd(context);
-    if (earned) {
-      await widget.gameState.refillHearts();
+    if (_busyAdAction ||
+        widget.gameState.hasUnlimitedHearts ||
+        widget.gameState.hearts >= GameState.maxHearts) {
+      return;
+    }
+    _busyAdAction = true;
+    try {
+      final earned = await AdService.instance.showRewardedAd(context);
+      if (earned) {
+        await widget.gameState.refillHearts();
+      }
+    } finally {
+      _busyAdAction = false;
     }
   }
 
   Future<void> _launchModule(GameModuleId module) async {
-    if (widget.gameState.hearts == 0) {
-      final earned = await AdService.instance.showRewardedAd(context);
-      if (earned) {
-        await widget.gameState.refillHearts();
-      } else {
-        return;
+    if (_busyAdAction) return;
+    if (!widget.gameState.hasUnlimitedHearts && widget.gameState.hearts == 0) {
+      _busyAdAction = true;
+      try {
+        final earned = await AdService.instance.showRewardedAd(context);
+        if (earned) {
+          await widget.gameState.refillHearts();
+        } else {
+          return;
+        }
+      } finally {
+        _busyAdAction = false;
       }
     }
 

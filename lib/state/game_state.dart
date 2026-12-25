@@ -1054,24 +1054,27 @@ class GameState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Grants +50 NP Coins from an opt-in Shop Rewarded Ad and advances the
-  /// 3-step Daily Ad Milestone track toward the Mega Clinical Chest.
-  Future<void> grantCoinChestFromAd([DateTime? now]) async {
+  /// Grants +50 NP Coins from an opt-in Shop Rewarded Ad (capped at 3/day) and
+  /// advances the 3-step Daily Ad Milestone track toward the Mega Clinical Chest.
+  Future<bool> grantCoinChestFromAd([DateTime? now]) async {
     final today = _todayIso(now);
     if (_adChestDate != today) {
       _adChestDate = today;
       _adChestSteps = 0;
       _adChestMegaClaimed = false;
     }
-    _clinicalCoins += adCoinChestReward;
-    if (_adChestSteps < adMilestoneTarget) {
-      _adChestSteps += 1;
+    if (_adChestSteps >= adMilestoneTarget) {
+      return false;
     }
+    _clinicalCoins += adCoinChestReward;
+    _adChestSteps += 1;
     await _prefs?.setInt(_kCoins, _clinicalCoins);
     await _prefs?.setString(_kAdChestDate, today);
     await _prefs?.setInt(_kAdChestSteps, _adChestSteps);
     await _prefs?.setBool(_kAdChestMegaClaimed, _adChestMegaClaimed);
     notifyListeners();
+    onProgressChanged?.call();
+    return true;
   }
 
   /// Claims the 3/3 Daily Ad Milestone Mega Chest (+150 NP Coins, +1 Streak Freeze, +1 2× XP Booster).

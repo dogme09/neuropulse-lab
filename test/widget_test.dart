@@ -1745,5 +1745,109 @@ void main() {
       // Reset singleton AdService state
       AdService.instance.setEntitlements(isAdFree: false, isProVip: false);
     });
+
+    testWidgets(
+        'v2.6.1 QA Regression: Ad coin chest enforces 3/day cap, LabShop shows completed badge, Settings shows Ad-Free, and ClinicalQuiz shows ∞ Pro hearts',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      // 1. Shop Ad Coin Chest strictly caps at 3/day (4th rejected — no infinite Pro VIP coin farm)
+      final today = DateTime.now();
+      expect(await state.grantCoinChestFromAd(today), isTrue);
+      expect(await state.grantCoinChestFromAd(today), isTrue);
+      expect(await state.grantCoinChestFromAd(today), isTrue);
+      final coinsAtCap = state.clinicalCoins;
+      expect(await state.grantCoinChestFromAd(today), isFalse);
+      expect(state.clinicalCoins, coinsAtCap);
+
+      // 2. BillingService.feedbackKeyFor maps every state accurately (never false "restored")
+      expect(
+        BillingService.feedbackKeyFor(BillingFeedbackType.restoreChecked),
+        'iap_status_restore_checked',
+      );
+      expect(
+        BillingService.feedbackKeyFor(BillingFeedbackType.storeUnavailable),
+        'iap_status_unavailable',
+      );
+      expect(
+        BillingService.feedbackKeyFor(BillingFeedbackType.webPreviewOnly),
+        'iap_status_web_only',
+      );
+      expect(
+        BillingService.feedbackKeyFor(BillingFeedbackType.purchaseRestored),
+        'iap_status_restored',
+      );
+
+      // 3. After claiming 3/3 Mega Chest, LabShopSheet shows shop_mega_done_badge (hides ad button)
+      expect(await state.claimDailyMegaChest(today), isTrue);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: Scaffold(body: LabShopSheet(gameState: state)),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('shop_mega_done_badge')), findsOneWidget);
+      expect(find.byKey(const Key('shop_ad_coins_btn')), findsNothing);
+
+      // 4. Pro VIP shows Ad-Free Active in Settings & ∞ hearts in ClinicalQuizScreen
+      await state.applyProSubscriptionEntitlement(BillingConfig.proYearlyId);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: Scaffold(body: SettingsScreen(gameState: state)),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Ad-Free Active ✓'),
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Ad-Free Active ✓'), findsOneWidget);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: ClinicalQuizScreen(
+            gameState: state,
+            module: GameModuleId.eegLab,
+          ),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(find.text('∞'), findsOneWidget);
+
+      // Clean up singleton AdService state
+      AdService.instance.setEntitlements(isAdFree: false, isProVip: false);
+    });
   });
 }

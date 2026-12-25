@@ -22,9 +22,34 @@ class _AdBannerSlotState extends State<AdBannerSlot> {
   bool _loadStarted = false;
 
   @override
+  void initState() {
+    super.initState();
+    AdService.instance.adFreeNotifier.addListener(_onAdFreeChanged);
+  }
+
+  void _onAdFreeChanged() {
+    if (AdService.instance.isAdFree) {
+      _disposeBanner();
+    } else if (mounted && !_loadStarted && AdService.instance.isInitialized) {
+      _loadStarted = true;
+      _loadAdaptiveBanner();
+    }
+  }
+
+  void _disposeBanner() {
+    _bannerAd?.dispose();
+    _bannerAd = null;
+    _adSize = null;
+    _loaded = false;
+    _loadStarted = false;
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_loadStarted && AdService.instance.isInitialized) {
+    if (!_loadStarted &&
+        !AdService.instance.isAdFree &&
+        AdService.instance.isInitialized) {
       _loadStarted = true;
       _loadAdaptiveBanner();
     }
@@ -43,7 +68,10 @@ class _AdBannerSlotState extends State<AdBannerSlot> {
           await AdSize.getLargeAnchoredAdaptiveBannerAdSize(
         width > 0 ? width : 320,
       );
-      if (!mounted || AdService.instance.isAdFree) return;
+      if (!mounted || AdService.instance.isAdFree) {
+        _loadStarted = false;
+        return;
+      }
       final size = adaptiveSize ?? AdSize.banner;
       final ad = BannerAd(
         adUnitId: AdConfig.bannerAdUnitId,
@@ -70,14 +98,15 @@ class _AdBannerSlotState extends State<AdBannerSlot> {
       _bannerAd = ad;
       await ad.load();
     } catch (e) {
+      _loadStarted = false;
       debugPrint('Adaptive BannerAd load skipped: $e');
     }
   }
 
   @override
   void dispose() {
-    _bannerAd?.dispose();
-    _bannerAd = null;
+    AdService.instance.adFreeNotifier.removeListener(_onAdFreeChanged);
+    _disposeBanner();
     super.dispose();
   }
 

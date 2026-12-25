@@ -309,14 +309,24 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
                 padding: const EdgeInsets.only(right: 14),
                 child: Row(
                   children: [
-                    const Icon(Icons.favorite,
-                        color: AppColors.coral, size: 18),
+                    Icon(
+                      Icons.favorite,
+                      color: widget.gameState.hasUnlimitedHearts
+                          ? AppColors.gold
+                          : AppColors.coral,
+                      size: 18,
+                    ),
                     const SizedBox(width: 4),
                     Text(
-                      '${widget.gameState.hearts}',
-                      style: const TextStyle(
+                      widget.gameState.hasUnlimitedHearts
+                          ? '∞'
+                          : '${widget.gameState.hearts}',
+                      style: TextStyle(
                         fontFamily: 'monospace',
                         fontWeight: FontWeight.w800,
+                        color: widget.gameState.hasUnlimitedHearts
+                            ? AppColors.gold
+                            : null,
                       ),
                     ),
                   ],

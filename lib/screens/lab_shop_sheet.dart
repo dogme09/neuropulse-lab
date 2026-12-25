@@ -9,7 +9,7 @@ import 'pro_store_sheet.dart';
 /// Duolingo-inspired Lab Supply Shop modal where technicians spend earned
 /// NP Coins on Streak Freezes, 2× XP Shift Boosters, 50:50 Lifeline Kits,
 /// and Heart Refills — or open an optional Rewarded Ad Coin Chest (+50 Coins).
-class LabShopSheet extends StatelessWidget {
+class LabShopSheet extends StatefulWidget {
   final GameState gameState;
 
   const LabShopSheet({super.key, required this.gameState});
@@ -27,7 +27,15 @@ class LabShopSheet extends StatelessWidget {
   }
 
   @override
+  State<LabShopSheet> createState() => _LabShopSheetState();
+}
+
+class _LabShopSheetState extends State<LabShopSheet> {
+  bool _busyAd = false;
+
+  @override
   Widget build(BuildContext context) {
+    final gameState = widget.gameState;
     final l10n = AppLocalizations.of(context);
     return ListenableBuilder(
       listenable: gameState,
@@ -313,24 +321,70 @@ class LabShopSheet extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 10),
-                        if (gameState.canClaimDailyMegaChest)
+                        if (gameState.dailyMegaChestClaimed)
+                          Container(
+                            key: const Key('shop_mega_done_badge'),
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: AppColors.phosphorGreen
+                                  .withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: AppColors.phosphorGreen
+                                    .withValues(alpha: 0.55),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.verified_rounded,
+                                    color: AppColors.phosphorGreen, size: 18),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    l10n.tr('shop_mega_done_today'),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.phosphorGreen,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else if (gameState.canClaimDailyMegaChest)
                           SizedBox(
                             width: double.infinity,
                             child: ElevatedButton.icon(
                               key: const Key('shop_claim_mega_btn'),
-                              onPressed: () async {
-                                final ok =
-                                    await gameState.claimDailyMegaChest();
-                                if (ok && context.mounted) {
-                                  SoundService.instance.playVictory();
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                          l10n.tr('shop_mega_claimed_toast')),
-                                    ),
-                                  );
-                                }
-                              },
+                              onPressed: _busyAd
+                                  ? null
+                                  : () async {
+                                      setState(() => _busyAd = true);
+                                      try {
+                                        final ok = await gameState
+                                            .claimDailyMegaChest();
+                                        if (ok && context.mounted) {
+                                          SoundService.instance.playVictory();
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            SnackBar(
+                                              content: Text(l10n.tr(
+                                                  'shop_mega_claimed_toast')),
+                                            ),
+                                          );
+                                        }
+                                      } finally {
+                                        if (mounted) {
+                                          setState(() => _busyAd = false);
+                                        } else {
+                                          _busyAd = false;
+                                        }
+                                      }
+                                    },
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: AppColors.phosphorGreen,
                                 foregroundColor: Colors.black,
@@ -347,29 +401,49 @@ class LabShopSheet extends StatelessWidget {
                             width: double.infinity,
                             child: OutlinedButton.icon(
                               key: const Key('shop_ad_coins_btn'),
-                              onPressed: () async {
-                                final earned = await AdService.instance
-                                    .showRewardedAd(context);
-                                if (earned) {
-                                  await gameState.grantCoinChestFromAd();
-                                  SoundService.instance.playCoin();
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                            l10n.tr('shop_ad_coins_toast')),
-                                      ),
-                                    );
-                                  }
-                                }
-                              },
+                              onPressed: _busyAd
+                                  ? null
+                                  : () async {
+                                      setState(() => _busyAd = true);
+                                      try {
+                                        final earned = await AdService.instance
+                                            .showRewardedAd(context);
+                                        if (earned) {
+                                          final granted = await gameState
+                                              .grantCoinChestFromAd();
+                                          if (granted) {
+                                            SoundService.instance.playCoin();
+                                            if (context.mounted) {
+                                              ScaffoldMessenger.of(context)
+                                                  .showSnackBar(
+                                                SnackBar(
+                                                  content: Text(l10n.tr(
+                                                      'shop_ad_coins_toast')),
+                                                ),
+                                              );
+                                            }
+                                          }
+                                        }
+                                      } finally {
+                                        if (mounted) {
+                                          setState(() => _busyAd = false);
+                                        } else {
+                                          _busyAd = false;
+                                        }
+                                      }
+                                    },
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: AppColors.gold,
                                 side: const BorderSide(color: AppColors.gold),
                                 padding:
                                     const EdgeInsets.symmetric(vertical: 11),
                               ),
-                              icon: const Icon(Icons.play_circle_fill, size: 18),
+                              icon: Icon(
+                                gameState.isProSubscriber
+                                    ? Icons.workspace_premium_rounded
+                                    : Icons.play_circle_fill,
+                                size: 18,
+                              ),
                               label: Text(l10n.tr('shop_ad_coins_btn')),
                             ),
                           ),

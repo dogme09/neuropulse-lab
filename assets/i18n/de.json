@@ -160,7 +160,7 @@
   "settings_confirm": "Zurücksetzen",
   "settings_about_title": "Über NeuroPulse Lab",
   "settings_about_body": "Entwickelt von Kuralgames für Studierende und Fachkräfte der Elektroneurophysiologie (MT-F). Reine Bildungssimulation — nicht zur Patientendiagnostik bestimmt.",
-  "settings_version": "Version 2.6.0 • Google Play bereit",
+  "settings_version": "Version 2.6.1 • Google Play bereit",
   "el_fp1_clue": "Linke frontopolare Elektrode — Hauptableitung für Blinzelartefakte",
   "el_fp1_pearl": "Fp1 liegt links 10% oberhalb des Nasions. Durch die Aufwärtsrotation des Hornhaut-Netzhaut-Dipols entstehen hier große langsame Blinzel-Ausschläge.",
   "el_fp2_clue": "Rechte frontopolare Elektrode — 10% oberhalb des Nasions rechts",
@@ -1112,6 +1112,9 @@
   "iap_status_cancelled": "Kauf abgebrochen.",
   "iap_status_web_only": "In-App-Käufe werden auf Android über den Google Play Store abgewickelt.",
   "iap_status_unavailable": "Google Play Abrechnung ist auf diesem Gerät oder Build derzeit nicht verfügbar.",
-  "iap_status_error": "Kauf konnte nicht abgeschlossen werden. Bitte später erneut versuchen."
+  "iap_status_error": "Kauf konnte nicht abgeschlossen werden. Bitte später erneut versuchen.",
+  "iap_status_restore_checked": "Google Play auf frühere Käufe geprüft.",
+  "shop_mega_done_today": "Tägliche 3/3 Mega-Truhe erhalten ✓ — Komm morgen wieder!",
+  "settings_admob_adfree": "Werbefrei aktiv ✓"
 }
 

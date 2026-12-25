@@ -101,7 +101,9 @@ class _EdfWorkstationScreenState extends State<EdfWorkstationScreen>
   bool? _feedbackPositive;
 
   final Set<String> _solvedCases = {};
+  final Set<String> _hintedCases = {};
   final List<_EdfAnnotationEntry> _annotations = [];
+  bool _loadingHintAd = false;
 
   @override
   void initState() {
@@ -570,23 +572,36 @@ class _EdfWorkstationScreenState extends State<EdfWorkstationScreen>
                     ),
                   ],
                 ),
-                if (!_solvedCases.contains(_activeCase.id)) ...[
+                if (!_solvedCases.contains(_activeCase.id) &&
+                    !_hintedCases.contains(_activeCase.id)) ...[
                   const SizedBox(height: 8),
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton.icon(
                       key: const Key('edf_hint_ad_btn'),
-                      onPressed: () async {
-                        final earned =
-                            await AdService.instance.showRewardedAd(context);
-                        if (earned && mounted) {
-                          SoundService.instance.playLifeline();
-                          setState(() {
-                            _feedbackKey = _activeCase.pearlKey;
-                            _feedbackPositive = true;
-                          });
-                        }
-                      },
+                      onPressed: _loadingHintAd
+                          ? null
+                          : () async {
+                              setState(() => _loadingHintAd = true);
+                              try {
+                                final earned = await AdService.instance
+                                    .showRewardedAd(context);
+                                if (earned && mounted) {
+                                  SoundService.instance.playLifeline();
+                                  setState(() {
+                                    _hintedCases.add(_activeCase.id);
+                                    _feedbackKey = _activeCase.pearlKey;
+                                    _feedbackPositive = true;
+                                  });
+                                }
+                              } finally {
+                                if (mounted) {
+                                  setState(() => _loadingHintAd = false);
+                                } else {
+                                  _loadingHintAd = false;
+                                }
+                              }
+                            },
                       icon: const Icon(Icons.play_circle_outline,
                           size: 16, color: AppColors.amber),
                       label: Text(

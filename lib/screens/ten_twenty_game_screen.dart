@@ -215,14 +215,24 @@ class _TenTwentyGameScreenState extends State<TenTwentyGameScreen> {
                 padding: const EdgeInsets.only(right: 12),
                 child: Row(
                   children: [
-                    const Icon(Icons.favorite,
-                        color: AppColors.coral, size: 18),
+                    Icon(
+                      Icons.favorite,
+                      color: widget.gameState.hasUnlimitedHearts
+                          ? AppColors.gold
+                          : AppColors.coral,
+                      size: 18,
+                    ),
                     const SizedBox(width: 4),
                     Text(
-                      '${widget.gameState.hearts}',
-                      style: const TextStyle(
+                      widget.gameState.hasUnlimitedHearts
+                          ? '∞'
+                          : '${widget.gameState.hearts}',
+                      style: TextStyle(
                         fontWeight: FontWeight.w800,
                         fontFamily: 'monospace',
+                        color: widget.gameState.hasUnlimitedHearts
+                            ? AppColors.gold
+                            : null,
                       ),
                     ),
                   ],

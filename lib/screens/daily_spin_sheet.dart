@@ -108,9 +108,17 @@ class _DailySpinSheetState extends State<DailySpinSheet>
     if (_spinning || _loadingAd) return;
     if (viaAd) {
       if (widget.gameState.adSpinsRemainingToday <= 0) return;
-      _loadingAd = true;
-      final earned = await AdService.instance.showRewardedAd(context);
-      _loadingAd = false;
+      setState(() => _loadingAd = true);
+      bool earned = false;
+      try {
+        earned = await AdService.instance.showRewardedAd(context);
+      } finally {
+        if (mounted) {
+          setState(() => _loadingAd = false);
+        } else {
+          _loadingAd = false;
+        }
+      }
       if (!earned || !mounted) return;
     } else if (!widget.gameState.canFreeSpinToday) {
       return;
@@ -139,7 +147,11 @@ class _DailySpinSheetState extends State<DailySpinSheet>
     });
 
     _controller.reset();
-    await _controller.forward();
+    try {
+      await _controller.forward().orCancel;
+    } on TickerCanceled {
+      return;
+    }
     if (!mounted) return;
 
     final won = _slices[targetIndex];
@@ -320,7 +332,7 @@ class _DailySpinSheetState extends State<DailySpinSheet>
                     child: freeReady
                         ? ElevatedButton.icon(
                             key: const Key('spin_free_btn'),
-                            onPressed: _spinning
+                            onPressed: (_spinning || _loadingAd)
                                 ? null
                                 : () => _spin(viaAd: false),
                             icon: const Icon(Icons.auto_awesome_rounded,
@@ -338,7 +350,7 @@ class _DailySpinSheetState extends State<DailySpinSheet>
                           )
                         : ElevatedButton.icon(
                             key: const Key('spin_ad_btn'),
-                            onPressed: (_spinning || adLeft <= 0)
+                            onPressed: (_spinning || _loadingAd || adLeft <= 0)
                                 ? null
                                 : () => _spin(viaAd: true),
                             icon: Icon(

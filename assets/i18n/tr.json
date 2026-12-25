@@ -160,7 +160,7 @@
   "settings_confirm": "Sıfırla",
   "settings_about_title": "NeuroPulse Lab Hakkında",
   "settings_about_body": "Kuralgames tarafından elektronörofizyoloji öğrencileri ve klinik teknikerleri için geliştirildi. Yalnızca eğitim simülasyonudur; doğrudan hasta tanısı amacıyla kullanılamaz.",
-  "settings_version": "Sürüm 2.6.0 • Google Play Hazır",
+  "settings_version": "Sürüm 2.6.1 • Google Play Hazır",
   "el_fp1_clue": "Sol frontopolar elektrot — göz kırpma artefaktının en belirgin olduğu bölge",
   "el_fp1_pearl": "Fp1, sol tarafta Nasion'un %10 yukarısındadır. Göz kırpmada pozitif kornea yukarı döndüğünden burada büyük yavaş sapma görülür.",
   "el_fp2_clue": "Sağ frontopolar elektrot — sağda Nasion'un %10 yukarısında",
@@ -1112,6 +1112,9 @@
   "iap_status_cancelled": "Satın alma iptal edildi.",
   "iap_status_web_only": "Uygulama içi satın almalar Android cihazlarda Google Play Store üzerinden yapılır.",
   "iap_status_unavailable": "Google Play Faturalandırma şu an bu cihazda veya derlemede kullanılamıyor.",
-  "iap_status_error": "Satın alma tamamlanamadı. Lütfen daha sonra tekrar deneyin."
+  "iap_status_error": "Satın alma tamamlanamadı. Lütfen daha sonra tekrar deneyin.",
+  "iap_status_restore_checked": "Google Play geçmiş satın almaları kontrol edildi.",
+  "shop_mega_done_today": "Günlük 3/3 Mega Sandık Alındı ✓ — Yarın tekrar gel!",
+  "settings_admob_adfree": "Reklamsız Aktif ✓"
 }
 

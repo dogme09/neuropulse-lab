@@ -55,24 +55,8 @@ class _ProStoreSheetState extends State<ProStoreSheet> {
   }
 
   String? _feedbackText(AppLocalizations l10n) {
-    switch (_billing.lastFeedback) {
-      case BillingFeedbackType.none:
-        return null;
-      case BillingFeedbackType.purchasePending:
-        return l10n.tr('iap_status_pending');
-      case BillingFeedbackType.purchaseSuccess:
-        return l10n.tr('iap_status_success');
-      case BillingFeedbackType.purchaseRestored:
-        return l10n.tr('iap_status_restored');
-      case BillingFeedbackType.purchaseCancelled:
-        return l10n.tr('iap_status_cancelled');
-      case BillingFeedbackType.webPreviewOnly:
-        return l10n.tr('iap_status_web_only');
-      case BillingFeedbackType.storeUnavailable:
-        return l10n.tr('iap_status_unavailable');
-      case BillingFeedbackType.purchaseError:
-        return l10n.tr('iap_status_error');
-    }
+    final key = BillingService.feedbackKeyFor(_billing.lastFeedback);
+    return key == null ? null : l10n.tr(key);
   }
 
   Color _feedbackColor() {
@@ -82,6 +66,7 @@ class _ProStoreSheetState extends State<ProStoreSheet> {
         return AppColors.phosphorGreen;
       case BillingFeedbackType.purchasePending:
       case BillingFeedbackType.webPreviewOnly:
+      case BillingFeedbackType.restoreChecked:
         return AppColors.cyan;
       case BillingFeedbackType.purchaseCancelled:
       case BillingFeedbackType.storeUnavailable:

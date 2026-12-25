@@ -554,7 +554,7 @@ class _PatientWorkupScreenState extends State<_PatientWorkupScreen> {
       final earned = await AdService.instance.showRewardedAd(context);
       if (earned && mounted) {
         await widget.gameState.addBonusXp(_earnedXp);
-        await widget.gameState.grantCoinChestFromAd();
+        await widget.gameState.addBonusCoins(GameState.adCoinChestReward);
         SoundService.instance.playCoin();
         if (mounted) {
           setState(() => _doubledReward = true);

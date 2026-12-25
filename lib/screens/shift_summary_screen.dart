@@ -99,7 +99,7 @@ class _ShiftSummaryScreenState extends State<ShiftSummaryScreen> {
   }
 
   Future<void> _playAgain() async {
-    if (widget.gameState.hearts == 0) {
+    if (!widget.gameState.hasUnlimitedHearts && widget.gameState.hearts == 0) {
       final refilled = await AdService.instance.showRewardedAd(context);
       if (!refilled || !mounted) return;
       await widget.gameState.refillHearts();
