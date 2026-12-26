@@ -8,7 +8,11 @@
     <application
         android:label="NeuroPulse Lab"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:supportsRtl="true"
+        android:enableOnBackInvokedCallback="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -31,8 +35,8 @@
         <!--
             Google AdMob App ID (Currently set to Google's Official Test App ID).
             BEFORE PUBLISHING TO GOOGLE PLAY STORE:
-            Replace the value below with your Kuralgames production AdMob App ID
-            from https://apps.admob.com (format: ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY).
+            Set GitHub Repository Secret ADMOB_APP_ID (ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY)
+            or replace the value below before building your signed release AAB.
         -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
@@ -47,6 +51,10 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
         </intent>
     </queries>
 </manifest>

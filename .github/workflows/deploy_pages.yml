@@ -35,6 +35,7 @@ jobs:
           cp docs/privacy-policy.html build/web/privacy-policy.html
           cp docs/kvkk.html build/web/kvkk.html
           cp docs/terms-of-use.html build/web/terms-of-use.html
+          cp docs/account-deletion.html build/web/account-deletion.html
           cp docs/app-ads.txt.example build/web/app-ads.txt.example
           if [ -n "$ADMOB_PUBLISHER_ID" ]; then
             printf "google.com, %s, DIRECT, f08c47fec0942fa0\n" "$ADMOB_PUBLISHER_ID" > build/web/app-ads.txt

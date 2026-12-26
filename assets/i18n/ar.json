@@ -160,7 +160,7 @@
   "settings_confirm": "إعادة ضبط",
   "settings_about_title": "حول NeuroPulse Lab",
   "settings_about_body": "تطوير Kuralgames لطلاب وفنيي الفسيولوجيا العصبية الكهربائية. محاكاة تعليمية فقط ولا تُستخدم للتشخيص المباشر للمرضى.",
-  "settings_version": "الإصدار 2.7.1 • جاهز لمتجر Google Play",
+  "settings_version": "الإصدار 2.8.0 • جاهز لمتجر Google Play",
   "el_fp1_clue": "Left frontopolar electrode — primary site for eye blink artifact detection",
   "el_fp1_pearl": "Fp1 sits 10% above the Nasion on the left side. Cornea-retinal dipole upward rotation during blinks produces large slow deflections here.",
   "el_fp2_clue": "Right frontopolar electrode — sits 10% above the Nasion on the right",

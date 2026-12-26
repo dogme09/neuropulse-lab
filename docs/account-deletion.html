@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Account &amp; Data Deletion — NeuroPulse Lab by Kuralgames</title>
+  <style>
+    :root { --bg:#0a111d; --surface:#121d2e; --border:#253a56; --teal:#00d1b2; --cyan:#38bdf8; --red:#f43f5e; --text:#f1f5f9; --muted:#94a3b8; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.68; }
+    .wrap { max-width:860px; margin:0 auto; padding:32px 20px 64px; }
+    .card { background:var(--surface); border:1px solid var(--border); border-radius:18px; padding:26px; margin-bottom:22px; }
+    h1 { margin-top:0; color:var(--teal); font-size:26px; }
+    h2 { color:var(--cyan); font-size:18px; margin-top:22px; }
+    p, li { color:var(--muted); font-size:14.5px; }
+    a { color:var(--teal); }
+    .nav { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:20px; }
+    .nav a { text-decoration:none; font-weight:700; border:1px solid var(--border); padding:7px 14px; border-radius:10px; background:var(--surface); }
+    .badge { display:inline-block; padding:4px 12px; border-radius:999px; background:rgba(244,63,94,0.16); color:var(--red); font-weight:700; font-size:12px; margin-bottom:10px; }
+    .steps { background:rgba(0,209,178,0.08); border:1px solid rgba(0,209,178,0.3); border-radius:12px; padding:16px 20px; margin:14px 0; }
+    .steps li { color:var(--text); margin-bottom:6px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="nav">
+      <a href="#en">English</a>
+      <a href="#tr">Türkçe</a>
+      <a href="privacy-policy.html">Privacy Policy</a>
+      <a href="kvkk.html">KVKK Aydınlatma Metni</a>
+      <a href="terms-of-use.html">Terms of Use</a>
+    </div>
+
+    <div id="en" class="card">
+      <div class="badge">Google Play Data Safety • GDPR Art. 17 • CCPA • KVKK Art. 11</div>
+      <h1>Account &amp; Data Deletion — NeuroPulse Lab (Kuralgames)</h1>
+      <p><strong>App:</strong> NeuroPulse Lab (<code>com.kuralgames.neuropulselab</code>)<br/>
+      <strong>Developer:</strong> Kuralgames</p>
+      <p>NeuroPulse Lab works fully offline without an account. If you optionally signed in with Google (Firebase Authentication) to sync your educational progress and appear on the Global ENP Leaderboard, you can permanently delete your account and all associated cloud and local data immediately.</p>
+
+      <h2>Option 1: Instant Self-Service Deletion Inside the App (Recommended)</h2>
+      <div class="steps">
+        <ol>
+          <li>Open <strong>NeuroPulse Lab</strong> on your device or web browser.</li>
+          <li>Go to the <strong>Settings</strong> tab.</li>
+          <li>Tap <strong>Legal &amp; Privacy Center</strong>.</li>
+          <li>Scroll to <strong>Delete All Local &amp; Cloud Data</strong> and confirm.</li>
+        </ol>
+      </div>
+      <p>This action executes immediately and deletes:</p>
+      <ul>
+        <li>Your Firebase Authentication account record (when signed in).</li>
+        <li>Your private Cloud Firestore progress document (<code>technicians/{uid}</code> in EU <code>europe-west1</code>).</li>
+        <li>Your public anonymized Global ENP Leaderboard entry (<code>leaderboard/{uid}</code>).</li>
+        <li>All local on-device progress, FSRS cards, study heatmap, and privacy preferences.</li>
+      </ul>
+
+      <h2>Option 2: Request Deletion After Uninstalling the App</h2>
+      <p>If you have already uninstalled NeuroPulse Lab and wish to delete your optional Firebase account and leaderboard data without reinstalling:</p>
+      <ul>
+        <li>Email the official <strong>Kuralgames Developer Support</strong> address listed on the <strong>NeuroPulse Lab</strong> Google Play Store page with the subject <code>Data Deletion Request — NeuroPulse Lab</code> and the Google email address used to sign in.</li>
+        <li>Verified requests are completed within <strong>7 business days</strong> (and always within the 30-day statutory window under GDPR / CCPA / KVKK).</li>
+      </ul>
+
+      <h2>Data Retention &amp; Billing Note</h2>
+      <ul>
+        <li>No clinical patient data (PHI) is ever collected or stored.</li>
+        <li>Deleting your app data does <strong>not</strong> cancel active Google Play subscriptions. To manage or cancel subscriptions, visit <a href="https://play.google.com/store/account/subscriptions">Google Play Subscriptions</a>.</li>
+        <li>Google Play purchase receipts remain governed by Google LLC's legal/tax retention policies and allow you to restore non-consumable purchases (such as Remove Ads Forever) via <em>Restore Purchases</em>.</li>
+      </ul>
+    </div>
+
+    <div id="tr" class="card">
+      <div class="badge">6698 Sayılı KVKK Md. 11 • Google Play Hesap Silme Politikası</div>
+      <h1>Hesap ve Veri Silme Talebi — NeuroPulse Lab (Kuralgames)</h1>
+      <p><strong>Uygulama:</strong> NeuroPulse Lab (<code>com.kuralgames.neuropulselab</code>)<br/>
+      <strong>Veri Sorumlusu:</strong> Kuralgames</p>
+      <p>NeuroPulse Lab hesap açmadan çevrimdışı kullanılabilir. İsteğe bağlı Google Girişi (Firebase Authentication) ile bulut eşitleme ve liderlik tablosu kullandıysanız hesabınızı ve tüm verilerinizi tek dokunuşla kalıcı olarak silebilirsiniz.</p>
+
+      <h2>Seçenek 1: Uygulama İçinden Anında Kalıcı Silme (Önerilen)</h2>
+      <div class="steps">
+        <ol>
+          <li><strong>NeuroPulse Lab</strong> uygulamasını açın.</li>
+          <li><strong>Ayarlar</strong> sekmesine gidin.</li>
+          <li><strong>Yasal &amp; Gizlilik Merkezi</strong> bölümünü açın.</li>
+          <li><strong>Tüm Yerel &amp; Bulut Verilerini Sil</strong> seçeneğine dokunup onaylayın.</li>
+        </ol>
+      </div>
+      <p>Bu işlem anında Firebase Authentication hesabınızı, Avrupa (<code>europe-west1</code>) Cloud Firestore ilerleme belgenizi (<code>technicians/{uid}</code>), liderlik tablosu kaydınızı (<code>leaderboard/{uid}</code>) ve cihazdaki tüm yerel verilerinizi kalıcı olarak siler.</p>
+
+      <h2>Seçenek 2: Uygulamayı Kaldırdıysanız E-posta ile Silme Talebi</h2>
+      <p>Uygulamayı sildiyseniz Google Play Store üzerindeki resmi <strong>Kuralgames Geliştirici Destek</strong> e-posta adresine <code>Veri Silme Talebi — NeuroPulse Lab</code> başlığı ve giriş yaptığınız Google hesabıyla ulaşabilirsiniz. Talebiniz en geç <strong>7 iş günü</strong> içinde (ve her koşulda KVKK'nın 30 günlük yasal süresi içinde) tamamlanır.</p>
+
+      <h2>Abonelik ve Satın Alma Notu</h2>
+      <p>Uygulama verilerini silmek aktif Google Play aboneliklerini otomatik iptal etmez; abonelik yönetimi için <a href="https://play.google.com/store/account/subscriptions">Google Play Abonelikler</a> sayfasını kullanabilirsiniz.</p>
+    </div>
+  </div>
+</body>
+</html>

@@ -4,6 +4,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      require_production_secrets:
+        description: 'Strict Play Store Release mode (fail if keystore or live AdMob secrets are missing)'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   build-android:
@@ -30,14 +36,28 @@ jobs:
           flutter analyze
           flutter test
 
-      - name: Configure Play Store upload keystore & production AdMob (optional secrets)
+      - name: Configure Play Store upload keystore & production AdMob
         env:
+          REQUIRE_PROD: ${{ inputs.require_production_secrets }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
+          ADMOB_BANNER_ID: ${{ secrets.ADMOB_BANNER_ID }}
+          ADMOB_INTERSTITIAL_ID: ${{ secrets.ADMOB_INTERSTITIAL_ID }}
+          ADMOB_REWARDED_ID: ${{ secrets.ADMOB_REWARDED_ID }}
         run: |
+          if [ "$REQUIRE_PROD" = "true" ]; then
+            for var in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_PASSWORD KEY_ALIAS ADMOB_APP_ID ADMOB_BANNER_ID ADMOB_INTERSTITIAL_ID ADMOB_REWARDED_ID; do
+              if [ -z "${!var}" ]; then
+                echo "Error: Strict Play Store Release mode requires repository secret $var." >&2
+                exit 1
+              fi
+            done
+          fi
+
+          SIGNING_MODE="Debug Fallback (set KEYSTORE_* secrets for Play Store upload)"
           if [ -n "$KEYSTORE_BASE64" ]; then
             if [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
               echo "Error: KEYSTORE_BASE64 is set but KEYSTORE_PASSWORD/KEY_PASSWORD/KEY_ALIAS is missing." >&2
@@ -50,18 +70,33 @@ jobs:
           keyAlias=$KEY_ALIAS
           storeFile=../upload-keystore.jks
           EOF
+            SIGNING_MODE="Release Upload Keystore (Play Store Ready)"
             echo "Release upload keystore configured at android/upload-keystore.jks."
           else
             echo "No release keystore secrets set; building with debug signing fallback."
           fi
 
+          ADMOB_MODE="Google Official Test Ad IDs (set ADMOB_* secrets for live revenue)"
           if [ -n "$ADMOB_APP_ID" ]; then
             sed -i "s|ca-app-pub-3940256099942544~3347511713|${ADMOB_APP_ID}|g" android/app/src/main/AndroidManifest.xml
             grep -q "${ADMOB_APP_ID}" android/app/src/main/AndroidManifest.xml
+            if [ -n "$ADMOB_BANNER_ID" ] && [ -n "$ADMOB_INTERSTITIAL_ID" ] && [ -n "$ADMOB_REWARDED_ID" ]; then
+              ADMOB_MODE="Production Kuralgames AdMob IDs (Live Revenue)"
+            fi
             echo "Production AdMob App ID injected into AndroidManifest.xml."
           else
             echo "No ADMOB_APP_ID secret set; keeping Google AdMob Test App ID."
           fi
+
+          VERSION_LINE=$(grep '^version:' pubspec.yaml | awk '{print $2}')
+          {
+            echo "### NeuroPulse Lab Android Release Summary"
+            echo "- **Version:** \`$VERSION_LINE\`"
+            echo "- **Package:** \`com.kuralgames.neuropulselab\`"
+            echo "- **Target SDK:** \`36\` (Android 16)"
+            echo "- **Signing Mode:** $SIGNING_MODE"
+            echo "- **AdMob Mode:** $ADMOB_MODE"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build Google Play App Bundle (.aab)
         env:
@@ -108,3 +143,10 @@ jobs:
         with:
           name: neuropulse-lab-release-apk
           path: build/app/outputs/apk/release/app-release.apk
+
+      - name: Upload R8/ProGuard Deobfuscation Mapping (Play Vitals)
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuropulse-lab-proguard-mapping
+          path: build/app/outputs/mapping/release/mapping.txt
+          if-no-files-found: warn
