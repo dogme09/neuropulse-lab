@@ -40,6 +40,8 @@ class CareerScreen extends StatelessWidget {
         Icons.local_hospital_rounded, AppColors.gold),
     _BadgeDef('badge_srs_master', 'badge_srs_master_t', 'badge_srs_master_d',
         Icons.style_rounded, AppColors.cyan),
+    _BadgeDef('badge_academy', 'badge_academy_t', 'badge_academy_d',
+        Icons.school_rounded, AppColors.teal),
   ];
 
   @override

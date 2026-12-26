@@ -26,6 +26,7 @@ import 'psg_staging_lab_screen.dart';
 import 'settings_screen.dart';
 import 'srs_flashcard_screen.dart';
 import 'ten_twenty_game_screen.dart';
+import 'training_academy_screen.dart';
 
 class SplashIntroScreen extends StatefulWidget {
   final GameState gameState;
@@ -392,7 +393,7 @@ class _HomeShellState extends State<HomeShell> {
             index: _tabIndex,
             children: [
               _buildLabHub(l10n),
-              const AtlasScreen(),
+              AtlasScreen(gameState: widget.gameState),
               CareerScreen(gameState: widget.gameState),
               SettingsScreen(gameState: widget.gameState),
             ],
@@ -665,6 +666,126 @@ class _HomeShellState extends State<HomeShell> {
                 ],
               ),
             ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // Interactive ENP Training Academy Card (8 Structured Clinical Lessons)
+        InkWell(
+          key: const Key('home_academy_card'),
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) =>
+                    TrainingAcademyScreen(gameState: widget.gameState),
+              ),
+            );
+          },
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  AppColors.teal.withValues(alpha: 0.16),
+                  AppColors.surfaceElevated,
+                ],
+                begin: AlignmentDirectional.topStart,
+                end: AlignmentDirectional.bottomEnd,
+              ),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: AppColors.teal.withValues(alpha: 0.65),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: AppColors.teal.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.school_rounded,
+                        color: AppColors.teal,
+                        size: 25,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                l10n.tr('edu_academy_title'),
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppColors.teal.withValues(alpha: 0.2),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  '${widget.gameState.completedLessonsCount}/${widget.gameState.totalTrainingLessons}',
+                                  style: const TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.teal,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            l10n.tr('edu_home_card_sub'),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                              height: 1.32,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    const Icon(Icons.chevron_right_rounded,
+                        color: AppColors.teal, size: 24),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: widget.gameState.totalTrainingLessons == 0
+                        ? 0
+                        : widget.gameState.completedLessonsCount /
+                            widget.gameState.totalTrainingLessons,
+                    minHeight: 5,
+                    backgroundColor: AppColors.bg,
+                    valueColor: const AlwaysStoppedAnimation<Color>(
+                      AppColors.teal,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 14),

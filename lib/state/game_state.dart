@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_localizations.dart';
 import '../models/clinical_models.dart';
+import '../models/training_curriculum.dart';
 import '../services/ad_service.dart';
 import '../services/sound_service.dart';
 import '../widgets/neuro_waveform_canvas.dart';
@@ -168,6 +169,7 @@ class GameState extends ChangeNotifier {
   static const _kTextScale = 'np_text_scale';
   static const _kDailyGoal = 'np_daily_goal';
   static const _kHighContrastGrid = 'np_high_contrast_grid';
+  static const _kCompletedLessons = 'np_completed_lessons';
 
   static const int maxStreakFreezes = 3;
   static const int costStreakFreeze = 50;
@@ -252,6 +254,19 @@ class GameState extends ChangeNotifier {
 
   final Set<String> _unlockedBadges = {};
   final Set<String> _mistakeIds = {};
+  final Set<String> _completedLessons = {};
+  final Set<String> _doubledLessons = {};
+
+  Set<String> get completedLessons => Set.unmodifiable(_completedLessons);
+  int get completedLessonsCount => _completedLessons.length;
+  int get totalTrainingLessons => TrainingCurriculum.lessons.length;
+  bool isLessonCompleted(String lessonId) => _completedLessons.contains(lessonId);
+  TrainingLesson get nextRecommendedLesson {
+    for (final lesson in TrainingCurriculum.lessons) {
+      if (!_completedLessons.contains(lesson.id)) return lesson;
+    }
+    return TrainingCurriculum.lessons.first;
+  }
 
   /// Optional callback fired after meaningful progress changes (e.g. for Firebase cloud sync).
   VoidCallback? onProgressChanged;
@@ -560,6 +575,9 @@ class GameState extends ChangeNotifier {
     _processedTxIds
       ..clear()
       ..addAll(_prefs?.getStringList(_kProcessedTxIds) ?? const []);
+    _completedLessons
+      ..clear()
+      ..addAll(_prefs?.getStringList(_kCompletedLessons) ?? const []);
     AdService.instance.setEntitlements(
       isAdFree: isAdFree,
       isProVip: _isProSubscriber,
@@ -1501,6 +1519,68 @@ class GameState extends ChangeNotifier {
     return true;
   }
 
+  /// Completes a structured ENP Training Academy lesson. First completion awards
+  /// XP (with Pro VIP +50% bonus) and NP Coins, logs study heatmap activity, marks
+  /// the daily lab quest done, and unlocks `badge_academy` when all lessons finish.
+  /// Re-taking an already completed lesson is free and idempotent.
+  Future<({int xpAwarded, int coinsAwarded, bool isFirstCompletion})>
+      completeTrainingLesson({
+    required String lessonId,
+    int xpReward = 60,
+    int coinReward = 25,
+    bool doubled = false,
+    DateTime? nowOverride,
+  }) async {
+    final now = nowOverride ?? DateTime.now();
+    final isFirst = !_completedLessons.contains(lessonId);
+
+    var xpAwarded = 0;
+    var coinsAwarded = 0;
+    if (isFirst) {
+      _completedLessons.add(lessonId);
+      final baseXp = _isProSubscriber ? (xpReward * 1.5).round() : xpReward;
+      xpAwarded = doubled ? baseXp * 2 : baseXp;
+      coinsAwarded = doubled ? coinReward * 2 : coinReward;
+      if (doubled) _doubledLessons.add(lessonId);
+      _totalXp += xpAwarded;
+      _clinicalCoins += coinsAwarded;
+      if (_completedLessons.length >= TrainingCurriculum.lessons.length) {
+        _unlockedBadges.add('badge_academy');
+      }
+    } else if (doubled && !_doubledLessons.contains(lessonId)) {
+      _doubledLessons.add(lessonId);
+      final baseXp = _isProSubscriber ? (xpReward * 1.5).round() : xpReward;
+      xpAwarded = baseXp;
+      coinsAwarded = coinReward;
+      _totalXp += xpAwarded;
+      _clinicalCoins += coinsAwarded;
+    }
+
+    _rolloverQuestsIfNeeded(now);
+    _questLabDone = true;
+
+    await _prefs?.setStringList(_kCompletedLessons, _completedLessons.toList());
+    if (xpAwarded > 0) {
+      await _prefs?.setInt(_kXp, _totalXp);
+    }
+    if (coinsAwarded > 0) {
+      await _prefs?.setInt(_kCoins, _clinicalCoins);
+    }
+    if (_unlockedBadges.contains('badge_academy')) {
+      await _prefs?.setStringList(_kBadges, _unlockedBadges.toList());
+    }
+    await _persistQuests();
+    await _recordDailyActivity(delta: isFirst ? 2 : 1, now: now);
+
+    notifyListeners();
+    onProgressChanged?.call();
+    return (
+      xpAwarded: xpAwarded,
+      coinsAwarded: coinsAwarded,
+      isFirstCompletion: isFirst,
+    );
+  }
+
   Future<void> resetAllProgress() async {
     _totalXp = 0;
     _hearts = maxHearts;
@@ -1534,6 +1614,8 @@ class GameState extends ChangeNotifier {
     _activityLog.clear();
     _unlockedBadges.clear();
     _mistakeIds.clear();
+    _completedLessons.clear();
+    _doubledLessons.clear();
     for (final key in _moduleMastery.keys) {
       _moduleMastery[key] = 0;
       await _prefs?.remove('$_kMasteryPrefix$key');
@@ -1573,6 +1655,7 @@ class GameState extends ChangeNotifier {
     await _prefs?.remove(_kAdChestDate);
     await _prefs?.remove(_kAdChestSteps);
     await _prefs?.remove(_kAdChestMegaClaimed);
+    await _prefs?.remove(_kCompletedLessons);
     notifyListeners();
   }
 }

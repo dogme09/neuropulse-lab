@@ -1,11 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import '../models/clinical_models.dart';
+import '../state/game_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/neuro_waveform_canvas.dart';
+import 'training_academy_screen.dart';
 
 class AtlasScreen extends StatelessWidget {
-  const AtlasScreen({super.key});
+  final GameState? gameState;
+
+  const AtlasScreen({super.key, this.gameState});
 
   static const List<_AtlasCategory> _categories = [
     _AtlasCategory(
@@ -220,6 +224,67 @@ class AtlasScreen extends StatelessWidget {
             color: AppColors.textSecondary,
           ),
         ),
+        if (gameState != null) ...[
+          const SizedBox(height: 14),
+          InkWell(
+            key: const Key('atlas_academy_banner'),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      TrainingAcademyScreen(gameState: gameState!),
+                ),
+              );
+            },
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.teal.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: AppColors.teal.withValues(alpha: 0.55),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.school_rounded,
+                      color: AppColors.teal, size: 26),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.tr('edu_academy_title'),
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          l10n.tr('edu_progress_label', {
+                            'done': '${gameState!.completedLessonsCount}',
+                            'total': '${gameState!.totalTrainingLessons}',
+                          }),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.teal,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.arrow_forward_rounded,
+                      color: AppColors.teal, size: 20),
+                ],
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         ..._categories.map((cat) {
           return Padding(

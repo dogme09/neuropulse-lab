@@ -9,6 +9,7 @@ import 'package:neuropulse_lab/config/billing_config.dart';
 import 'package:neuropulse_lab/l10n/app_localizations.dart';
 import 'package:neuropulse_lab/main.dart';
 import 'package:neuropulse_lab/models/clinical_models.dart';
+import 'package:neuropulse_lab/models/training_curriculum.dart';
 import 'package:neuropulse_lab/screens/blitz_shift_screen.dart';
 import 'package:neuropulse_lab/screens/career_screen.dart';
 import 'package:neuropulse_lab/screens/clinical_quiz_screen.dart';
@@ -28,6 +29,7 @@ import 'package:neuropulse_lab/screens/settings_screen.dart';
 import 'package:neuropulse_lab/screens/shift_summary_screen.dart';
 import 'package:neuropulse_lab/screens/srs_flashcard_screen.dart';
 import 'package:neuropulse_lab/screens/ten_twenty_game_screen.dart';
+import 'package:neuropulse_lab/screens/training_academy_screen.dart';
 import 'package:neuropulse_lab/services/ad_service.dart';
 import 'package:neuropulse_lab/services/billing_service.dart';
 import 'package:neuropulse_lab/services/firebase_cloud_service.dart';
@@ -2200,6 +2202,123 @@ void main() {
       // Unmount BlitzShiftScreen so its periodic countdown timer is cancelled cleanly
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
+    });
+
+    test(
+        'v2.9 ENP Training Academy completes 8 lessons idempotently, unlocks badge_academy & resets cleanly',
+        () async {
+      expect(TrainingCurriculum.lessons.length, 8);
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      final first = await state.completeTrainingLesson(
+        lessonId: TrainingCurriculum.lessons.first.id,
+        xpReward: 60,
+        coinReward: 25,
+      );
+      expect(first.isFirstCompletion, isTrue);
+      expect(first.xpAwarded, 60);
+      expect(first.coinsAwarded, 25);
+      expect(state.completedLessonsCount, 1);
+      expect(state.questLabDone, isTrue);
+
+      // Replay does not double-farm XP
+      final replay = await state.completeTrainingLesson(
+        lessonId: TrainingCurriculum.lessons.first.id,
+        xpReward: 60,
+        coinReward: 25,
+      );
+      expect(replay.isFirstCompletion, isFalse);
+      expect(replay.xpAwarded, 0);
+
+      for (final lesson in TrainingCurriculum.lessons.skip(1)) {
+        await state.completeTrainingLesson(
+          lessonId: lesson.id,
+          xpReward: lesson.xpReward,
+          coinReward: lesson.coinReward,
+        );
+      }
+      expect(state.completedLessonsCount, 8);
+      expect(state.unlockedBadges.contains('badge_academy'), isTrue);
+
+      await state.resetAllProgress();
+      expect(state.completedLessonsCount, 0);
+    });
+
+    testWidgets(
+        'v2.9 TrainingAcademyScreen & TrainingLessonScreen complete 3-step TR lesson with 0 hearts lost and launch linked lab',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({'np_lang': 'tr'});
+      final state = GameState();
+      await state.init();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('tr'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: TrainingAcademyScreen(gameState: state),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.text('Klinik Eğitim Akademisi'), findsOneWidget);
+      expect(find.text('0/8'), findsOneWidget);
+
+      // Open Lesson 1
+      final l1 = find.byKey(const Key('academy_lesson_lesson_onboarding'));
+      await tester.ensureVisible(l1);
+      await tester.tap(l1);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      // Step 1 -> Step 2
+      final toProtocol = find.byKey(const Key('lesson_next_to_protocol'));
+      await tester.drag(find.byType(ListView).last, const Offset(0, -400));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.ensureVisible(toProtocol);
+      await tester.tap(toProtocol);
+      await tester.pump(const Duration(milliseconds: 150));
+
+      // Step 2 -> Step 3 Checkpoint Quiz
+      final toQuiz = find.byKey(const Key('lesson_next_to_quiz'));
+      await tester.drag(find.byType(ListView).last, const Offset(0, -300));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.ensureVisible(toQuiz);
+      await tester.tap(toQuiz);
+      await tester.pump(const Duration(milliseconds: 150));
+
+      // Tap WRONG option first -> verify zero hearts lost!
+      await tester.tap(find.byKey(const Key('lesson_option_0')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(state.hearts, GameState.maxHearts);
+
+      // Tap CORRECT option (index 1: 10 Hz Alpha) and complete lesson
+      await tester.tap(find.byKey(const Key('lesson_option_1')));
+      await tester.pump(const Duration(milliseconds: 100));
+      final completeBtn = find.byKey(const Key('lesson_complete_btn'));
+      await tester.ensureVisible(completeBtn);
+      await tester.tap(completeBtn);
+      await tester.pump(const Duration(milliseconds: 250));
+
+      expect(find.byKey(const Key('lesson_completed_card')), findsOneWidget);
+      expect(state.isLessonCompleted('lesson_onboarding'), isTrue);
+      expect(state.totalXp, 60);
+
+      // Launch linked Practice Lab (FilterSandboxScreen)
+      final practiceBtn = find.byKey(const Key('lesson_practice_lab_btn'));
+      await tester.ensureVisible(practiceBtn);
+      await tester.tap(practiceBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.byType(FilterSandboxScreen), findsOneWidget);
     });
   });
 }
