@@ -357,15 +357,17 @@ class _ControlCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Text(
                 valueBadge,
                 style: TextStyle(
@@ -451,22 +453,26 @@ class _FilterSandboxPainter extends CustomPainter {
     final rawPath = Path();
     final outPath = Path();
 
+    // True 1st-order analog high-pass & low-pass magnitude transfer functions
+    double hpMag(double f) => (f / lffHz) / sqrt(1.0 + pow(f / lffHz, 2));
+    double lpMag(double f) => 1.0 / sqrt(1.0 + pow(f / hffHz, 2));
+
     // Gain factor: 7 µV/mm is 1.0x reference. Lower µV/mm => taller!
     final gain = (7.0 / sensitivityUvMm).clamp(0.25, 1.55);
-    // LFF attenuates 1.4 Hz Delta wave
-    final deltaAtten = lffHz >= 5.0
-        ? 0.18
-        : (lffHz >= 1.0 ? 0.78 : 1.0);
-    // HFF attenuates & widens sharp cortical spike
+    final deltaAtten = hpMag(1.4) * lpMag(1.4);
+    final alphaAtten = hpMag(10.0) * lpMag(10.0);
+    // HFF attenuates & widens sharp cortical spike (~30–50 Hz spectral energy)
     final spikeAmp = hffHz <= 15 ? 0.30 : (hffHz <= 35 ? 0.72 : 1.0);
     final spikeWidth = hffHz <= 15 ? 0.085 : (hffHz <= 35 ? 0.042 : 0.024);
-    // Mains 50/60 Hz intrusion when impedance > 5 kΩ
+    // Mains 60 Hz intrusion when impedance > 5 kΩ (attenuated by HFF & Notch, scaled by gain)
     final rawMains = impedanceKOhm <= 5.0
         ? 0.0
         : ((impedanceKOhm - 5.0) / 25.0).clamp(0.0, 1.0) * 0.75;
-    final filteredMains = notchOn ? rawMains * 0.08 : rawMains;
+    final mainsHffAtten = lpMag(60.0);
+    final filteredMains =
+        rawMains * mainsHffAtten * (notchOn ? 0.08 : 1.0);
 
-    const samples = 240;
+    const samples = 720; // 180 Hz sampling across 4s -> 90 Hz Nyquist (no 60 Hz aliasing)
     const twoPi = 2 * pi;
 
     for (int i = 0; i <= samples; i++) {
@@ -480,14 +486,16 @@ class _FilterSandboxPainter extends CustomPainter {
       final trueSpike = exp(-pow((local - 0.75) / 0.024, 2)) * 1.05;
       final filteredSpike =
           exp(-pow((local - 0.75) / spikeWidth, 2)) * 1.05 * spikeAmp;
-      final mains = sin(twoPi * 52.0 * u * 4.0 + phase * 38);
+      final mains = sin(twoPi * 60.0 * t);
 
       final rawVal = (delta + alpha + trueSpike) * 0.68;
-      final outVal =
-          ((delta * deltaAtten + alpha + filteredSpike) * gain +
-                  mains * filteredMains)
+      final outVal = ((delta * deltaAtten +
+                      alpha * alphaAtten +
+                      filteredSpike +
+                      mains * filteredMains) *
+                  gain)
               .clamp(-1.45, 1.45) *
-              0.68;
+          0.68;
 
       final ry = rawCy - rawVal * ampScale;
       final oy = outCy - outVal * ampScale;
@@ -597,8 +605,8 @@ class _FilterBodePainter extends CustomPainter {
     final plotW = max(40.0, size.width - leftPad - rightPad);
     final plotH = max(20.0, size.height - topPad - bottomPad);
 
-    // Log frequency domain: 0.2 Hz -> 120 Hz
-    final logMin = log(0.2);
+    // Log frequency domain: 0.08 Hz -> 120 Hz (displays 0.1 Hz LFF cutoff cleanly)
+    final logMin = log(0.08);
     final logMax = log(120.0);
 
     double freqToX(double f) {
@@ -633,7 +641,7 @@ class _FilterBodePainter extends CustomPainter {
     );
 
     // Reference frequency ticks
-    for (final f in const [0.5, 1.0, 5.0, 15.0, 35.0, 60.0, 100.0]) {
+    for (final f in const [0.1, 0.5, 1.0, 5.0, 15.0, 35.0, 60.0, 100.0]) {
       final x = freqToX(f);
       canvas.drawLine(
         Offset(x, topPad),
@@ -642,7 +650,7 @@ class _FilterBodePainter extends CustomPainter {
           ..color = const Color(0xFF13263E)
           ..strokeWidth = 0.7,
       );
-      final lbl = f < 1 ? '0.5' : '${f.round()}';
+      final lbl = f < 1 ? f.toStringAsFixed(1) : '${f.round()}';
       _paintText(
         canvas,
         lbl,
@@ -652,7 +660,7 @@ class _FilterBodePainter extends CustomPainter {
       );
     }
 
-    // Transfer magnitude H(f) = HP(f, lff) * LP(f, hff) * Notch(f, 55Hz)
+    // Transfer magnitude H(f) = HP(f, lff) * LP(f, hff) * Notch(f, 60Hz)
     final curvePath = Path();
     final fillPath = Path();
     const steps = 160;
@@ -664,8 +672,8 @@ class _FilterBodePainter extends CustomPainter {
       final lp = 1.0 / sqrt(1.0 + pow(f / hffHz, 2));
       double notch = 1.0;
       if (notchOn) {
-        final dist = (f - 55.0) / 5.5;
-        notch = 1.0 - 0.88 * exp(-dist * dist);
+        final dist = (f - 60.0) / 4.5;
+        notch = 1.0 - 0.90 * exp(-dist * dist);
       }
       final mag = (hp * lp * notch).clamp(0.0, 1.0);
       final x = leftPad + u * plotW;

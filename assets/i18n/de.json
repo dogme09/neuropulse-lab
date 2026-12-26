@@ -160,7 +160,7 @@
   "settings_confirm": "Zurücksetzen",
   "settings_about_title": "Über NeuroPulse Lab",
   "settings_about_body": "Entwickelt von Kuralgames für Studierende und Fachkräfte der Elektroneurophysiologie (MT-F). Reine Bildungssimulation — nicht zur Patientendiagnostik bestimmt.",
-  "settings_version": "Version 2.7.0 • Google Play bereit",
+  "settings_version": "Version 2.7.1 • Google Play bereit",
   "el_fp1_clue": "Linke frontopolare Elektrode — Hauptableitung für Blinzelartefakte",
   "el_fp1_pearl": "Fp1 liegt links 10% oberhalb des Nasions. Durch die Aufwärtsrotation des Hornhaut-Netzhaut-Dipols entstehen hier große langsame Blinzel-Ausschläge.",
   "el_fp2_clue": "Rechte frontopolare Elektrode — 10% oberhalb des Nasions rechts",
@@ -533,9 +533,9 @@
   "badge_ncs_pro_d": "Schließe das NLG-Geschwindigkeitslabor mit ≥80% Genauigkeit ab.",
   "game_fifty_fifty_ad": "50/50 (Werbung)",
   "supply_drop_title": "Klinisches Versorgungspaket",
-  "supply_drop_desc": "Optionale belohnte Anzeige • +100 XP & 5/5 Herzen",
+  "supply_drop_desc": "Optionale belohnte Anzeige • +100 XP, +50 NP & 5/5 Herzen",
   "supply_drop_btn": "Werbung",
-  "supply_drop_claimed": "Versorgungspaket erhalten (+100 XP & 5/5 Herzen)!",
+  "supply_drop_claimed": "Versorgungspaket erhalten (+100 XP, +50 NP & 5/5 Herzen)!",
   "supply_drop_cooldown": "In 4h wieder verfügbar",
   "legal_gate_title": "Datenschutz, Alter & Medizinischer Hinweis",
   "legal_gate_subtitle": "NeuroPulse Lab von Kuralgames erfüllt EU-/UK-DSGVO, US-CCPA/COPPA sowie das türkische Gesetz Nr. 6698 (KVKK).",
@@ -1137,6 +1137,6 @@
   "settings_high_contrast": "Kontrastreiches Kurvenraster",
   "settings_high_contrast_desc": "Helleres Oszilloskop-Raster für helle Klinikräume",
   "settings_copy_report": "Lernbericht kopieren",
-  "settings_copy_report_toast": "Fortschrittsbericht in die Zwischenablage kopiert!"
+  "settings_copy_report_toast": "Fortschrittsbericht in die Zwischenablage kopiert!",
+  "settings_goal_chip": "{n} / Tag"
 }
-

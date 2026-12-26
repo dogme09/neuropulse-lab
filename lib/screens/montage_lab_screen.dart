@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import '../models/clinical_models.dart';
+import '../services/ad_service.dart';
+import '../services/sound_service.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ad_banner_slot.dart';
@@ -83,6 +85,12 @@ class _MontageLabScreenState extends State<MontageLabScreen>
     if (_answered) return;
     final isCorrect = idx == _currentFocusIdx;
 
+    if (isCorrect) {
+      SoundService.instance.playCorrect(fever: _streak + 1 >= 3);
+    } else {
+      SoundService.instance.playWrong();
+    }
+
     if (widget.gameState.hapticsEnabled) {
       if (isCorrect) {
         HapticFeedback.lightImpact();
@@ -124,7 +132,9 @@ class _MontageLabScreenState extends State<MontageLabScreen>
   bool _finishing = false;
 
   Future<void> _nextOrFinish() async {
+    if (!_answered) return;
     if (_roundIndex + 1 < _rounds.length) {
+      SoundService.instance.playClick();
       setState(() {
         _roundIndex++;
         _selectedElectrodeIdx = null;
@@ -135,7 +145,7 @@ class _MontageLabScreenState extends State<MontageLabScreen>
 
     if (_finishing) return;
     _finishing = true;
-    await widget.gameState.recordShiftResult(
+    final shouldShowInterstitial = await widget.gameState.recordShiftResult(
       module: GameModuleId.eegLab,
       totalQuestions: _rounds.length,
       correctAnswers: _correct,
@@ -143,6 +153,9 @@ class _MontageLabScreenState extends State<MontageLabScreen>
       sessionBestStreak: _bestStreak,
     );
     await widget.gameState.markLabSessionCompleted();
+    if (shouldShowInterstitial) {
+      await AdService.instance.showInterstitialIfEligible();
+    }
 
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
@@ -172,7 +185,7 @@ class _MontageLabScreenState extends State<MontageLabScreen>
         title: Text(l10n.tr('montage_title')),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 14),
+            padding: const EdgeInsetsDirectional.only(end: 14),
             child: Center(
               child: Text(
                 '+$_xpEarned XP',
@@ -316,7 +329,7 @@ class _MontageLabScreenState extends State<MontageLabScreen>
 
                 return Expanded(
                   child: Padding(
-                    padding: EdgeInsets.only(right: idx < 4 ? 8 : 0),
+                    padding: EdgeInsetsDirectional.only(end: idx < 4 ? 8 : 0),
                     child: InkWell(
                       onTap: _answered ? null : () => _selectElectrode(idx),
                       borderRadius: BorderRadius.circular(14),

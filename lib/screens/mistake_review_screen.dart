@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import '../models/clinical_models.dart';
+import '../services/sound_service.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/neuro_waveform_canvas.dart';
@@ -30,6 +31,7 @@ class _MistakeReviewScreenState extends State<MistakeReviewScreen> {
     final questions =
         ClinicalDataBank.buildQuestionsByIds(widget.gameState.mistakeQuestionIds);
     if (questions.isEmpty) return;
+    SoundService.instance.playClick();
     setState(() {
       _drillQuestions = questions;
       _drillIndex = 0;
@@ -44,6 +46,12 @@ class _MistakeReviewScreenState extends State<MistakeReviewScreen> {
     if (_answered) return;
     final current = _drillQuestions[_drillIndex];
     final isCorrect = idx == current.correctShuffledIndex;
+
+    if (isCorrect) {
+      SoundService.instance.playCorrect();
+    } else {
+      SoundService.instance.playWrong();
+    }
 
     if (widget.gameState.hapticsEnabled) {
       isCorrect ? HapticFeedback.lightImpact() : HapticFeedback.heavyImpact();
@@ -62,7 +70,9 @@ class _MistakeReviewScreenState extends State<MistakeReviewScreen> {
   }
 
   void _nextDrillQuestion() {
+    if (!_answered) return;
     if (_drillIndex + 1 < _drillQuestions.length) {
+      SoundService.instance.playClick();
       setState(() {
         _drillIndex++;
         _selectedOption = null;
@@ -70,6 +80,7 @@ class _MistakeReviewScreenState extends State<MistakeReviewScreen> {
       });
     } else {
       final l10n = AppLocalizations.of(context);
+      SoundService.instance.playVictory();
       setState(() => _inDrill = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -321,7 +332,7 @@ class _MistakeReviewScreenState extends State<MistakeReviewScreen> {
         actions: [
           Center(
             child: Padding(
-              padding: const EdgeInsets.only(right: 14),
+              padding: const EdgeInsetsDirectional.only(end: 14),
               child: Text(
                 '${_drillIndex + 1}/${_drillQuestions.length}',
                 style: const TextStyle(

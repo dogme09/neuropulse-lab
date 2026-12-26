@@ -22,6 +22,8 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _cloudBusy = false;
+  bool _busyRestore = false;
+  bool _busyConsent = false;
 
   GameState get gameState => widget.gameState;
 
@@ -105,137 +107,144 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: 14),
 
-        // 1. Technician Account, Active Plan & Cloud Sync Card
-        Container(
-          key: const Key('settings_profile_card'),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF102438), Color(0xFF0E1828)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: gameState.isProSubscriber
-                  ? AppColors.gold.withValues(alpha: 0.65)
-                  : AppColors.teal.withValues(alpha: 0.45),
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+        // 1. Technician Account, Active Plan & Cloud Sync Card (reacts live to FirebaseCloudService)
+        ListenableBuilder(
+          listenable: cloud,
+          builder: (context, _) {
+            return Container(
+              key: const Key('settings_profile_card'),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF102438), Color(0xFF0E1828)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: gameState.isProSubscriber
+                      ? AppColors.gold.withValues(alpha: 0.65)
+                      : AppColors.teal.withValues(alpha: 0.45),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: AppColors.teal.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      cloud.isSignedIn
-                          ? Icons.cloud_done_rounded
-                          : Icons.badge_rounded,
-                      color: AppColors.teal,
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n.tr('settings_profile_section'),
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w800,
-                          ),
+                  Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: AppColors.teal.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${l10n.tr(gameState.rankTitleKey)} • ${gameState.totalXp} XP',
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            color: AppColors.cyan,
-                            fontWeight: FontWeight.w700,
-                          ),
+                        child: Icon(
+                          cloud.isSignedIn
+                              ? Icons.cloud_done_rounded
+                              : Icons.badge_rounded,
+                          color: AppColors.teal,
+                          size: 22,
                         ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: (gameState.isProSubscriber
-                              ? AppColors.gold
-                              : gameState.hasRemoveAds
-                                  ? AppColors.phosphorGreen
-                                  : AppColors.surface)
-                          .withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: gameState.isProSubscriber
-                            ? AppColors.gold
-                            : gameState.hasRemoveAds
-                                ? AppColors.phosphorGreen
-                                : AppColors.border,
                       ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.tr('settings_profile_section'),
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${l10n.tr(gameState.rankTitleKey)} • ${gameState.totalXp} XP',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.cyan,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: (gameState.isProSubscriber
+                                  ? AppColors.gold
+                                  : gameState.hasRemoveAds
+                                      ? AppColors.phosphorGreen
+                                      : AppColors.surface)
+                              .withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: gameState.isProSubscriber
+                                ? AppColors.gold
+                                : gameState.hasRemoveAds
+                                    ? AppColors.phosphorGreen
+                                    : AppColors.border,
+                          ),
+                        ),
+                        child: Text(
+                          gameState.isProSubscriber
+                              ? 'PRO VIP'
+                              : gameState.hasRemoveAds
+                                  ? 'AD-FREE'
+                                  : 'FREE',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                            color: gameState.isProSubscriber
+                                ? AppColors.gold
+                                : gameState.hasRemoveAds
+                                    ? AppColors.phosphorGreen
+                                    : AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    cloud.isSignedIn
+                        ? l10n.tr('settings_cloud_connected', {
+                            'name': cloud.technicianDisplayName,
+                          })
+                        : l10n.tr('settings_cloud_guest'),
+                    style: const TextStyle(
+                      fontSize: 11.8,
+                      color: AppColors.textSecondary,
                     ),
-                    child: Text(
-                      gameState.isProSubscriber
-                          ? 'PRO VIP'
-                          : gameState.hasRemoveAds
-                              ? 'AD-FREE'
-                              : 'FREE',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        color: gameState.isProSubscriber
-                            ? AppColors.gold
-                            : gameState.hasRemoveAds
-                                ? AppColors.phosphorGreen
-                                : AppColors.textSecondary,
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: (_cloudBusy || cloud.isBusy)
+                          ? null
+                          : () => _handleCloudAction(l10n),
+                      icon: Icon(
+                        cloud.isSignedIn
+                            ? Icons.sync_rounded
+                            : Icons.login_rounded,
+                        size: 17,
+                      ),
+                      label: Text(
+                        cloud.isSignedIn
+                            ? l10n.tr('settings_sync_now')
+                            : l10n.tr('cloud_signin_btn'),
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-              Text(
-                cloud.isSignedIn
-                    ? l10n.tr('settings_cloud_connected', {
-                        'name': cloud.technicianDisplayName,
-                      })
-                    : l10n.tr('settings_cloud_guest'),
-                style: const TextStyle(
-                  fontSize: 11.8,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: _cloudBusy ? null : () => _handleCloudAction(l10n),
-                  icon: Icon(
-                    cloud.isSignedIn
-                        ? Icons.sync_rounded
-                        : Icons.login_rounded,
-                    size: 17,
-                  ),
-                  label: Text(
-                    cloud.isSignedIn
-                        ? l10n.tr('settings_sync_now')
-                        : l10n.tr('cloud_signin_btn'),
-                  ),
-                ),
-              ),
-            ],
-          ),
+            );
+          },
         ),
         const SizedBox(height: 12),
 
@@ -445,11 +454,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const Icon(Icons.graphic_eq_rounded,
                         color: AppColors.phosphorGreen, size: 19),
                     const SizedBox(width: 8),
-                    Text(
-                      l10n.tr('settings_audio_section'),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14.5,
+                    Expanded(
+                      child: Text(
+                        l10n.tr('settings_audio_section'),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14.5,
+                        ),
                       ),
                     ),
                   ],
@@ -474,7 +485,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               if (gameState.soundEnabled)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 12, 8),
                   child: Row(
                     children: [
                       const Icon(Icons.volume_up_rounded,
@@ -556,11 +567,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const Icon(Icons.tune_rounded,
                         color: AppColors.cyan, size: 19),
                     const SizedBox(width: 8),
-                    Text(
-                      l10n.tr('settings_display_section'),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14.5,
+                    Expanded(
+                      child: Text(
+                        l10n.tr('settings_display_section'),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14.5,
+                        ),
                       ),
                     ),
                   ],
@@ -572,8 +585,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
                           l10n.tr('settings_daily_goal'),
@@ -610,15 +626,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
+                      runSpacing: 6,
                       children: [5, 10, 20].map((target) {
                         final selected = gameState.dailyCaseGoal == target;
                         return ChoiceChip(
                           key: Key('settings_goal_$target'),
-                          label: Text('$target / day'),
+                          label: Text(
+                            l10n.tr('settings_goal_chip', {'n': '$target'}),
+                          ),
                           selected: selected,
-                          selectedColor: AppColors.teal.withValues(alpha: 0.24),
+                          selectedColor: AppColors.teal.withValues(alpha: 0.28),
                           backgroundColor: AppColors.bg,
-                          checkmarkColor: AppColors.teal,
+                          checkmarkColor: Colors.white,
+                          labelStyle: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: selected
+                                ? Colors.white
+                                : AppColors.textPrimary,
+                          ),
                           side: BorderSide(
                             color: selected ? AppColors.teal : AppColors.border,
                           ),
@@ -649,6 +674,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
+                      runSpacing: 6,
                       children: [
                         (1.0, 'settings_text_normal', 'settings_scale_100'),
                         (1.15, 'settings_text_large', 'settings_scale_115'),
@@ -663,9 +689,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             '${l10n.tr(labelKey)} (${(scale * 100).round()}%)',
                           ),
                           selected: selected,
-                          selectedColor: AppColors.cyan.withValues(alpha: 0.22),
+                          selectedColor: AppColors.cyan.withValues(alpha: 0.26),
                           backgroundColor: AppColors.bg,
-                          checkmarkColor: AppColors.cyan,
+                          checkmarkColor: Colors.white,
+                          labelStyle: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: selected
+                                ? Colors.white
+                                : AppColors.textPrimary,
+                          ),
                           side: BorderSide(
                             color: selected ? AppColors.cyan : AppColors.border,
                           ),
@@ -800,18 +832,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   key: const Key('settings_restore_purchases_btn'),
-                  onPressed: () async {
-                    await BillingService.instance.restorePurchases();
-                    if (context.mounted) {
-                      final key = BillingService.feedbackKeyFor(
-                            BillingService.instance.lastFeedback,
-                          ) ??
-                          'iap_status_restore_checked';
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(l10n.tr(key))),
-                      );
-                    }
-                  },
+                  onPressed: _busyRestore
+                      ? null
+                      : () async {
+                          setState(() => _busyRestore = true);
+                          try {
+                            await BillingService.instance.restorePurchases();
+                            if (context.mounted) {
+                              final key = BillingService.feedbackKeyFor(
+                                    BillingService.instance.lastFeedback,
+                                  ) ??
+                                  'iap_status_restore_checked';
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(l10n.tr(key))),
+                              );
+                            }
+                          } finally {
+                            if (mounted) {
+                              setState(() => _busyRestore = false);
+                            } else {
+                              _busyRestore = false;
+                            }
+                          }
+                        },
                   icon: const Icon(Icons.restore_rounded, size: 18),
                   label: Text(l10n.tr('iap_restore_btn')),
                 ),
@@ -864,17 +907,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     label: Text(l10n.tr('settings_privacy_btn')),
                   ),
                   OutlinedButton.icon(
-                    onPressed: () async {
-                      final shown =
-                          await AdService.instance.showPrivacyOptionsForm();
-                      if (!shown && context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(l10n.tr('settings_consent_not_req')),
-                          ),
-                        );
-                      }
-                    },
+                    onPressed: _busyConsent
+                        ? null
+                        : () async {
+                            setState(() => _busyConsent = true);
+                            try {
+                              final shown = await AdService.instance
+                                  .showPrivacyOptionsForm(
+                                allowInitialize: gameState.legalAccepted,
+                              );
+                              if (!shown && context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                        l10n.tr('settings_consent_not_req')),
+                                  ),
+                                );
+                              }
+                            } finally {
+                              if (mounted) {
+                                setState(() => _busyConsent = false);
+                              } else {
+                                _busyConsent = false;
+                              }
+                            }
+                          },
                     icon: const Icon(Icons.gpp_good_outlined, size: 18),
                     label: Text(l10n.tr('settings_manage_consent')),
                   ),
@@ -994,7 +1051,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             if (ok == true) {
               await gameState.resetAllProgress();
               if (FirebaseCloudService.instance.isSignedIn) {
-                await FirebaseCloudService.instance.deleteCloudUserData();
+                final deletedCloud = await FirebaseCloudService.instance
+                    .deleteCloudUserData(signOutAfterDelete: false);
+                if (!deletedCloud && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(l10n.tr('cloud_sync_failed'))),
+                  );
+                }
               }
             }
           },

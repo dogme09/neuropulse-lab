@@ -28,6 +28,7 @@ class _BlitzShiftScreenState extends State<BlitzShiftScreen> {
   late List<ShuffledQuestion> _deck;
   final List<ShiftReviewItem> _reviewItems = [];
   Timer? _timer;
+  Timer? _advanceTimer;
 
   int _secondsLeft = initialSeconds;
   int _index = 0;
@@ -37,6 +38,7 @@ class _BlitzShiftScreenState extends State<BlitzShiftScreen> {
   int _streak = 0;
   int _bestStreak = 0;
   bool _overtimeUsed = false;
+  bool _alarmPlayed = false;
   bool _finished = false;
   int? _flashChoiceIdx;
   bool? _flashWasCorrect;
@@ -54,7 +56,19 @@ class _BlitzShiftScreenState extends State<BlitzShiftScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _advanceTimer?.cancel();
     super.dispose();
+  }
+
+  void _advanceQuestionIndex() {
+    _index++;
+    if (_index >= _deck.length) {
+      _deck = ClinicalDataBank.buildShift(
+        GameModuleId.examShift,
+        count: ClinicalDataBank.allQuestions.length,
+      );
+      _index = 0;
+    }
   }
 
   void _startTimer() {
@@ -67,7 +81,8 @@ class _BlitzShiftScreenState extends State<BlitzShiftScreen> {
       setState(() {
         if (_secondsLeft > 0) _secondsLeft--;
       });
-      if (_secondsLeft == 10) {
+      if (_secondsLeft <= 10 && _secondsLeft > 0 && !_alarmPlayed) {
+        _alarmPlayed = true;
         SoundService.instance.playAlarm();
       }
       if (_secondsLeft <= 0) {
@@ -126,6 +141,7 @@ class _BlitzShiftScreenState extends State<BlitzShiftScreen> {
         _bestStreak = max(_bestStreak, _streak);
         _score += (25 * _multiplier).round();
         _secondsLeft = min(120, _secondsLeft + 5);
+        if (_secondsLeft > 10) _alarmPlayed = false;
         if (widget.gameState.mistakeQuestionIds
             .contains(_current.question.id)) {
           widget.gameState.clearMissedQuestion(_current.question.id);
@@ -133,11 +149,16 @@ class _BlitzShiftScreenState extends State<BlitzShiftScreen> {
       } else {
         _streak = 0;
         _secondsLeft = max(0, _secondsLeft - 5);
+        if (_secondsLeft <= 10 && _secondsLeft > 0 && !_alarmPlayed) {
+          _alarmPlayed = true;
+          SoundService.instance.playAlarm();
+        }
         widget.gameState.recordMissedQuestion(_current.question.id);
       }
     });
 
-    Future.delayed(const Duration(milliseconds: 420), () {
+    _advanceTimer?.cancel();
+    _advanceTimer = Timer(const Duration(milliseconds: 420), () {
       if (!mounted || _finished) return;
       if (_secondsLeft <= 0) {
         _timer?.cancel();
@@ -147,14 +168,7 @@ class _BlitzShiftScreenState extends State<BlitzShiftScreen> {
       setState(() {
         _flashChoiceIdx = null;
         _flashWasCorrect = null;
-        _index++;
-        if (_index >= _deck.length) {
-          _deck = ClinicalDataBank.buildShift(
-            GameModuleId.examShift,
-            count: ClinicalDataBank.allQuestions.length,
-          );
-          _index = 0;
-        }
+        _advanceQuestionIndex();
       });
     });
   }
@@ -164,6 +178,7 @@ class _BlitzShiftScreenState extends State<BlitzShiftScreen> {
   Future<void> _onTimeUp() async {
     if (_finished || _overtimePromptOpen) return;
     _timer?.cancel();
+    _advanceTimer?.cancel();
     if (!_overtimeUsed && mounted) {
       _overtimePromptOpen = true;
       try {
@@ -208,7 +223,11 @@ class _BlitzShiftScreenState extends State<BlitzShiftScreen> {
           if (rewarded && mounted) {
             setState(() {
               _overtimeUsed = true;
+              _alarmPlayed = false;
               _secondsLeft = 30;
+              if (_flashChoiceIdx != null) {
+                _advanceQuestionIndex();
+              }
               _flashChoiceIdx = null;
               _flashWasCorrect = null;
             });
@@ -228,14 +247,18 @@ class _BlitzShiftScreenState extends State<BlitzShiftScreen> {
     if (_finished) return;
     _finished = true;
     _timer?.cancel();
+    _advanceTimer?.cancel();
 
     final xpEarned = max(20, _score ~/ 2);
-    await widget.gameState.recordBlitzResult(
+    final shouldShowInterstitial = await widget.gameState.recordBlitzResult(
       score: _score,
       solved: max(1, _solved),
       correct: _correct,
       bestSessionStreak: _bestStreak,
     );
+    if (shouldShowInterstitial && mounted) {
+      await AdService.instance.showInterstitialIfEligible();
+    }
 
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
@@ -248,6 +271,8 @@ class _BlitzShiftScreenState extends State<BlitzShiftScreen> {
           earnedXp: xpEarned,
           bestStreak: _bestStreak,
           reviewItems: _reviewItems,
+          requiresHearts: false,
+          replayBuilder: (_) => BlitzShiftScreen(gameState: widget.gameState),
         ),
       ),
     );
@@ -264,7 +289,7 @@ class _BlitzShiftScreenState extends State<BlitzShiftScreen> {
         title: Text(l10n.tr('blitz_title')),
         actions: [
           Container(
-            margin: const EdgeInsets.only(right: 14, top: 10, bottom: 10),
+            margin: const EdgeInsetsDirectional.only(end: 14, top: 10, bottom: 10),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
               color: (urgent ? AppColors.coral : AppColors.amber)

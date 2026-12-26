@@ -125,6 +125,20 @@ class _DailySpinSheetState extends State<DailySpinSheet>
     }
 
     final targetIndex = _rng.nextInt(_slices.length);
+    final won = _slices[targetIndex];
+    // Commit the reward immediately after ad verification / slice pick so swiping
+    // down the bottom sheet mid-spin can never forfeit an earned Rewarded Ad prize.
+    final claimed = await widget.gameState.claimWheelReward(
+      xp: won.xp,
+      coins: won.coins,
+      streakFreezes: won.streakFreezes,
+      xpBoosters: won.xpBoosters,
+      fiftyFiftyKits: won.fiftyFiftyKits,
+      refillHearts: won.refillHearts,
+      viaAd: viaAd,
+    );
+    if (!claimed || !mounted) return;
+
     final sliceAngle = (2 * pi) / _slices.length;
     // Pointer sits at top (-pi/2). Align targetIndex wedge center under top pointer.
     final desiredMod = (-pi / 2) - (targetIndex + 0.5) * sliceAngle;
@@ -154,18 +168,7 @@ class _DailySpinSheetState extends State<DailySpinSheet>
     }
     if (!mounted) return;
 
-    final won = _slices[targetIndex];
     _currentAngle = targetAngle % (2 * pi);
-    await widget.gameState.claimWheelReward(
-      xp: won.xp,
-      coins: won.coins,
-      streakFreezes: won.streakFreezes,
-      xpBoosters: won.xpBoosters,
-      fiftyFiftyKits: won.fiftyFiftyKits,
-      refillHearts: won.refillHearts,
-      viaAd: viaAd,
-    );
-
     if (won.coins >= 50 || won.xp >= 150) {
       SoundService.instance.playVictory();
     } else {
@@ -245,7 +248,7 @@ class _DailySpinSheetState extends State<DailySpinSheet>
                   ),
                   const SizedBox(height: 4),
                   Align(
-                    alignment: Alignment.centerLeft,
+                    alignment: AlignmentDirectional.centerStart,
                     child: Text(
                       l10n.tr('spin_subtitle'),
                       style: const TextStyle(
@@ -311,12 +314,15 @@ class _DailySpinSheetState extends State<DailySpinSheet>
                           const Icon(Icons.celebration_rounded,
                               size: 18, color: AppColors.phosphorGreen),
                           const SizedBox(width: 8),
-                          Text(
-                            l10n.tr('spin_won_msg', {'prize': _lastWon!.label}),
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w900,
-                              color: AppColors.phosphorGreen,
+                          Flexible(
+                            child: Text(
+                              l10n.tr(
+                                  'spin_won_msg', {'prize': _lastWon!.label}),
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.phosphorGreen,
+                              ),
                             ),
                           ),
                         ],

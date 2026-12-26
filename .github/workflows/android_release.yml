@@ -39,20 +39,25 @@ jobs:
           ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 --decode > upload-keystore.jks
+            if [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+              echo "Error: KEYSTORE_BASE64 is set but KEYSTORE_PASSWORD/KEY_PASSWORD/KEY_ALIAS is missing." >&2
+              exit 1
+            fi
+            echo "$KEYSTORE_BASE64" | base64 --decode > android/upload-keystore.jks
             cat <<EOF > android/key.properties
           storePassword=$KEYSTORE_PASSWORD
           keyPassword=$KEY_PASSWORD
           keyAlias=$KEY_ALIAS
           storeFile=../upload-keystore.jks
           EOF
-            echo "Release upload keystore configured."
+            echo "Release upload keystore configured at android/upload-keystore.jks."
           else
             echo "No release keystore secrets set; building with debug signing fallback."
           fi
 
           if [ -n "$ADMOB_APP_ID" ]; then
             sed -i "s|ca-app-pub-3940256099942544~3347511713|${ADMOB_APP_ID}|g" android/app/src/main/AndroidManifest.xml
+            grep -q "${ADMOB_APP_ID}" android/app/src/main/AndroidManifest.xml
             echo "Production AdMob App ID injected into AndroidManifest.xml."
           else
             echo "No ADMOB_APP_ID secret set; keeping Google AdMob Test App ID."
@@ -60,11 +65,12 @@ jobs:
 
       - name: Build Google Play App Bundle (.aab)
         env:
+          ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
           ADMOB_BANNER_ID: ${{ secrets.ADMOB_BANNER_ID }}
           ADMOB_INTERSTITIAL_ID: ${{ secrets.ADMOB_INTERSTITIAL_ID }}
           ADMOB_REWARDED_ID: ${{ secrets.ADMOB_REWARDED_ID }}
         run: |
-          if [ -n "$ADMOB_BANNER_ID" ] && [ -n "$ADMOB_INTERSTITIAL_ID" ] && [ -n "$ADMOB_REWARDED_ID" ]; then
+          if [ -n "$ADMOB_APP_ID" ] && [ -n "$ADMOB_BANNER_ID" ] && [ -n "$ADMOB_INTERSTITIAL_ID" ] && [ -n "$ADMOB_REWARDED_ID" ]; then
             flutter build appbundle --release \
               --dart-define=ADMOB_USE_PROD=true \
               --dart-define=ADMOB_BANNER_ID="$ADMOB_BANNER_ID" \
@@ -76,11 +82,12 @@ jobs:
 
       - name: Build Release APK (.apk)
         env:
+          ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
           ADMOB_BANNER_ID: ${{ secrets.ADMOB_BANNER_ID }}
           ADMOB_INTERSTITIAL_ID: ${{ secrets.ADMOB_INTERSTITIAL_ID }}
           ADMOB_REWARDED_ID: ${{ secrets.ADMOB_REWARDED_ID }}
         run: |
-          if [ -n "$ADMOB_BANNER_ID" ] && [ -n "$ADMOB_INTERSTITIAL_ID" ] && [ -n "$ADMOB_REWARDED_ID" ]; then
+          if [ -n "$ADMOB_APP_ID" ] && [ -n "$ADMOB_BANNER_ID" ] && [ -n "$ADMOB_INTERSTITIAL_ID" ] && [ -n "$ADMOB_REWARDED_ID" ]; then
             flutter build apk --release \
               --dart-define=ADMOB_USE_PROD=true \
               --dart-define=ADMOB_BANNER_ID="$ADMOB_BANNER_ID" \

@@ -23,13 +23,18 @@ Future<void> main() async {
   if (FirebaseCloudService.instance.isSignedIn) {
     unawaited(FirebaseCloudService.instance.pullCloudProgress(gameState));
   }
-  if (gameState.legalAccepted) {
-    await AdService.instance.initialize(
-      isMinorProtected: gameState.isMinorProtected,
-      nonPersonalizedAdsOnly: gameState.nonPersonalizedAdsOnly,
+
+  // Mount UI immediately so slow/offline UMP consent checks never stall startup.
+  runApp(NeuroPulseApp(gameState: gameState));
+
+  if (gameState.legalAccepted && !gameState.isProSubscriber) {
+    unawaited(
+      AdService.instance.initialize(
+        isMinorProtected: gameState.isMinorProtected,
+        nonPersonalizedAdsOnly: gameState.nonPersonalizedAdsOnly,
+      ),
     );
   }
-  runApp(NeuroPulseApp(gameState: gameState));
 }
 
 class NeuroPulseApp extends StatelessWidget {
@@ -61,11 +66,14 @@ class NeuroPulseApp extends StatelessWidget {
           ],
           builder: (context, child) {
             final mq = MediaQuery.of(context);
-            final effectiveScale =
-                (mq.textScaler.scale(1.0) * gameState.textScale)
-                    .clamp(0.85, 1.45);
+            final scaler = gameState.textScale == 1.0
+                ? mq.textScaler.clamp(minScaleFactor: 0.85, maxScaleFactor: 1.45)
+                : _MultipliedTextScaler(
+                    base: mq.textScaler,
+                    multiplier: gameState.textScale,
+                  );
             return MediaQuery(
-              data: mq.copyWith(textScaler: TextScaler.linear(effectiveScale)),
+              data: mq.copyWith(textScaler: scaler),
               child: child ?? const SizedBox.shrink(),
             );
           },
@@ -79,4 +87,37 @@ class NeuroPulseApp extends StatelessWidget {
       },
     );
   }
+}
+
+/// Preserves Android 14+ nonlinear font scaling curves while applying the user's
+/// in-app Clinical Text Size multiplier cleanly within [0.85x .. 1.45x].
+class _MultipliedTextScaler extends TextScaler {
+  final TextScaler base;
+  final double multiplier;
+
+  const _MultipliedTextScaler({
+    required this.base,
+    required this.multiplier,
+  });
+
+  @override
+  double scale(double fontSize) {
+    if (!fontSize.isFinite || fontSize <= 0) return fontSize;
+    final scaled = base.scale(fontSize) * multiplier;
+    return scaled.clamp(fontSize * 0.85, fontSize * 1.45);
+  }
+
+  @override
+  double get textScaleFactor =>
+      (base.scale(14.0) / 14.0 * multiplier).clamp(0.85, 1.45);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is _MultipliedTextScaler &&
+          base == other.base &&
+          multiplier == other.multiplier;
+
+  @override
+  int get hashCode => Object.hash(base, multiplier);
 }

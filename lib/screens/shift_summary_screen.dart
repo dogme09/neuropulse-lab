@@ -33,6 +33,8 @@ class ShiftSummaryScreen extends StatefulWidget {
   final int earnedXp;
   final int bestStreak;
   final List<ShiftReviewItem> reviewItems;
+  final WidgetBuilder? replayBuilder;
+  final bool requiresHearts;
 
   const ShiftSummaryScreen({
     super.key,
@@ -43,6 +45,8 @@ class ShiftSummaryScreen extends StatefulWidget {
     required this.earnedXp,
     required this.bestStreak,
     this.reviewItems = const [],
+    this.replayBuilder,
+    this.requiresHearts = true,
   });
 
   @override
@@ -77,16 +81,17 @@ class _ShiftSummaryScreenState extends State<ShiftSummaryScreen> {
     return AppColors.amber;
   }
 
-  bool _loadingAd = false;
+  bool _busy = false;
 
   Future<void> _watchAdForDoubleXp() async {
-    if (_doubleXpClaimed || _loadingAd || widget.earnedXp <= 0) return;
-    _loadingAd = true;
+    if (_doubleXpClaimed || _busy || widget.earnedXp <= 0) return;
+    setState(() => _busy = true);
     try {
       final rewarded = await AdService.instance.showRewardedAd(context);
       if (rewarded && mounted) {
         await widget.gameState.addBonusXp(widget.earnedXp);
         if (mounted) {
+          SoundService.instance.playCoin();
           setState(() {
             _doubleXpClaimed = true;
             _displayedXp = widget.earnedXp * 2;
@@ -94,27 +99,43 @@ class _ShiftSummaryScreenState extends State<ShiftSummaryScreen> {
         }
       }
     } finally {
-      _loadingAd = false;
+      if (mounted) {
+        setState(() => _busy = false);
+      } else {
+        _busy = false;
+      }
     }
   }
 
   Future<void> _playAgain() async {
-    if (!widget.gameState.hasUnlimitedHearts && widget.gameState.hearts == 0) {
-      final refilled = await AdService.instance.showRewardedAd(context);
-      if (!refilled || !mounted) return;
-      await widget.gameState.refillHearts();
-      if (!mounted) return;
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      if (widget.requiresHearts &&
+          !widget.gameState.hasUnlimitedHearts &&
+          widget.gameState.hearts == 0) {
+        final refilled = await AdService.instance.showRewardedAd(context);
+        if (!refilled || !mounted) return;
+        await widget.gameState.refillHearts();
+        if (!mounted) return;
+      }
+      final builder = widget.replayBuilder ??
+          (_) => widget.module == GameModuleId.tenTwenty
+              ? TenTwentyGameScreen(gameState: widget.gameState)
+              : ClinicalQuizScreen(
+                  gameState: widget.gameState,
+                  module: widget.module,
+                );
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: builder),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      } else {
+        _busy = false;
+      }
     }
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => widget.module == GameModuleId.tenTwenty
-            ? TenTwentyGameScreen(gameState: widget.gameState)
-            : ClinicalQuizScreen(
-                gameState: widget.gameState,
-                module: widget.module,
-              ),
-      ),
-    );
   }
 
   @override
@@ -246,7 +267,8 @@ class _ShiftSummaryScreenState extends State<ShiftSummaryScreen> {
                           : AppColors.textPrimary,
                     ),
                   ),
-                  onTap: _doubleXpClaimed ? null : _watchAdForDoubleXp,
+                  onTap:
+                      (_doubleXpClaimed || _busy) ? null : _watchAdForDoubleXp,
                 ),
               ),
             if (widget.reviewItems.isNotEmpty) ...[
@@ -294,7 +316,7 @@ class _ShiftSummaryScreenState extends State<ShiftSummaryScreen> {
                             const EdgeInsets.fromLTRB(16, 0, 16, 12),
                         children: [
                           Align(
-                            alignment: Alignment.centerLeft,
+                            alignment: AlignmentDirectional.centerStart,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -341,7 +363,7 @@ class _ShiftSummaryScreenState extends State<ShiftSummaryScreen> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: _playAgain,
+                onPressed: _busy ? null : _playAgain,
                 icon: const Icon(Icons.replay_rounded),
                 label: Text(l10n.tr('summary_play_again')),
               ),
@@ -350,7 +372,7 @@ class _ShiftSummaryScreenState extends State<ShiftSummaryScreen> {
             SizedBox(
               width: double.infinity,
               child: OutlinedButton(
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: _busy ? null : () => Navigator.of(context).pop(),
                 child: Text(l10n.tr('summary_back_home')),
               ),
             ),

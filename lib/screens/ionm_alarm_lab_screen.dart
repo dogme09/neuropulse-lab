@@ -182,6 +182,7 @@ class _IonmAlarmLabScreenState extends State<IonmAlarmLabScreen>
   int? _selectedIdx;
   bool _answered = false;
   bool _hintShown = false;
+  bool _loadingAd = false;
 
   @override
   void initState() {
@@ -252,15 +253,26 @@ class _IonmAlarmLabScreenState extends State<IonmAlarmLabScreen>
   }
 
   Future<void> _unlockHintWithAd() async {
-    if (_hintShown || _answered) return;
-    final earned = await AdService.instance.showRewardedAd(context);
-    if (earned && mounted) {
-      SoundService.instance.playLifeline();
-      setState(() => _hintShown = true);
+    if (_hintShown || _answered || _loadingAd) return;
+    setState(() => _loadingAd = true);
+    final startIdx = _index;
+    try {
+      final earned = await AdService.instance.showRewardedAd(context);
+      if (earned && mounted && _index == startIdx && !_answered) {
+        SoundService.instance.playLifeline();
+        setState(() => _hintShown = true);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _loadingAd = false);
+      } else {
+        _loadingAd = false;
+      }
     }
   }
 
   Future<void> _nextScenario() async {
+    if (!_answered) return;
     if (_index + 1 >= _scenarios.length) {
       await _finishLab();
       return;
@@ -295,7 +307,7 @@ class _IonmAlarmLabScreenState extends State<IonmAlarmLabScreen>
       earnedXp: _xpEarned,
       sessionBestStreak: _bestStreak,
     );
-    if (shouldShowInterstitial) {
+    if (shouldShowInterstitial && mounted) {
       await AdService.instance.showInterstitialIfEligible();
     }
     if (!mounted) return;
@@ -326,7 +338,7 @@ class _IonmAlarmLabScreenState extends State<IonmAlarmLabScreen>
         title: Text(l10n.tr('ionm_lab_title')),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 14),
+            padding: const EdgeInsetsDirectional.only(end: 14),
             child: Center(
               child: Text(
                 '${_index + 1}/${_scenarios.length}',
@@ -461,37 +473,48 @@ class _IonmAlarmLabScreenState extends State<IonmAlarmLabScreen>
               ),
             ),
             const SizedBox(height: 6),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 14,
+              runSpacing: 4,
               children: [
-                Container(
-                  width: 16,
-                  height: 2,
-                  color: AppColors.cyan.withValues(alpha: 0.55),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 16,
+                      height: 2,
+                      color: AppColors.cyan.withValues(alpha: 0.55),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      l10n.tr('ionm_lab_legend_baseline'),
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        color: AppColors.textMuted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 5),
-                Text(
-                  l10n.tr('ionm_lab_legend_baseline'),
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    color: AppColors.textMuted,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Container(
-                  width: 16,
-                  height: 2.2,
-                  color: AppColors.coral,
-                ),
-                const SizedBox(width: 5),
-                Text(
-                  l10n.tr('ionm_lab_legend_live'),
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    color: AppColors.textSecondary,
-                    fontWeight: FontWeight.w700,
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 16,
+                      height: 2.2,
+                      color: AppColors.coral,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      l10n.tr('ionm_lab_legend_live'),
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -538,7 +561,7 @@ class _IonmAlarmLabScreenState extends State<IonmAlarmLabScreen>
                   ] else if (!_answered) ...[
                     const SizedBox(height: 8),
                     TextButton.icon(
-                      onPressed: _unlockHintWithAd,
+                      onPressed: _loadingAd ? null : _unlockHintWithAd,
                       style: TextButton.styleFrom(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 4),
@@ -841,9 +864,16 @@ class _IonmOrMonitorPainter extends CustomPainter {
       );
     }
 
-    // Top-right telemetry callout tags
-    _drawBadge(canvas, ssepTag, Offset(size.width - 8, 8), AppColors.coral);
-    _drawBadge(canvas, mepTag, Offset(size.width - 8, rowH + 10), AppColors.amber);
+    // Top-right telemetry callout tags aligned to their respective channels
+    final isEmgAlert = pattern == _IonmScenarioPattern.pedicleBreach ||
+        pattern == _IonmScenarioPattern.facialATrain;
+    _drawBadge(canvas, ssepTag, Offset(size.width - 8, 8), _liveColor(0));
+    _drawBadge(
+      canvas,
+      mepTag,
+      Offset(size.width - 8, (isEmgAlert ? rowH * 2 : rowH) + 10),
+      _liveColor(isEmgAlert ? 2 : 1),
+    );
   }
 
   Color _liveColor(int ch) {

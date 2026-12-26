@@ -40,6 +40,7 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
   final Set<int> _eliminatedOptions = {};
   int? _selectedOptionIndex;
   bool _answered = false;
+  bool _lifelineBusy = false;
 
   @override
   void initState() {
@@ -81,7 +82,7 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
   }
 
   Future<void> _unlockHint() async {
-    if (_hintRevealed || _answered) return;
+    if (_hintRevealed || _answered || _lifelineBusy) return;
     if (_freeHintsLeft > 0) {
       SoundService.instance.playClick();
       setState(() {
@@ -91,31 +92,51 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
       return;
     }
 
-    final rewarded = await AdService.instance.showRewardedAd(context);
-    if (rewarded && mounted) {
-      SoundService.instance.playLifeline();
-      setState(() => _hintRevealed = true);
+    setState(() => _lifelineBusy = true);
+    final startIndex = _index;
+    try {
+      final rewarded = await AdService.instance.showRewardedAd(context);
+      if (rewarded && mounted && _index == startIndex && !_answered) {
+        SoundService.instance.playLifeline();
+        setState(() => _hintRevealed = true);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _lifelineBusy = false);
+      } else {
+        _lifelineBusy = false;
+      }
     }
   }
 
   /// Clinical 50:50 Lifeline: consumes 1 stored kit or 25 NP Coins first,
   /// with optional policy-safe Rewarded Ad fallback when depleted.
   Future<void> _useFiftyFifty() async {
-    if (_answered || _eliminatedOptions.isNotEmpty) return;
-    bool granted = await widget.gameState.consumeFiftyFifty();
-    if (!granted && mounted) {
-      granted = await AdService.instance.showRewardedAd(context);
-    }
-    if (granted && mounted) {
-      SoundService.instance.playLifeline();
-      final wrongIndices = List<int>.generate(
-        _current.shuffledOptionKeys.length,
-        (i) => i,
-      )..remove(_current.correctShuffledIndex);
-      wrongIndices.shuffle(Random());
-      setState(() {
-        _eliminatedOptions.addAll(wrongIndices.take(2));
-      });
+    if (_answered || _eliminatedOptions.isNotEmpty || _lifelineBusy) return;
+    setState(() => _lifelineBusy = true);
+    final startIndex = _index;
+    try {
+      bool granted = await widget.gameState.consumeFiftyFifty();
+      if (!granted && mounted && _index == startIndex && !_answered) {
+        granted = await AdService.instance.showRewardedAd(context);
+      }
+      if (granted && mounted && _index == startIndex && !_answered) {
+        SoundService.instance.playLifeline();
+        final wrongIndices = List<int>.generate(
+          _current.shuffledOptionKeys.length,
+          (i) => i,
+        )..remove(_current.correctShuffledIndex);
+        wrongIndices.shuffle(Random());
+        setState(() {
+          _eliminatedOptions.addAll(wrongIndices.take(2));
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _lifelineBusy = false);
+      } else {
+        _lifelineBusy = false;
+      }
     }
   }
 
@@ -166,7 +187,9 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
     if (!isCorrect) {
       await widget.gameState.recordMissedQuestion(_current.question.id);
       await widget.gameState.spendHeart();
-      if (mounted && widget.gameState.hearts == 0) {
+      if (mounted &&
+          !widget.gameState.hasUnlimitedHearts &&
+          widget.gameState.hearts == 0) {
         await _promptOutOfHearts();
       }
     } else if (widget.gameState.mistakeQuestionIds
@@ -224,10 +247,12 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
   }
 
   Future<void> _nextCase() async {
+    if (!_answered) return;
     if (_index + 1 >= _questions.length) {
       await _finishShift();
       return;
     }
+    SoundService.instance.playClick();
     setState(() {
       _index++;
       _selectedOptionIndex = null;
@@ -252,7 +277,7 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
       sessionBestStreak: _bestStreak,
     );
 
-    if (shouldShowInterstitial) {
+    if (shouldShowInterstitial && mounted) {
       await AdService.instance.showInterstitialIfEligible();
     }
 
@@ -288,7 +313,7 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
             actions: [
               // NP Coins counter
               Padding(
-                padding: const EdgeInsets.only(right: 10),
+                padding: const EdgeInsetsDirectional.only(end: 10),
                 child: Row(
                   children: [
                     const Icon(Icons.monetization_on_rounded,
@@ -306,7 +331,7 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.only(right: 14),
+                padding: const EdgeInsetsDirectional.only(end: 14),
                 child: Row(
                   children: [
                     Icon(
@@ -339,8 +364,11 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
               children: [
                 // Shift progress bar + Combo Fever & Active 2x XP Booster
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
                       l10n.tr('game_question_progress', {
@@ -510,7 +538,7 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
                         )
                       else if (!_answered)
                         Align(
-                          alignment: Alignment.centerRight,
+                          alignment: AlignmentDirectional.centerEnd,
                           child: Wrap(
                             alignment: WrapAlignment.end,
                             spacing: 4,
@@ -519,7 +547,8 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
                               if (_eliminatedOptions.isEmpty)
                                 TextButton.icon(
                                   key: const Key('quiz_fifty_fifty_btn'),
-                                  onPressed: _useFiftyFifty,
+                                  onPressed:
+                                      _lifelineBusy ? null : _useFiftyFifty,
                                   icon: const Icon(Icons.filter_2_rounded,
                                       size: 16, color: AppColors.cyan),
                                   label: Text(
@@ -537,7 +566,7 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
                                   ),
                                 ),
                               TextButton.icon(
-                                onPressed: _unlockHint,
+                                onPressed: _lifelineBusy ? null : _unlockHint,
                                 icon: Icon(
                                   _freeHintsLeft > 0
                                       ? Icons.lightbulb_outline

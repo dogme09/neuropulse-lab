@@ -167,7 +167,8 @@ class _EdfWorkstationScreenState extends State<EdfWorkstationScreen>
   }
 
   Future<void> _dropAnnotation(EdfEventTag tag) async {
-    final matched = tag == _activeCase.expectedTag;
+    final targetCase = _activeCase;
+    final matched = tag == targetCase.expectedTag;
     final entry = _EdfAnnotationEntry(
       timeSec: _elapsedSec,
       tag: tag,
@@ -176,7 +177,7 @@ class _EdfWorkstationScreenState extends State<EdfWorkstationScreen>
     );
 
     if (matched) {
-      final firstSolve = _solvedCases.add(_activeCase.id);
+      final firstSolve = _solvedCases.add(targetCase.id);
       if (firstSolve) {
         await widget.gameState.addBonusXp(30);
         if (_solvedCases.length == _cases.length) {
@@ -198,8 +199,10 @@ class _EdfWorkstationScreenState extends State<EdfWorkstationScreen>
     setState(() {
       _annotations.insert(0, entry);
       if (_annotations.length > 8) _annotations.removeLast();
-      _feedbackKey = matched ? _activeCase.pearlKey : 'edf_annotate_mismatch';
-      _feedbackPositive = matched;
+      if (_activeCase.id == targetCase.id) {
+        _feedbackKey = matched ? targetCase.pearlKey : 'edf_annotate_mismatch';
+        _feedbackPositive = matched;
+      }
     });
   }
 
@@ -273,7 +276,7 @@ class _EdfWorkstationScreenState extends State<EdfWorkstationScreen>
                 final active = i == _caseIdx;
                 final solved = _solvedCases.contains(c.id);
                 return Padding(
-                  padding: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsetsDirectional.only(end: 8),
                   child: ChoiceChip(
                     key: Key('edf_case_tab_$i'),
                     selected: active,
@@ -576,12 +579,13 @@ class _EdfWorkstationScreenState extends State<EdfWorkstationScreen>
                     !_hintedCases.contains(_activeCase.id)) ...[
                   const SizedBox(height: 8),
                   Align(
-                    alignment: Alignment.centerRight,
+                    alignment: AlignmentDirectional.centerEnd,
                     child: TextButton.icon(
                       key: const Key('edf_hint_ad_btn'),
                       onPressed: _loadingHintAd
                           ? null
                           : () async {
+                              final targetCase = _activeCase;
                               setState(() => _loadingHintAd = true);
                               try {
                                 final earned = await AdService.instance
@@ -589,9 +593,11 @@ class _EdfWorkstationScreenState extends State<EdfWorkstationScreen>
                                 if (earned && mounted) {
                                   SoundService.instance.playLifeline();
                                   setState(() {
-                                    _hintedCases.add(_activeCase.id);
-                                    _feedbackKey = _activeCase.pearlKey;
-                                    _feedbackPositive = true;
+                                    _hintedCases.add(targetCase.id);
+                                    if (_activeCase.id == targetCase.id) {
+                                      _feedbackKey = targetCase.pearlKey;
+                                      _feedbackPositive = true;
+                                    }
                                   });
                                 }
                               } finally {
@@ -681,11 +687,13 @@ class _EdfWorkstationScreenState extends State<EdfWorkstationScreen>
                       const Icon(Icons.bookmark_added_rounded,
                           size: 16, color: AppColors.teal),
                       const SizedBox(width: 6),
-                      Text(
-                        l10n.tr('edf_log_title'),
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
+                      Expanded(
+                        child: Text(
+                          l10n.tr('edf_log_title'),
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                     ],
@@ -697,6 +705,7 @@ class _EdfWorkstationScreenState extends State<EdfWorkstationScreen>
                           children: [
                             Text(
                               '+${entry.timeSec.toStringAsFixed(1)}s',
+                              textDirection: TextDirection.ltr,
                               style: const TextStyle(
                                 fontFamily: 'monospace',
                                 fontSize: 11,
@@ -704,24 +713,31 @@ class _EdfWorkstationScreenState extends State<EdfWorkstationScreen>
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 7, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: _tagColor(entry.tag)
-                                    .withValues(alpha: 0.16),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                _tagLabel(l10n, entry.tag),
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: _tagColor(entry.tag),
+                            Expanded(
+                              child: Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 7, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: _tagColor(entry.tag)
+                                        .withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    _tagLabel(l10n, entry.tag),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: _tagColor(entry.tag),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
-                            const Spacer(),
+                            const SizedBox(width: 8),
                             Icon(
                               entry.matchedCase
                                   ? Icons.verified_rounded
@@ -927,7 +943,7 @@ class _EdfPolygraphPainter extends CustomPainter {
     ];
 
     final paths = List.generate(5, (_) => Path());
-    const samples = 150;
+    final samples = (secondsVisible * 90).round().clamp(240, 720);
     final timeOffset = phase * 6.0;
 
     for (int s = 0; s <= samples; s++) {

@@ -6,8 +6,11 @@ import '../services/ad_service.dart';
 import '../theme/app_theme.dart';
 
 /// Policy-compliant Anchored Adaptive Banner slot with safe visual separation
-/// from interactive controls (maximizes legitimate viewability & eCPM with zero
-/// accidental-click policy risk).
+/// from interactive controls. Automatically disposes native BannerAds when:
+/// - user unlocks Ad-Free / Pro VIP,
+/// - user changes UMP / Non-Personalized Ads compliance settings,
+/// - route is covered by a pushed screen (`!TickerMode.of(context)` — prevents
+///   invisible background ad refreshes).
 class AdBannerSlot extends StatefulWidget {
   const AdBannerSlot({super.key});
 
@@ -20,36 +23,60 @@ class _AdBannerSlotState extends State<AdBannerSlot> {
   AdSize? _adSize;
   bool _loaded = false;
   bool _loadStarted = false;
+  bool _routeActive = true;
+  int _observedConfigVersion = -1;
 
   @override
   void initState() {
     super.initState();
-    AdService.instance.adFreeNotifier.addListener(_onAdFreeChanged);
+    _observedConfigVersion = AdService.instance.adConfigVersion.value;
+    AdService.instance.adFreeNotifier.addListener(_onAdPolicyChanged);
+    AdService.instance.adConfigVersion.addListener(_onAdPolicyChanged);
   }
 
-  void _onAdFreeChanged() {
-    if (AdService.instance.isAdFree) {
-      _disposeBanner();
-    } else if (mounted && !_loadStarted && AdService.instance.isInitialized) {
-      _loadStarted = true;
-      _loadAdaptiveBanner();
+  void _onAdPolicyChanged() {
+    final currentVersion = AdService.instance.adConfigVersion.value;
+    if (AdService.instance.isAdFree || !AdService.instance.isInitialized) {
+      _observedConfigVersion = currentVersion;
+      _disposeBanner(notify: true);
+      return;
+    }
+    if (currentVersion != _observedConfigVersion) {
+      _observedConfigVersion = currentVersion;
+      _disposeBanner(notify: true);
+      if (mounted && _routeActive) {
+        _loadStarted = true;
+        _loadAdaptiveBanner();
+      }
     }
   }
 
-  void _disposeBanner() {
+  void _disposeBanner({bool notify = false}) {
+    final hadState = _bannerAd != null || _loaded || _adSize != null;
     _bannerAd?.dispose();
     _bannerAd = null;
     _adSize = null;
     _loaded = false;
     _loadStarted = false;
+    if (notify && hadState && mounted) {
+      setState(() {});
+    }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_loadStarted &&
-        !AdService.instance.isAdFree &&
-        AdService.instance.isInitialized) {
+    final isActive = TickerMode.valuesOf(context).enabled;
+    _routeActive = isActive;
+
+    if (!isActive || AdService.instance.isAdFree) {
+      // Immediately dispose offstage/covered banners so zero hidden ads refresh
+      _disposeBanner();
+      return;
+    }
+
+    if (!_loadStarted && AdService.instance.isInitialized) {
+      _observedConfigVersion = AdService.instance.adConfigVersion.value;
       _loadStarted = true;
       _loadAdaptiveBanner();
     }
@@ -57,18 +84,23 @@ class _AdBannerSlotState extends State<AdBannerSlot> {
 
   Future<void> _loadAdaptiveBanner() async {
     if (AdService.instance.isAdFree ||
+        !_routeActive ||
         !AdConfig.isMobileAdsSupported ||
         !AdService.instance.isInitialized) {
       _loadStarted = false;
       return;
     }
+    final expectedVersion = AdService.instance.adConfigVersion.value;
     try {
       final width = MediaQuery.sizeOf(context).width.truncate();
       final adaptiveSize =
           await AdSize.getLargeAnchoredAdaptiveBannerAdSize(
         width > 0 ? width : 320,
       );
-      if (!mounted || AdService.instance.isAdFree) {
+      if (!mounted ||
+          !_routeActive ||
+          AdService.instance.isAdFree ||
+          AdService.instance.adConfigVersion.value != expectedVersion) {
         _loadStarted = false;
         return;
       }
@@ -79,7 +111,11 @@ class _AdBannerSlotState extends State<AdBannerSlot> {
         request: AdService.instance.buildAdRequest(),
         listener: BannerAdListener(
           onAdLoaded: (ad) {
-            if (mounted && !AdService.instance.isAdFree) {
+            if (mounted &&
+                _routeActive &&
+                !AdService.instance.isAdFree &&
+                _bannerAd == ad &&
+                AdService.instance.adConfigVersion.value == expectedVersion) {
               setState(() {
                 _adSize = size;
                 _loaded = true;
@@ -89,12 +125,17 @@ class _AdBannerSlotState extends State<AdBannerSlot> {
             }
           },
           onAdFailedToLoad: (ad, error) {
-            if (_bannerAd == ad) _bannerAd = null;
+            if (_bannerAd == ad) {
+              _bannerAd = null;
+              _loaded = false;
+              _loadStarted = false;
+            }
             ad.dispose();
             debugPrint('Adaptive BannerAd failed: ${error.message}');
           },
         ),
       );
+      _bannerAd?.dispose();
       _bannerAd = ad;
       await ad.load();
     } catch (e) {
@@ -105,7 +146,8 @@ class _AdBannerSlotState extends State<AdBannerSlot> {
 
   @override
   void dispose() {
-    AdService.instance.adFreeNotifier.removeListener(_onAdFreeChanged);
+    AdService.instance.adFreeNotifier.removeListener(_onAdPolicyChanged);
+    AdService.instance.adConfigVersion.removeListener(_onAdPolicyChanged);
     _disposeBanner();
     super.dispose();
   }

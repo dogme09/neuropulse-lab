@@ -32,6 +32,29 @@ class LabShopSheet extends StatefulWidget {
 
 class _LabShopSheetState extends State<LabShopSheet> {
   bool _busyAd = false;
+  bool _busyPurchase = false;
+  String? _inlineFeedback;
+
+  Future<void> _buyItem(
+    Future<bool> Function() action,
+    String successToast,
+  ) async {
+    if (_busyPurchase) return;
+    setState(() => _busyPurchase = true);
+    try {
+      final ok = await action();
+      if (ok && mounted) {
+        SoundService.instance.playCoin();
+        setState(() => _inlineFeedback = successToast);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busyPurchase = false);
+      } else {
+        _busyPurchase = false;
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -100,6 +123,39 @@ class _LabShopSheetState extends State<LabShopSheet> {
                       color: AppColors.textSecondary,
                     ),
                   ),
+                  if (_inlineFeedback != null) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      key: const Key('shop_inline_feedback'),
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: AppColors.phosphorGreen.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: AppColors.phosphorGreen.withValues(alpha: 0.55),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.check_circle_rounded,
+                              size: 16, color: AppColors.phosphorGreen),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _inlineFeedback!,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.phosphorGreen,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
 
                   // Remove Ads / NeuroPulse Pro & Coin Packs Storefront Banner
@@ -168,18 +224,13 @@ class _LabShopSheetState extends State<LabShopSheet> {
                     ownedLabel:
                         '${gameState.streakFreezes}/${GameState.maxStreakFreezes}',
                     cost: GameState.costStreakFreeze,
-                    canAfford: gameState.clinicalCoins >=
-                            GameState.costStreakFreeze &&
+                    canAfford: !_busyPurchase &&
+                        gameState.clinicalCoins >= GameState.costStreakFreeze &&
                         gameState.streakFreezes < GameState.maxStreakFreezes,
-                    onBuy: () async {
-                      final ok = await gameState.buyStreakFreeze();
-                      if (ok && context.mounted) {
-                        SoundService.instance.playCoin();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(l10n.tr('shop_bought_toast'))),
-                        );
-                      }
-                    },
+                    onBuy: () => _buyItem(
+                      gameState.buyStreakFreeze,
+                      l10n.tr('shop_bought_toast'),
+                    ),
                   ),
                   const SizedBox(height: 10),
 
@@ -191,18 +242,13 @@ class _LabShopSheetState extends State<LabShopSheet> {
                     desc: l10n.tr('shop_xpboost_d'),
                     ownedLabel: '${gameState.xpBoostShiftsLeft}x',
                     cost: GameState.costXpBooster,
-                    canAfford:
+                    canAfford: !_busyPurchase &&
                         gameState.clinicalCoins >= GameState.costXpBooster &&
-                            gameState.xpBoostShiftsLeft < 5,
-                    onBuy: () async {
-                      final ok = await gameState.buyXpBooster();
-                      if (ok && context.mounted) {
-                        SoundService.instance.playCoin();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(l10n.tr('shop_bought_toast'))),
-                        );
-                      }
-                    },
+                        gameState.xpBoostShiftsLeft < 5,
+                    onBuy: () => _buyItem(
+                      gameState.buyXpBooster,
+                      l10n.tr('shop_bought_toast'),
+                    ),
                   ),
                   const SizedBox(height: 10),
 
@@ -214,41 +260,37 @@ class _LabShopSheetState extends State<LabShopSheet> {
                     desc: l10n.tr('shop_5050_d'),
                     ownedLabel: '${gameState.fiftyFiftyCount}x',
                     cost: GameState.costFiftyFiftyPack,
-                    canAfford:
-                        gameState.clinicalCoins >= GameState.costFiftyFiftyPack &&
-                            gameState.fiftyFiftyCount < 99,
-                    onBuy: () async {
-                      final ok = await gameState.buyFiftyFiftyPack();
-                      if (ok && context.mounted) {
-                        SoundService.instance.playCoin();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(l10n.tr('shop_bought_toast'))),
-                        );
-                      }
-                    },
+                    canAfford: !_busyPurchase &&
+                        gameState.clinicalCoins >=
+                            GameState.costFiftyFiftyPack &&
+                        gameState.fiftyFiftyCount < 99,
+                    onBuy: () => _buyItem(
+                      gameState.buyFiftyFiftyPack,
+                      l10n.tr('shop_bought_toast'),
+                    ),
                   ),
                   const SizedBox(height: 10),
 
-                  // 4. Full Stamina Heart Refill with Coins
+                  // 4. Full Stamina Heart Refill with Coins (disabled with ∞ for Pro VIPs)
                   _ShopItemCard(
                     icon: Icons.favorite_rounded,
-                    color: AppColors.coral,
+                    color: gameState.hasUnlimitedHearts
+                        ? AppColors.gold
+                        : AppColors.coral,
                     title: l10n.tr('shop_hearts_t'),
                     desc: l10n.tr('shop_hearts_d'),
-                    ownedLabel: '${gameState.hearts}/${GameState.maxHearts}',
+                    ownedLabel: gameState.hasUnlimitedHearts
+                        ? '∞'
+                        : '${gameState.hearts}/${GameState.maxHearts}',
                     cost: GameState.costHeartRefill,
-                    canAfford:
+                    canAfford: !_busyPurchase &&
+                        !gameState.hasUnlimitedHearts &&
                         gameState.clinicalCoins >= GameState.costHeartRefill &&
-                            gameState.hearts < GameState.maxHearts,
-                    onBuy: () async {
-                      final ok = await gameState.buyHeartRefillWithCoins();
-                      if (ok && context.mounted) {
-                        SoundService.instance.playCoin();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(l10n.tr('shop_bought_toast'))),
-                        );
-                      }
-                    },
+                        gameState.hearts < GameState.maxHearts,
+                    onBuy: () => _buyItem(
+                      gameState.buyHeartRefillWithCoins,
+                      l10n.tr('shop_bought_toast'),
+                    ),
                   ),
                   const SizedBox(height: 12),
 
@@ -367,15 +409,10 @@ class _LabShopSheetState extends State<LabShopSheet> {
                                       try {
                                         final ok = await gameState
                                             .claimDailyMegaChest();
-                                        if (ok && context.mounted) {
+                                        if (ok && mounted) {
                                           SoundService.instance.playVictory();
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                            SnackBar(
-                                              content: Text(l10n.tr(
-                                                  'shop_mega_claimed_toast')),
-                                            ),
-                                          );
+                                          setState(() => _inlineFeedback = l10n
+                                              .tr('shop_mega_claimed_toast'));
                                         }
                                       } finally {
                                         if (mounted) {
@@ -411,17 +448,10 @@ class _LabShopSheetState extends State<LabShopSheet> {
                                         if (earned) {
                                           final granted = await gameState
                                               .grantCoinChestFromAd();
-                                          if (granted) {
+                                          if (granted && mounted) {
                                             SoundService.instance.playCoin();
-                                            if (context.mounted) {
-                                              ScaffoldMessenger.of(context)
-                                                  .showSnackBar(
-                                                SnackBar(
-                                                  content: Text(l10n.tr(
-                                                      'shop_ad_coins_toast')),
-                                                ),
-                                              );
-                                            }
+                                            setState(() => _inlineFeedback =
+                                                l10n.tr('shop_ad_coins_toast'));
                                           }
                                         }
                                       } finally {

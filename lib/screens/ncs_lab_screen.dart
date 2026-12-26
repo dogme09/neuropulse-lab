@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import '../models/clinical_models.dart';
+import '../services/ad_service.dart';
+import '../services/sound_service.dart';
 import '../state/game_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ad_banner_slot.dart';
@@ -254,6 +256,12 @@ class _NcsLabScreenState extends State<NcsLabScreen> {
     final originalIdx = _optionOrder[pos];
     final isCorrect = originalIdx == _current.correctIndex;
 
+    if (isCorrect) {
+      SoundService.instance.playCorrect(fever: _streak + 1 >= 3);
+    } else {
+      SoundService.instance.playWrong();
+    }
+
     if (widget.gameState.hapticsEnabled) {
       if (isCorrect) {
         HapticFeedback.lightImpact();
@@ -291,7 +299,9 @@ class _NcsLabScreenState extends State<NcsLabScreen> {
   bool _finishing = false;
 
   Future<void> _nextOrFinish() async {
+    if (!_answered) return;
     if (_index + 1 < _cases.length) {
+      SoundService.instance.playClick();
       setState(() {
         _index++;
         _selectedPos = null;
@@ -303,7 +313,7 @@ class _NcsLabScreenState extends State<NcsLabScreen> {
 
     if (_finishing) return;
     _finishing = true;
-    await widget.gameState.recordShiftResult(
+    final shouldShowInterstitial = await widget.gameState.recordShiftResult(
       module: GameModuleId.emgNcs,
       totalQuestions: _cases.length,
       correctAnswers: _correct,
@@ -313,6 +323,9 @@ class _NcsLabScreenState extends State<NcsLabScreen> {
     await widget.gameState.markLabSessionCompleted();
     if ((_correct / _cases.length) >= 0.8) {
       await widget.gameState.unlockBadge('badge_ncs_pro');
+    }
+    if (shouldShowInterstitial && mounted) {
+      await AdService.instance.showInterstitialIfEligible();
     }
 
     if (!mounted) return;
@@ -346,7 +359,7 @@ class _NcsLabScreenState extends State<NcsLabScreen> {
         title: Text(l10n.tr('ncs_lab_title')),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 14),
+            padding: const EdgeInsetsDirectional.only(end: 14),
             child: Center(
               child: Text(
                 '+$_xpEarned XP',

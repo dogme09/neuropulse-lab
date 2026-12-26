@@ -359,9 +359,9 @@ class _HomeShellState extends State<HomeShell> {
                 ),
               ),
               const SizedBox(width: 6),
-              // Quick EN / TR / DE language toggle button
+              // Quick EN / TR / DE / ES / FR / AR language toggle button
               Padding(
-                padding: const EdgeInsets.only(right: 10),
+                padding: const EdgeInsetsDirectional.only(end: 10),
                 child: InkWell(
                   onTap: _toggleQuickLanguage,
                   borderRadius: BorderRadius.circular(10),
@@ -701,20 +701,20 @@ class _HomeShellState extends State<HomeShell> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Flexible(
-                          child: Text(
-                            l10n.tr('daily_title'),
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.textPrimary,
-                            ),
+                        Text(
+                          l10n.tr('daily_title'),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
                           ),
                         ),
-                        if (widget.gameState.dailyStreak > 0) ...[
-                          const SizedBox(width: 8),
+                        if (widget.gameState.dailyStreak > 0)
                           Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 7, vertical: 2),
@@ -734,7 +734,6 @@ class _HomeShellState extends State<HomeShell> {
                               ),
                             ),
                           ),
-                        ],
                       ],
                     ),
                     const SizedBox(height: 3),
@@ -1004,19 +1003,19 @@ class _HomeShellState extends State<HomeShell> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Flexible(
-                          child: Text(
-                            l10n.tr('blitz_title'),
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                            ),
+                        Text(
+                          l10n.tr('blitz_title'),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
-                        if (widget.gameState.bestBlitzScore > 0) ...[
-                          const SizedBox(width: 8),
+                        if (widget.gameState.bestBlitzScore > 0)
                           Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 7, vertical: 2),
@@ -1036,7 +1035,6 @@ class _HomeShellState extends State<HomeShell> {
                               ),
                             ),
                           ),
-                        ],
                       ],
                     ),
                     const SizedBox(height: 3),
@@ -1537,28 +1535,43 @@ class _ModuleCard extends StatelessWidget {
   }
 }
 
-class _DailyQuestsCard extends StatelessWidget {
+class _DailyQuestsCard extends StatefulWidget {
   final GameState gameState;
 
   const _DailyQuestsCard({required this.gameState});
 
-  Future<void> _claim(BuildContext context, {required bool doubled}) async {
-    if (doubled) {
-      final ok = await AdService.instance.showRewardedAd(context);
-      if (!ok || !context.mounted) return;
-    }
-    final xp = await gameState.claimDailyQuestBonus(doubled: doubled);
-    if (xp > 0 && context.mounted) {
-      final l10n = AppLocalizations.of(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.tr('quests_claimed_toast', {'xp': '$xp'}))),
-      );
+  @override
+  State<_DailyQuestsCard> createState() => _DailyQuestsCardState();
+}
+
+class _DailyQuestsCardState extends State<_DailyQuestsCard> {
+  bool _busy = false;
+
+  Future<void> _claim({required bool doubled}) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      if (doubled) {
+        final ok = await AdService.instance.showRewardedAd(context);
+        if (!ok || !mounted) return;
+      }
+      final xp = await widget.gameState.claimDailyQuestBonus(doubled: doubled);
+      if (xp > 0 && mounted) {
+        final l10n = AppLocalizations.of(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text(l10n.tr('quests_claimed_toast', {'xp': '$xp'}))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final gameState = widget.gameState;
     final doneCount = gameState.dailyQuestsCompletedCount;
 
     return Container(
@@ -1593,7 +1606,9 @@ class _DailyQuestsCard extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: (doneCount == 3 ? AppColors.phosphorGreen : AppColors.teal)
+                  color: (doneCount == 3
+                          ? AppColors.phosphorGreen
+                          : AppColors.teal)
                       .withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(8),
                 ),
@@ -1603,8 +1618,9 @@ class _DailyQuestsCard extends StatelessWidget {
                     fontFamily: 'monospace',
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
-                    color:
-                        doneCount == 3 ? AppColors.phosphorGreen : AppColors.teal,
+                    color: doneCount == 3
+                        ? AppColors.phosphorGreen
+                        : AppColors.teal,
                   ),
                 ),
               ),
@@ -1644,12 +1660,12 @@ class _DailyQuestsCard extends StatelessWidget {
               runSpacing: 8,
               children: [
                 ElevatedButton.icon(
-                  onPressed: () => _claim(context, doubled: false),
+                  onPressed: _busy ? null : () => _claim(doubled: false),
                   icon: const Icon(Icons.card_giftcard_rounded, size: 16),
                   label: Text(l10n.tr('quests_claim_btn')),
                 ),
                 OutlinedButton.icon(
-                  onPressed: () => _claim(context, doubled: true),
+                  onPressed: _busy ? null : () => _claim(doubled: true),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.gold,
                     side: const BorderSide(color: AppColors.gold),

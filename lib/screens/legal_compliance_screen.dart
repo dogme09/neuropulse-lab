@@ -21,20 +21,31 @@ class _LegalOnboardingDialogState extends State<LegalOnboardingDialog> {
   bool _isMinor = false;
   bool _nonPersonalized = false;
   bool _medicalAck = true;
+  bool _submitting = false;
 
   Future<void> _submit() async {
-    await widget.gameState.completeLegalOnboarding(
-      isMinor: _isMinor,
-      nonPersonalizedAds: _nonPersonalized,
-    );
-    unawaited(
-      AdService.instance.initialize(
-        isMinorProtected: widget.gameState.isMinorProtected,
-        nonPersonalizedAdsOnly: widget.gameState.nonPersonalizedAdsOnly,
-      ),
-    );
-    if (mounted) {
-      Navigator.of(context).pop(true);
+    if (_submitting) return;
+    setState(() => _submitting = true);
+    try {
+      await widget.gameState.completeLegalOnboarding(
+        isMinor: _isMinor,
+        nonPersonalizedAds: _nonPersonalized,
+      );
+      if (!widget.gameState.isAdFree) {
+        unawaited(
+          AdService.instance.initialize(
+            isMinorProtected: widget.gameState.isMinorProtected,
+            nonPersonalizedAdsOnly: widget.gameState.nonPersonalizedAdsOnly,
+          ),
+        );
+      }
+      if (mounted) {
+        Navigator.of(context).pop(true);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _submitting = false);
+      }
     }
   }
 
@@ -207,7 +218,7 @@ class _LegalOnboardingDialogState extends State<LegalOnboardingDialog> {
         SizedBox(
           width: double.infinity,
           child: ElevatedButton(
-            onPressed: _medicalAck ? _submit : null,
+            onPressed: (_medicalAck && !_submitting) ? _submit : null,
             child: Text(l10n.tr('legal_gate_continue')),
           ),
         ),
@@ -306,8 +317,10 @@ class LegalComplianceScreen extends StatelessWidget {
                         ),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () async {
-                          final shown =
-                              await AdService.instance.showPrivacyOptionsForm();
+                          final shown = await AdService.instance
+                              .showPrivacyOptionsForm(
+                            allowInitialize: gameState.legalAccepted,
+                          );
                           if (!shown && context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
@@ -361,13 +374,18 @@ class LegalComplianceScreen extends StatelessWidget {
                             ),
                           );
                           if (ok == true) {
-                            await FirebaseCloudService.instance
-                                .deleteCloudUserData();
+                            final deletedCloud = await FirebaseCloudService
+                                .instance
+                                .deleteCloudUserData(signOutAfterDelete: true);
                             await gameState.resetAllProgress();
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text(l10n.tr('legal_data_deleted')),
+                                  content: Text(
+                                    deletedCloud
+                                        ? l10n.tr('legal_data_deleted')
+                                        : l10n.tr('cloud_sync_failed'),
+                                  ),
                                 ),
                               );
                             }

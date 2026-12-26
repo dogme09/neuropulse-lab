@@ -349,27 +349,32 @@ class PatientCaseSimScreen extends StatelessWidget {
                                   children: [
                                     Row(
                                       children: [
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 6, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color:
-                                                c.accent.withValues(alpha: 0.16),
-                                            borderRadius:
-                                                BorderRadius.circular(5),
-                                          ),
-                                          child: Text(
-                                            c.specialtyTag,
-                                            style: TextStyle(
-                                              fontFamily: 'monospace',
-                                              fontSize: 9.5,
-                                              fontWeight: FontWeight.w800,
-                                              color: c.accent,
+                                        Flexible(
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 6, vertical: 2),
+                                            decoration: BoxDecoration(
+                                              color: c.accent
+                                                  .withValues(alpha: 0.16),
+                                              borderRadius:
+                                                  BorderRadius.circular(5),
+                                            ),
+                                            child: Text(
+                                              c.specialtyTag,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontFamily: 'monospace',
+                                                fontSize: 9.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: c.accent,
+                                              ),
                                             ),
                                           ),
                                         ),
-                                        const Spacer(),
+                                        const SizedBox(width: 8),
                                         Row(
+                                          mainAxisSize: MainAxisSize.min,
                                           children: List.generate(
                                             3,
                                             (i) => Icon(
@@ -449,6 +454,7 @@ class _PatientWorkupScreenState extends State<_PatientWorkupScreen> {
   bool _doubledReward = false;
   int _earnedXp = 0;
   int _earnedCoins = 0;
+  int _finalStars = 1;
 
   @override
   void initState() {
@@ -503,11 +509,17 @@ class _PatientWorkupScreenState extends State<_PatientWorkupScreen> {
   bool _stabilizerUsed = false;
 
   Future<void> _stabilizeWithAd() async {
-    if (_stabilizerUsed || _loadingAd || _stability >= 100) return;
-    _loadingAd = true;
+    if (_advancing ||
+        _completed ||
+        _stabilizerUsed ||
+        _loadingAd ||
+        _stability >= 100) {
+      return;
+    }
+    setState(() => _loadingAd = true);
     try {
       final earned = await AdService.instance.showRewardedAd(context);
-      if (earned && mounted) {
+      if (earned && mounted && !_advancing && !_completed) {
         SoundService.instance.playLifeline();
         setState(() {
           _stabilizerUsed = true;
@@ -515,12 +527,16 @@ class _PatientWorkupScreenState extends State<_PatientWorkupScreen> {
         });
       }
     } finally {
-      _loadingAd = false;
+      if (mounted) {
+        setState(() => _loadingAd = false);
+      } else {
+        _loadingAd = false;
+      }
     }
   }
 
   Future<void> _advance() async {
-    if (_advancing) return;
+    if (_advancing || _loadingAd || !_stageAnswered) return;
     if (_stageIdx + 1 < widget.caseDef.stages.length) {
       SoundService.instance.playClick();
       setState(() {
@@ -533,6 +549,7 @@ class _PatientWorkupScreenState extends State<_PatientWorkupScreen> {
 
     _advancing = true;
     final stars = _starsEarned;
+    _finalStars = stars;
     _earnedXp = stars * 45;
     _earnedCoins = stars * 15 + 10;
     await widget.gameState.recordPatientCaseResult(
@@ -541,27 +558,31 @@ class _PatientWorkupScreenState extends State<_PatientWorkupScreen> {
       earnedXp: _earnedXp,
       earnedCoins: _earnedCoins,
     );
-    SoundService.instance.playVictory();
     if (mounted) {
+      SoundService.instance.playVictory();
       setState(() => _completed = true);
     }
   }
 
   Future<void> _doubleRewardWithAd() async {
     if (_doubledReward || _loadingAd) return;
-    _loadingAd = true;
+    setState(() => _loadingAd = true);
     try {
       final earned = await AdService.instance.showRewardedAd(context);
       if (earned && mounted) {
         await widget.gameState.addBonusXp(_earnedXp);
         await widget.gameState.addBonusCoins(GameState.adCoinChestReward);
-        SoundService.instance.playCoin();
         if (mounted) {
+          SoundService.instance.playCoin();
           setState(() => _doubledReward = true);
         }
       }
     } finally {
-      _loadingAd = false;
+      if (mounted) {
+        setState(() => _loadingAd = false);
+      } else {
+        _loadingAd = false;
+      }
     }
   }
 
@@ -573,7 +594,7 @@ class _PatientWorkupScreenState extends State<_PatientWorkupScreen> {
         : (_stability >= 50 ? AppColors.amber : AppColors.coral);
 
     if (_completed) {
-      final stars = _starsEarned;
+      final stars = _finalStars;
       return Scaffold(
         bottomNavigationBar: const SafeArea(top: false, child: AdBannerSlot()),
         appBar: AppBar(title: Text(l10n.tr(widget.caseDef.titleKey))),
@@ -650,7 +671,7 @@ class _PatientWorkupScreenState extends State<_PatientWorkupScreen> {
                       SizedBox(
                         width: double.infinity,
                         child: OutlinedButton.icon(
-                          onPressed: _doubleRewardWithAd,
+                          onPressed: _loadingAd ? null : _doubleRewardWithAd,
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppColors.gold,
                             side: const BorderSide(color: AppColors.gold),
@@ -685,7 +706,7 @@ class _PatientWorkupScreenState extends State<_PatientWorkupScreen> {
         title: Text(l10n.tr(widget.caseDef.titleKey)),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 14),
+            padding: const EdgeInsetsDirectional.only(end: 14),
             child: Center(
               child: Text(
                 '${l10n.tr('casesim_stage_short')} ${_stageIdx + 1}/3',

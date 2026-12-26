@@ -18,17 +18,21 @@ class LeaderboardScreen extends StatefulWidget {
 class _LeaderboardScreenState extends State<LeaderboardScreen> {
   bool _byBlitz = false;
   bool _syncing = false;
+  int _streamRevision = 0;
   Stream<List<LeaderboardEntry>>? _cachedStream;
   bool? _cachedByBlitz;
   String? _cachedUid;
+  int? _cachedRevision;
 
   Stream<List<LeaderboardEntry>> _getStream(FirebaseCloudService cloud) {
     final uid = cloud.currentUser?.uid;
     if (_cachedStream == null ||
         _cachedByBlitz != _byBlitz ||
-        _cachedUid != uid) {
+        _cachedUid != uid ||
+        _cachedRevision != _streamRevision) {
       _cachedByBlitz = _byBlitz;
       _cachedUid = uid;
+      _cachedRevision = _streamRevision;
       _cachedStream = cloud.watchTopLeaderboard(byBlitz: _byBlitz);
     }
     return _cachedStream!;
@@ -142,6 +146,9 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                                 color: AppColors.amber,
                                 title: l10n.tr('leaderboard_error_title'),
                                 subtitle: l10n.tr('leaderboard_error_desc'),
+                                actionLabel: l10n.tr('cloud_sync_now'),
+                                onAction: () =>
+                                    setState(() => _streamRevision++),
                               );
                             }
                             final entries = snapshot.data ?? const [];
@@ -279,9 +286,11 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     required Color color,
     required String title,
     required String subtitle,
+    String? actionLabel,
+    VoidCallback? onAction,
   }) {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -302,6 +311,14 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 color: AppColors.textSecondary,
               ),
             ),
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: onAction,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: Text(actionLabel),
+              ),
+            ],
           ],
         ),
       ),
@@ -414,21 +431,25 @@ class _LeaderboardRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Container(
-            width: 34,
-            height: 34,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: _medalColor.withValues(alpha: position <= 3 ? 0.18 : 0.08),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              '#$position',
-              style: TextStyle(
-                fontFamily: 'monospace',
-                fontSize: 12.5,
-                fontWeight: FontWeight.w900,
-                color: _medalColor,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 38, minHeight: 34),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color:
+                    _medalColor.withValues(alpha: position <= 3 ? 0.18 : 0.08),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                '#$position',
+                textDirection: TextDirection.ltr,
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w900,
+                  color: _medalColor,
+                ),
               ),
             ),
           ),

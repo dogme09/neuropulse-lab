@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_android/billing_client_wrappers.dart';
+import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 import '../config/billing_config.dart';
 import '../services/sound_service.dart';
 import '../state/game_state.dart';
@@ -20,8 +22,8 @@ enum BillingFeedbackType {
 
 /// Singleton Google Play Billing service (`in_app_purchase`) managing:
 /// - `remove_ads_forever` (non-consumable one-time unlock)
-/// - `neuropulse_pro_monthly` & `neuropulse_pro_yearly` (subscriptions)
-/// - `np_coins_500` & `np_coins_2000` (consumable NP Coin bundles)
+/// - `neuropulse_pro_monthly` & `neuropulse_pro_yearly` (subscriptions with plan proration)
+/// - `np_coins_500` & `np_coins_2000` (consumable NP Coin bundles with safe consumption)
 /// Gracefully degrades on Web and headless widget tests without throwing.
 class BillingService extends ChangeNotifier {
   BillingService._();
@@ -29,6 +31,7 @@ class BillingService extends ChangeNotifier {
 
   StreamSubscription<List<PurchaseDetails>>? _purchaseSub;
   Timer? _busyTimeout;
+  Future<void>? _initInFlight;
   GameState? _gameState;
 
   bool _initialized = false;
@@ -68,6 +71,9 @@ class BillingService extends ChangeNotifier {
         return 'iap_status_error';
     }
   }
+
+  bool get _isAndroidBilling =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   bool get _isTestEnvironment {
     try {
@@ -111,21 +117,26 @@ class BillingService extends ChangeNotifier {
     _busy = false;
   }
 
-  Future<void> initialize(GameState gameState) async {
+  Future<void> initialize(GameState gameState) {
     _gameState = gameState;
-    if (_initialized) return;
-    _initialized = true;
+    if (_initialized && _storeAvailable) return Future.value();
+    return _initInFlight ??= _runInitialize();
+  }
 
-    if (!BillingConfig.isPlayBillingSupported || _isTestEnvironment) {
-      _storeAvailable = false;
-      notifyListeners();
-      return;
-    }
-
+  Future<void> _runInitialize() async {
     try {
+      if (!BillingConfig.isPlayBillingSupported || _isTestEnvironment) {
+        _initialized = true;
+        _storeAvailable = false;
+        notifyListeners();
+        return;
+      }
+
       final available = await InAppPurchase.instance.isAvailable();
       _storeAvailable = available;
       if (!available) {
+        // Keep _initialized false so ProStoreSheet can retry once Play Store recovers.
+        _initialized = false;
         notifyListeners();
         return;
       }
@@ -141,12 +152,19 @@ class BillingService extends ChangeNotifier {
         },
       );
 
+      _initialized = true;
       await _loadCatalog();
+      if (_isAndroidBilling) {
+        await _reconcileAndroidPastPurchases(emitFeedback: false);
+      }
     } catch (e) {
       debugPrint('BillingService init warning: $e');
       _storeAvailable = false;
+      _initialized = false;
+    } finally {
+      _initInFlight = null;
+      notifyListeners();
     }
-    notifyListeners();
   }
 
   Future<void> _loadCatalog() async {
@@ -169,12 +187,129 @@ class BillingService extends ChangeNotifier {
     }
   }
 
+  /// Queries Google Play directly on Android to:
+  /// 1. Deliver any verified paid entitlements or unconsumed coin packs,
+  /// 2. Revoke expired/cancelled/refunded Pro subscriptions cleanly.
+  Future<GooglePlayPurchaseDetails?> _findActiveAndroidSubscription() async {
+    if (!_isAndroidBilling || !_storeAvailable) return null;
+    try {
+      final androidAddition = InAppPurchase.instance
+          .getPlatformAddition<InAppPurchaseAndroidPlatformAddition>();
+      final past = await androidAddition.queryPastPurchases();
+      if (past.error != null) return null;
+      for (final p in past.pastPurchases) {
+        if (p.billingClientPurchase.purchaseState ==
+                PurchaseStateWrapper.purchased &&
+            (p.productID == BillingConfig.proMonthlyId ||
+                p.productID == BillingConfig.proYearlyId)) {
+          return p;
+        }
+      }
+    } catch (e) {
+      debugPrint('BillingService active sub query warning: $e');
+    }
+    return null;
+  }
+
+  Future<bool> _reconcileAndroidPastPurchases({
+    required bool emitFeedback,
+  }) async {
+    final state = _gameState;
+    if (state == null || !_isAndroidBilling || !_storeAvailable) return false;
+    try {
+      final androidAddition = InAppPurchase.instance
+          .getPlatformAddition<InAppPurchaseAndroidPlatformAddition>();
+      final response = await androidAddition.queryPastPurchases();
+      if (response.error != null) {
+        if (emitFeedback) {
+          _setFeedback(
+            BillingFeedbackType.purchaseError,
+            response.error?.message,
+          );
+        }
+        return false;
+      }
+
+      bool restoredAny = false;
+      bool hasActivePro = false;
+
+      for (final purchase in response.pastPurchases) {
+        if (purchase.billingClientPurchase.purchaseState !=
+            PurchaseStateWrapper.purchased) {
+          continue; // Never grant unpaid/pending purchases
+        }
+        final pid = purchase.productID;
+        if (pid == BillingConfig.proMonthlyId ||
+            pid == BillingConfig.proYearlyId) {
+          hasActivePro = true;
+        }
+        final delivered = await _applyEntitlementToState(
+          state: state,
+          productId: pid,
+          transactionId: purchase.purchaseID,
+        );
+        if (delivered) {
+          restoredAny = true;
+        }
+        await _finalizeAndroidPurchase(purchase);
+      }
+
+      // Revoke expired/cancelled/refunded Pro subscription when Play confirms none active
+      if (!hasActivePro && state.isProSubscriber) {
+        await state.revokeProSubscriptionEntitlement();
+      }
+
+      if (emitFeedback) {
+        if (restoredAny) {
+          SoundService.instance.playVictory();
+          _setFeedback(BillingFeedbackType.purchaseRestored);
+        } else {
+          _setFeedback(BillingFeedbackType.restoreChecked);
+        }
+      }
+      return restoredAny;
+    } catch (e) {
+      debugPrint('BillingService reconcile warning: $e');
+      if (emitFeedback) {
+        _setFeedback(BillingFeedbackType.purchaseError, e.toString());
+      }
+      return false;
+    }
+  }
+
+  Future<void> _finalizeAndroidPurchase(PurchaseDetails purchase) async {
+    final spec = BillingConfig.specById(purchase.productID);
+    if (spec == null) return;
+    if (spec.isConsumable &&
+        _isAndroidBilling &&
+        purchase is GooglePlayPurchaseDetails) {
+      try {
+        final androidAddition = InAppPurchase.instance
+            .getPlatformAddition<InAppPurchaseAndroidPlatformAddition>();
+        await androidAddition.consumePurchase(purchase);
+      } catch (e) {
+        debugPrint('BillingService consumePurchase warning: $e');
+      }
+      return;
+    }
+    if (purchase.pendingCompletePurchase) {
+      try {
+        await InAppPurchase.instance.completePurchase(purchase);
+      } catch (e) {
+        debugPrint('BillingService completePurchase warning: $e');
+      }
+    }
+  }
+
   /// Launches Google Play Billing sheet for [productId].
   Future<bool> purchaseProduct(String productId) async {
     if (_busy) return false;
     if (!BillingConfig.isPlayBillingSupported) {
       _setFeedback(BillingFeedbackType.webPreviewOnly);
       return false;
+    }
+    if (!_storeAvailable && _gameState != null) {
+      await initialize(_gameState!);
     }
     if (!_storeAvailable) {
       _setFeedback(BillingFeedbackType.storeUnavailable);
@@ -200,7 +335,20 @@ class BillingService extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final param = PurchaseParam(productDetails: details);
+      PurchaseParam param = PurchaseParam(productDetails: details);
+      if (spec.isSubscription && _isAndroidBilling) {
+        final oldSub = await _findActiveAndroidSubscription();
+        if (oldSub != null && oldSub.productID != productId) {
+          param = GooglePlayPurchaseParam(
+            productDetails: details,
+            changeSubscriptionParam: ChangeSubscriptionParam(
+              oldPurchaseDetails: oldSub,
+              replacementMode: ReplacementMode.withTimeProration,
+            ),
+          );
+        }
+      }
+
       final started = spec.isConsumable
           ? await InAppPurchase.instance.buyConsumable(purchaseParam: param)
           : await InAppPurchase.instance.buyNonConsumable(purchaseParam: param);
@@ -223,6 +371,9 @@ class BillingService extends ChangeNotifier {
       _setFeedback(BillingFeedbackType.webPreviewOnly);
       return;
     }
+    if (!_storeAvailable && _gameState != null) {
+      await initialize(_gameState!);
+    }
     if (!_storeAvailable) {
       _setFeedback(BillingFeedbackType.storeUnavailable);
       return;
@@ -233,9 +384,13 @@ class BillingService extends ChangeNotifier {
     _lastErrorMessage = null;
     notifyListeners();
     try {
-      await InAppPurchase.instance.restorePurchases();
-      if (_lastFeedback == BillingFeedbackType.none) {
-        _lastFeedback = BillingFeedbackType.restoreChecked;
+      if (_isAndroidBilling) {
+        await _reconcileAndroidPastPurchases(emitFeedback: true);
+      } else {
+        await InAppPurchase.instance.restorePurchases();
+        if (_lastFeedback == BillingFeedbackType.none) {
+          _lastFeedback = BillingFeedbackType.restoreChecked;
+        }
       }
     } catch (e) {
       _setFeedback(BillingFeedbackType.purchaseError, e.toString());
@@ -247,6 +402,15 @@ class BillingService extends ChangeNotifier {
 
   Future<void> _handlePurchaseUpdates(List<PurchaseDetails> updates) async {
     for (final purchase in updates) {
+      if (purchase is GooglePlayPurchaseDetails &&
+          purchase.billingClientPurchase.purchaseState ==
+              PurchaseStateWrapper.pending) {
+        _busy = true;
+        _startBusyWatchdog();
+        _setFeedback(BillingFeedbackType.purchasePending);
+        continue;
+      }
+
       switch (purchase.status) {
         case PurchaseStatus.pending:
           _busy = true;
@@ -263,21 +427,20 @@ class BillingService extends ChangeNotifier {
           );
         case PurchaseStatus.purchased:
         case PurchaseStatus.restored:
-          await _deliverProduct(purchase);
+          if (purchase.productID.isEmpty) {
+            _clearBusy();
+            continue;
+          }
+          final delivered = await _deliverProduct(purchase);
+          await _finalizeAndroidPurchase(purchase);
           _clearBusy();
-          _setFeedback(
-            purchase.status == PurchaseStatus.restored
-                ? BillingFeedbackType.purchaseRestored
-                : BillingFeedbackType.purchaseSuccess,
-          );
-      }
-
-      if (purchase.pendingCompletePurchase) {
-        try {
-          await InAppPurchase.instance.completePurchase(purchase);
-        } catch (e) {
-          debugPrint('BillingService completePurchase warning: $e');
-        }
+          if (delivered) {
+            _setFeedback(
+              purchase.status == PurchaseStatus.restored
+                  ? BillingFeedbackType.purchaseRestored
+                  : BillingFeedbackType.purchaseSuccess,
+            );
+          }
       }
     }
   }
@@ -298,9 +461,9 @@ class BillingService extends ChangeNotifier {
     );
   }
 
-  Future<void> _deliverProduct(PurchaseDetails purchase) async {
+  Future<bool> _deliverProduct(PurchaseDetails purchase) async {
     final state = _gameState;
-    if (state == null) return;
+    if (state == null) return false;
     final delivered = await _applyEntitlementToState(
       state: state,
       productId: purchase.productID,
@@ -309,6 +472,7 @@ class BillingService extends ChangeNotifier {
     if (delivered) {
       SoundService.instance.playVictory();
     }
+    return delivered;
   }
 
   Future<bool> _applyEntitlementToState({

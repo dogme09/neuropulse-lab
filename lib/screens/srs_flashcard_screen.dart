@@ -89,19 +89,25 @@ class _SrsFlashcardScreenState extends State<SrsFlashcardScreen> {
     if (_doubledReward || _loadingAd || (_sessionXp <= 0 && _sessionCoins <= 0)) {
       return;
     }
-    _loadingAd = true;
+    final xpBonus = _sessionXp;
+    final coinBonus = _sessionCoins;
+    setState(() => _loadingAd = true);
     try {
       final earned = await AdService.instance.showRewardedAd(context);
-      if (earned && mounted) {
-        await widget.gameState.addBonusXp(_sessionXp);
-        await widget.gameState.addBonusCoins(_sessionCoins);
-        SoundService.instance.playCoin();
-        if (mounted) {
+      if (earned && mounted && _finished) {
+        await widget.gameState.addBonusXp(xpBonus);
+        await widget.gameState.addBonusCoins(coinBonus);
+        if (mounted && _finished) {
+          SoundService.instance.playCoin();
           setState(() => _doubledReward = true);
         }
       }
     } finally {
-      _loadingAd = false;
+      if (mounted) {
+        setState(() => _loadingAd = false);
+      } else {
+        _loadingAd = false;
+      }
     }
   }
 
@@ -246,7 +252,7 @@ class _SrsFlashcardScreenState extends State<SrsFlashcardScreen> {
             _MetaChip(
               label: cardState.isNew
                   ? l10n.tr('srs_state_new')
-                  : 'S: ${cardState.stability.toStringAsFixed(1)}d • D: ${cardState.difficulty.toStringAsFixed(1)}',
+                  : 'S: ${l10n.tr('srs_interval_days', {'d': cardState.stability.toStringAsFixed(1)})} • D: ${cardState.difficulty.toStringAsFixed(1)}',
               color: cardState.isNew ? AppColors.cyan : AppColors.amber,
             ),
             _MetaChip(
@@ -279,13 +285,15 @@ class _SrsFlashcardScreenState extends State<SrsFlashcardScreen> {
                   const Icon(Icons.style_rounded,
                       size: 16, color: AppColors.cyan),
                   const SizedBox(width: 6),
-                  Text(
-                    l10n.tr('srs_front_label'),
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.cyan,
-                      letterSpacing: 0.4,
+                  Expanded(
+                    child: Text(
+                      l10n.tr('srs_front_label'),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.cyan,
+                        letterSpacing: 0.4,
+                      ),
                     ),
                   ),
                 ],
@@ -344,13 +352,15 @@ class _SrsFlashcardScreenState extends State<SrsFlashcardScreen> {
                     const Icon(Icons.verified_rounded,
                         size: 18, color: AppColors.phosphorGreen),
                     const SizedBox(width: 6),
-                    Text(
-                      l10n.tr('srs_back_label'),
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.phosphorGreen,
-                        letterSpacing: 0.4,
+                    Expanded(
+                      child: Text(
+                        l10n.tr('srs_back_label'),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.phosphorGreen,
+                          letterSpacing: 0.4,
+                        ),
                       ),
                     ),
                   ],
@@ -517,7 +527,7 @@ class _SrsFlashcardScreenState extends State<SrsFlashcardScreen> {
                   width: double.infinity,
                   child: OutlinedButton.icon(
                     key: const Key('srs_double_reward_btn'),
-                    onPressed: _doubleDeckRewards,
+                    onPressed: _loadingAd ? null : _doubleDeckRewards,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.gold,
                       side: const BorderSide(color: AppColors.gold),
@@ -540,10 +550,12 @@ class _SrsFlashcardScreenState extends State<SrsFlashcardScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: ElevatedButton(
-                      onPressed: () {
-                        SoundService.instance.playClick();
-                        setState(_loadDeck);
-                      },
+                      onPressed: _loadingAd
+                          ? null
+                          : () {
+                              SoundService.instance.playClick();
+                              setState(_loadDeck);
+                            },
                       child: Text(l10n.tr('srs_next_deck')),
                     ),
                   ),

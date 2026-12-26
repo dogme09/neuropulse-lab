@@ -54,6 +54,7 @@ class TenTwentyHeadMap extends StatelessWidget {
                   inionLabel: l10n.tr('game_inion'),
                   leftLabel: l10n.tr('game_left_ear'),
                   rightLabel: l10n.tr('game_right_ear'),
+                  textDirection: Directionality.of(context),
                 ),
               ),
             ),
@@ -97,6 +98,7 @@ class _TenTwentyHeadPainter extends CustomPainter {
   final String inionLabel;
   final String leftLabel;
   final String rightLabel;
+  final TextDirection textDirection;
 
   _TenTwentyHeadPainter({
     required this.electrodes,
@@ -107,6 +109,7 @@ class _TenTwentyHeadPainter extends CustomPainter {
     required this.inionLabel,
     required this.leftLabel,
     required this.rightLabel,
+    required this.textDirection,
   });
 
   static const List<List<String>> _bipolarChains = [
@@ -306,6 +309,7 @@ class _TenTwentyHeadPainter extends CustomPainter {
       AppColors.cyan,
       9.5,
       bold: true,
+      localized: true,
     );
     _drawLabel(
       canvas,
@@ -313,6 +317,7 @@ class _TenTwentyHeadPainter extends CustomPainter {
       Offset(center.dx, center.dy + radius + 16),
       AppColors.textSecondary,
       9.5,
+      localized: true,
     );
     _drawLabel(
       canvas,
@@ -320,6 +325,7 @@ class _TenTwentyHeadPainter extends CustomPainter {
       Offset(center.dx - radius - 24, center.dy - radius * 0.30),
       AppColors.textSecondary,
       8.8,
+      localized: true,
     );
     _drawLabel(
       canvas,
@@ -327,6 +333,7 @@ class _TenTwentyHeadPainter extends CustomPainter {
       Offset(center.dx + radius + 24, center.dy - radius * 0.30),
       AppColors.textSecondary,
       8.8,
+      localized: true,
     );
     _drawLabel(
       canvas,
@@ -512,6 +519,7 @@ class _TenTwentyHeadPainter extends CustomPainter {
     Color color,
     double fontSize, {
     bool bold = false,
+    bool localized = false,
   }) {
     final tp = TextPainter(
       text: TextSpan(
@@ -523,7 +531,7 @@ class _TenTwentyHeadPainter extends CustomPainter {
           letterSpacing: 0.2,
         ),
       ),
-      textDirection: TextDirection.ltr,
+      textDirection: localized ? textDirection : TextDirection.ltr,
       textAlign: TextAlign.center,
     )..layout();
     tp.paint(
@@ -536,6 +544,11 @@ class _TenTwentyHeadPainter extends CustomPainter {
   bool shouldRepaint(covariant _TenTwentyHeadPainter oldDelegate) {
     return oldDelegate.showLabels != showLabels ||
         oldDelegate.selectedId != selectedId ||
-        oldDelegate.revealedTargetId != revealedTargetId;
+        oldDelegate.revealedTargetId != revealedTargetId ||
+        oldDelegate.textDirection != textDirection ||
+        oldDelegate.nasionLabel != nasionLabel ||
+        oldDelegate.inionLabel != inionLabel ||
+        oldDelegate.leftLabel != leftLabel ||
+        oldDelegate.rightLabel != rightLabel;
   }
 }

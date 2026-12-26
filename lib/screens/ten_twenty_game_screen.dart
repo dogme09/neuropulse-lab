@@ -149,6 +149,7 @@ class _TenTwentyGameScreenState extends State<TenTwentyGameScreen> {
   }
 
   Future<void> _nextStep() async {
+    if (!_answered) return;
     if (_index + 1 >= _targets.length) {
       await _finishShift();
       return;
@@ -212,7 +213,7 @@ class _TenTwentyGameScreenState extends State<TenTwentyGameScreen> {
             actions: [
               // Hearts indicator
               Padding(
-                padding: const EdgeInsets.only(right: 12),
+                padding: const EdgeInsetsDirectional.only(end: 12),
                 child: Row(
                   children: [
                     Icon(
@@ -267,8 +268,11 @@ class _TenTwentyGameScreenState extends State<TenTwentyGameScreen> {
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                   child: Column(
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
                             l10n.tr('game_question_progress', {
@@ -349,18 +353,20 @@ class _TenTwentyGameScreenState extends State<TenTwentyGameScreen> {
                       children: [
                         Row(
                           children: [
-                            Text(
-                              _showClueMode
-                                  ? l10n.tr('game_target_clue')
-                                  : l10n.tr('game_target_electrode'),
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.textSecondary,
-                                fontWeight: FontWeight.w600,
+                            Expanded(
+                              child: Text(
+                                _showClueMode
+                                    ? l10n.tr('game_target_clue')
+                                    : l10n.tr('game_target_electrode'),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
-                            const Spacer(),
-                            if (!_showClueMode)
+                            if (!_showClueMode) ...[
+                              const SizedBox(width: 8),
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 12, vertical: 4),
@@ -372,6 +378,7 @@ class _TenTwentyGameScreenState extends State<TenTwentyGameScreen> {
                                   target.altLabel != null
                                       ? '${target.label} (${target.altLabel})'
                                       : target.label,
+                                  textDirection: TextDirection.ltr,
                                   style: const TextStyle(
                                     fontFamily: 'monospace',
                                     fontSize: 18,
@@ -380,6 +387,7 @@ class _TenTwentyGameScreenState extends State<TenTwentyGameScreen> {
                                   ),
                                 ),
                               ),
+                            ],
                           ],
                         ),
                         const SizedBox(height: 6),
@@ -441,80 +449,85 @@ class _TenTwentyGameScreenState extends State<TenTwentyGameScreen> {
                   ),
                 ),
 
-                // Feedback & Clinical Pearl drawer
+                // Feedback & Clinical Pearl drawer (scrollable on compact/XL displays)
                 if (_answered)
-                  Container(
-                    width: double.infinity,
-                    margin: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceElevated,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color:
-                            isHit ? AppColors.phosphorGreen : AppColors.coral,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 220),
+                    child: Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceElevated,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color:
+                              isHit ? AppColors.phosphorGreen : AppColors.coral,
+                        ),
                       ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              isHit ? Icons.check_circle : Icons.cancel,
-                              color: isHit
-                                  ? AppColors.phosphorGreen
-                                  : AppColors.coral,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                isHit
-                                    ? l10n.tr('game_exact_hit',
-                                        {'target': target.label})
-                                    : l10n.tr('game_you_tapped', {
-                                        'selected': ClinicalDataBank
-                                            .electrodes1020
-                                            .firstWhere(
-                                                (e) => e.id == _selectedId)
-                                            .label,
-                                        'target': target.label,
-                                      }),
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13.5,
+                            Row(
+                              children: [
+                                Icon(
+                                  isHit ? Icons.check_circle : Icons.cancel,
                                   color: isHit
                                       ? AppColors.phosphorGreen
                                       : AppColors.coral,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    isHit
+                                        ? l10n.tr('game_exact_hit',
+                                            {'target': target.label})
+                                        : l10n.tr('game_you_tapped', {
+                                            'selected': ClinicalDataBank
+                                                .electrodes1020
+                                                .firstWhere(
+                                                    (e) => e.id == _selectedId)
+                                                .label,
+                                            'target': target.label,
+                                          }),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 13.5,
+                                      color: isHit
+                                          ? AppColors.phosphorGreen
+                                          : AppColors.coral,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              l10n.tr(target.pearlKey),
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: AppColors.textSecondary,
+                                height: 1.38,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton(
+                                onPressed: _nextStep,
+                                child: Text(
+                                  _index + 1 >= _targets.length
+                                      ? l10n.tr('game_finish_shift')
+                                      : l10n.tr('game_next_case'),
                                 ),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          l10n.tr(target.pearlKey),
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            color: AppColors.textSecondary,
-                            height: 1.38,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton(
-                            onPressed: _nextStep,
-                            child: Text(
-                              _index + 1 >= _targets.length
-                                  ? l10n.tr('game_finish_shift')
-                                  : l10n.tr('game_next_case'),
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
               ],

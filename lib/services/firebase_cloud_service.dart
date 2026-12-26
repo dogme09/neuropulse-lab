@@ -40,7 +40,10 @@ class LeaderboardEntry {
     final d = doc.data();
     return LeaderboardEntry(
       uid: (d['uid'] as String?) ?? doc.id,
-      displayName: (d['displayName'] as String?) ?? 'ENP Technician',
+      displayName: FirebaseCloudService.sanitizeDisplayName(
+        d['displayName'] as String?,
+        maxLength: 40,
+      ),
       rankIndex: ((d['rankIndex'] as num?)?.toInt() ?? 0).clamp(0, 4),
       totalXp: ((d['totalXp'] as num?)?.toInt() ?? 0).clamp(0, 10000000),
       bestBlitzScore:
@@ -75,7 +78,7 @@ class FirebaseCloudService extends ChangeNotifier {
       sanitizeDisplayName(_currentUser?.displayName, maxLength: 40);
 
   /// Sanitizes display name so raw emails or oversized strings never enter
-  /// Firestore or the public PII-free leaderboard.
+  /// Firestore or the public PII-free leaderboard (UTF-16 surrogate-safe).
   static String sanitizeDisplayName(String? raw, {int maxLength = 40}) {
     var clean = (raw ?? '').trim();
     if (clean.contains('@')) {
@@ -85,16 +88,22 @@ class FirebaseCloudService extends ChangeNotifier {
     if (clean.isEmpty) {
       return 'ENP Technician';
     }
-    if (clean.length > maxLength) {
-      return clean.substring(0, maxLength).trim();
+    final runes = clean.runes;
+    if (runes.length > maxLength) {
+      return String.fromCharCodes(runes.take(maxLength)).trim();
     }
     return clean;
   }
 
   GameState? _attachedGameState;
   String? _pulledUid;
+  bool _signInActive = false;
+  Future<_CloudPullOutcome>? _pullInFlight;
+  String? _pullInFlightUid;
   bool _syncInFlight = false;
   bool _syncPending = false;
+  Completer<bool>? _syncCompleter;
+  int _syncGen = 0;
 
   void attachGameState(GameState gameState) {
     _attachedGameState = gameState;
@@ -118,8 +127,12 @@ class FirebaseCloudService extends ChangeNotifier {
         final prevUid = _currentUser?.uid;
         _currentUser = user;
         if (user == null) {
+          _syncGen++;
           _pulledUid = null;
-        } else if (user.uid != prevUid && _attachedGameState != null) {
+          _syncPending = false;
+        } else if (user.uid != prevUid &&
+            !_signInActive &&
+            _attachedGameState != null) {
           // Pull & merge cloud state whenever auth restores asynchronously (e.g. Web)
           unawaited(pullCloudProgress(_attachedGameState!));
         }
@@ -143,6 +156,7 @@ class FirebaseCloudService extends ChangeNotifier {
     }
 
     _busy = true;
+    _signInActive = true;
     _lastError = null;
     notifyListeners();
 
@@ -170,6 +184,7 @@ class FirebaseCloudService extends ChangeNotifier {
       debugPrint('FirebaseCloudService.signInWithGoogle error: $e');
       return false;
     } finally {
+      _signInActive = false;
       _busy = false;
       notifyListeners();
     }
@@ -178,6 +193,8 @@ class FirebaseCloudService extends ChangeNotifier {
   Future<void> signOut() async {
     if (!_initialized) return;
     _busy = true;
+    _syncGen++;
+    _syncPending = false;
     notifyListeners();
     try {
       await FirebaseAuth.instance.signOut();
@@ -206,16 +223,51 @@ class FirebaseCloudService extends ChangeNotifier {
     final user = _currentUser;
     if (!_initialized || user == null) return _CloudPullOutcome.error;
 
-    final path = 'technicians/${user.uid}';
+    if (_pullInFlight != null && _pullInFlightUid == user.uid) {
+      return _pullInFlight!;
+    }
+
+    final gen = _syncGen;
+    final uid = user.uid;
+    final future = _runCloudPull(uid, gen, gameState);
+    _pullInFlight = future;
+    _pullInFlightUid = uid;
     try {
-      final snap = await _db.collection('technicians').doc(user.uid).get();
-      _pulledUid = user.uid;
+      return await future;
+    } finally {
+      if (identical(_pullInFlight, future)) {
+        _pullInFlight = null;
+        _pullInFlightUid = null;
+      }
+    }
+  }
+
+  Future<_CloudPullOutcome> _runCloudPull(
+    String uid,
+    int gen,
+    GameState gameState,
+  ) async {
+    final path = 'technicians/$uid';
+    try {
+      final snap = await _db
+          .collection('technicians')
+          .doc(uid)
+          .get()
+          .timeout(const Duration(seconds: 10));
+      if (_syncGen != gen || _currentUser?.uid != uid) {
+        return _CloudPullOutcome.error;
+      }
       if (snap.exists && snap.data() != null) {
         await gameState.mergeFromCloud(snap.data()!);
+        if (_syncGen != gen || _currentUser?.uid != uid) {
+          return _CloudPullOutcome.error;
+        }
+        _pulledUid = uid;
         _lastSyncedAt = DateTime.now();
         notifyListeners();
         return _CloudPullOutcome.merged;
       }
+      _pulledUid = uid;
       return _CloudPullOutcome.noDoc;
     } catch (e) {
       _logFirestoreError(e, FirestoreOperationType.get, path);
@@ -232,38 +284,57 @@ class FirebaseCloudService extends ChangeNotifier {
 
     if (_syncInFlight) {
       _syncPending = true;
-      return true;
+      return _syncCompleter?.future ?? Future.value(false);
     }
 
     _syncInFlight = true;
+    final completer = Completer<bool>();
+    _syncCompleter = completer;
+    final gen = _syncGen;
     bool lastOk = false;
     try {
       do {
         _syncPending = false;
         final activeUser = _currentUser;
-        if (activeUser == null) break;
+        if (activeUser == null || _syncGen != gen) {
+          lastOk = false;
+          break;
+        }
 
         // Guarantee we have pulled & merged existing cloud progress at least once for this UID
         if (_pulledUid != activeUser.uid) {
           final pull = await _pullCloudProgressDetailed(gameState);
-          if (pull == _CloudPullOutcome.error) {
+          if (pull == _CloudPullOutcome.error || _syncGen != gen) {
             lastOk = false;
             break;
           }
         }
 
-        lastOk = await _writeCloudDocs(activeUser, gameState);
-      } while (_syncPending);
+        if (_syncGen != gen || _currentUser?.uid != activeUser.uid) {
+          lastOk = false;
+          break;
+        }
+
+        lastOk = await _writeCloudDocs(activeUser, gameState, gen);
+      } while (_syncPending && _syncGen == gen);
     } finally {
       _syncInFlight = false;
+      if (!completer.isCompleted) {
+        completer.complete(lastOk);
+      }
+      if (identical(_syncCompleter, completer)) {
+        _syncCompleter = null;
+      }
     }
     return lastOk;
   }
 
-  Future<bool> _writeCloudDocs(User user, GameState gameState) async {
+  Future<bool> _writeCloudDocs(
+    User user,
+    GameState gameState,
+    int gen,
+  ) async {
     final techPath = 'technicians/${user.uid}';
-    final lbPath = 'leaderboard/${user.uid}';
-
     final savePayload = gameState.toTechnicianCloudPayload(
       uid: user.uid,
       displayName: sanitizeDisplayName(user.displayName, maxLength: 60),
@@ -277,51 +348,68 @@ class FirebaseCloudService extends ChangeNotifier {
     );
 
     try {
-      await _db.collection('technicians').doc(user.uid).set(savePayload);
-    } catch (e) {
-      _logFirestoreError(e, FirestoreOperationType.write, techPath);
-      return false;
-    }
-
-    try {
-      await _db.collection('leaderboard').doc(user.uid).set(lbPayload);
+      final batch = _db.batch();
+      batch.set(_db.collection('technicians').doc(user.uid), savePayload);
+      batch.set(_db.collection('leaderboard').doc(user.uid), lbPayload);
+      await batch.commit().timeout(const Duration(seconds: 10));
+      if (_syncGen != gen || _currentUser?.uid != user.uid) {
+        return false;
+      }
       _lastSyncedAt = DateTime.now();
       _lastError = null;
       notifyListeners();
       return true;
     } catch (e) {
-      _logFirestoreError(e, FirestoreOperationType.write, lbPath);
+      _logFirestoreError(e, FirestoreOperationType.write, techPath);
       return false;
     }
   }
 
   /// Permanently deletes the signed-in user's cloud save and leaderboard row
   /// (GDPR Art. 17 / CCPA / 6698 KVKK Md. 11 right to erasure).
-  Future<bool> deleteCloudUserData() async {
+  /// Returns true if no cloud account is signed in or deletion succeeded.
+  Future<bool> deleteCloudUserData({bool signOutAfterDelete = false}) async {
     final user = _currentUser;
-    if (!_initialized || user == null) return false;
+    if (!_initialized || user == null) return true;
+
+    _busy = true;
+    _syncGen++;
+    _syncPending = false;
+    notifyListeners();
 
     bool ok = true;
     try {
-      await _db.collection('technicians').doc(user.uid).delete();
+      final batch = _db.batch();
+      batch.delete(_db.collection('technicians').doc(user.uid));
+      batch.delete(_db.collection('leaderboard').doc(user.uid));
+      await batch.commit().timeout(const Duration(seconds: 10));
     } catch (e) {
       ok = false;
       _logFirestoreError(
-          e, FirestoreOperationType.delete, 'technicians/${user.uid}');
-    }
-
-    try {
-      await _db.collection('leaderboard').doc(user.uid).delete();
-    } catch (e) {
-      ok = false;
-      _logFirestoreError(
-          e, FirestoreOperationType.delete, 'leaderboard/${user.uid}');
+        e,
+        FirestoreOperationType.delete,
+        'technicians/${user.uid}',
+      );
     }
 
     if (ok) {
+      _pulledUid = null;
       _lastSyncedAt = null;
-      notifyListeners();
+      if (signOutAfterDelete) {
+        try {
+          await user.delete();
+        } catch (_) {
+          // If recent re-authentication is required for Auth deletion, fall back to signing out cleanly.
+          try {
+            await FirebaseAuth.instance.signOut();
+          } catch (_) {}
+        }
+        _currentUser = null;
+      }
     }
+
+    _busy = false;
+    notifyListeners();
     return ok;
   }
 

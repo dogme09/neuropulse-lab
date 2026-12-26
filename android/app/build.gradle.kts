@@ -27,7 +27,7 @@ android {
     defaultConfig {
         applicationId = "com.kuralgames.neuropulselab"
         minSdk = flutter.minSdkVersion
-        targetSdk = 35
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         multiDexEnabled = true

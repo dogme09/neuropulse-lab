@@ -130,6 +130,7 @@ class _PsgStagingLabScreenState extends State<PsgStagingLabScreen>
   PsgSleepStage? _selectedStage;
   bool _answered = false;
   bool _hintUnlocked = false;
+  bool _loadingAd = false;
 
   PsgEpochCase get _current => PsgSleepStudyData.overnightEpochs[_index];
 
@@ -149,10 +150,21 @@ class _PsgStagingLabScreenState extends State<PsgStagingLabScreen>
   }
 
   Future<void> _unlockHintWithAd() async {
-    if (_hintUnlocked || _answered) return;
-    final ok = await AdService.instance.showRewardedAd(context);
-    if (ok && mounted) {
-      setState(() => _hintUnlocked = true);
+    if (_hintUnlocked || _answered || _loadingAd) return;
+    setState(() => _loadingAd = true);
+    final startIdx = _index;
+    try {
+      final ok = await AdService.instance.showRewardedAd(context);
+      if (ok && mounted && _index == startIdx && !_answered) {
+        SoundService.instance.playLifeline();
+        setState(() => _hintUnlocked = true);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _loadingAd = false);
+      } else {
+        _loadingAd = false;
+      }
     }
   }
 
@@ -200,7 +212,9 @@ class _PsgStagingLabScreenState extends State<PsgStagingLabScreen>
   bool _finishing = false;
 
   Future<void> _next() async {
+    if (!_answered) return;
     if (_index + 1 < PsgSleepStudyData.overnightEpochs.length) {
+      SoundService.instance.playClick();
       setState(() {
         _index++;
         _selectedStage = null;
@@ -257,7 +271,7 @@ class _PsgStagingLabScreenState extends State<PsgStagingLabScreen>
         actions: [
           Center(
             child: Padding(
-              padding: const EdgeInsets.only(right: 14),
+              padding: const EdgeInsetsDirectional.only(end: 14),
               child: Text(
                 '${_index + 1}/$total',
                 style: const TextStyle(
@@ -356,20 +370,28 @@ class _PsgStagingLabScreenState extends State<PsgStagingLabScreen>
             const SizedBox(height: 12),
 
             // Prompt & Optional AASM Cue (Rewarded Ad)
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Expanded(
-                  child: Text(
-                    l10n.tr('psg_lab_prompt'),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                    ),
+                Text(
+                  l10n.tr('psg_lab_prompt'),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
                 if (!_answered && !_hintUnlocked)
                   TextButton.icon(
-                    onPressed: _unlockHintWithAd,
+                    onPressed: _loadingAd ? null : _unlockHintWithAd,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
                     icon: const Icon(Icons.lightbulb_outline,
                         size: 16, color: AppColors.amber),
                     label: Text(
@@ -408,69 +430,75 @@ class _PsgStagingLabScreenState extends State<PsgStagingLabScreen>
             const SizedBox(height: 8),
 
             // 5 AASM Sleep Stage Scoring Buttons (W, N1, N2, N3, REM)
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: PsgSleepStage.values.map((st) {
-                final isPicked = _selectedStage == st;
-                final isTrue = _current.stage == st;
-                Color border = AppColors.border;
-                Color bg = AppColors.surface;
-                if (_answered) {
-                  if (isTrue) {
-                    border = AppColors.phosphorGreen;
-                    bg = AppColors.phosphorGreen.withValues(alpha: 0.16);
-                  } else if (isPicked) {
-                    border = AppColors.coral;
-                    bg = AppColors.coral.withValues(alpha: 0.16);
-                  }
-                } else {
-                  border = st.color.withValues(alpha: 0.5);
-                }
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final tileW =
+                    ((constraints.maxWidth - 16) / 3).floorToDouble().clamp(88.0, 220.0);
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: PsgSleepStage.values.map((st) {
+                    final isPicked = _selectedStage == st;
+                    final isTrue = _current.stage == st;
+                    Color border = AppColors.border;
+                    Color bg = AppColors.surface;
+                    if (_answered) {
+                      if (isTrue) {
+                        border = AppColors.phosphorGreen;
+                        bg = AppColors.phosphorGreen.withValues(alpha: 0.16);
+                      } else if (isPicked) {
+                        border = AppColors.coral;
+                        bg = AppColors.coral.withValues(alpha: 0.16);
+                      }
+                    } else {
+                      border = st.color.withValues(alpha: 0.5);
+                    }
 
-                return SizedBox(
-                  width: (MediaQuery.of(context).size.width - 48) / 3,
-                  child: InkWell(
-                    onTap: _answered ? null : () => _selectStage(st, l10n),
-                    borderRadius: BorderRadius.circular(14),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 13),
-                      decoration: BoxDecoration(
-                        color: bg,
+                    return SizedBox(
+                      width: tileW,
+                      child: InkWell(
+                        onTap: _answered ? null : () => _selectStage(st, l10n),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: border, width: 1.3),
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            st.code,
-                            style: TextStyle(
-                              fontFamily: 'monospace',
-                              fontSize: 18,
-                              fontWeight: FontWeight.w900,
-                              color: _answered && isTrue
-                                  ? AppColors.phosphorGreen
-                                  : st.color,
-                            ),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 13),
+                          decoration: BoxDecoration(
+                            color: bg,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: border, width: 1.3),
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            l10n.tr('psg_stage_${st.name}'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textSecondary,
-                            ),
+                          child: Column(
+                            children: [
+                              Text(
+                                st.code,
+                                style: TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w900,
+                                  color: _answered && isTrue
+                                      ? AppColors.phosphorGreen
+                                      : st.color,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                l10n.tr('psg_stage_${st.name}'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
+                    );
+                  }).toList(),
                 );
-              }).toList(),
+              },
             ),
 
             // Feedback Pearl Card

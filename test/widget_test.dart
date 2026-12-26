@@ -9,6 +9,7 @@ import 'package:neuropulse_lab/config/billing_config.dart';
 import 'package:neuropulse_lab/l10n/app_localizations.dart';
 import 'package:neuropulse_lab/main.dart';
 import 'package:neuropulse_lab/models/clinical_models.dart';
+import 'package:neuropulse_lab/screens/blitz_shift_screen.dart';
 import 'package:neuropulse_lab/screens/career_screen.dart';
 import 'package:neuropulse_lab/screens/clinical_quiz_screen.dart';
 import 'package:neuropulse_lab/screens/daily_spin_sheet.dart';
@@ -2012,6 +2013,193 @@ void main() {
       expect(state.highContrastGrid, isTrue);
 
       await state.setHighContrastGrid(false);
+    });
+
+    test(
+        'v2.7.1 westward timezone travel preserves dailyStreak without double-awarding daily bonus',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      final tokyoDay = DateTime(2026, 12, 26, 14, 0);
+      await state.recordShiftResult(
+        module: GameModuleId.dailyChallenge,
+        totalQuestions: 5,
+        correctAnswers: 5,
+        earnedXp: 100,
+        sessionBestStreak: 5,
+        nowOverride: tokyoDay,
+      );
+      expect(state.dailyStreak, 1);
+      final xpAfterDay1 = state.totalXp;
+
+      // Travel westward so local date steps back to 2026-12-25:
+      // must NOT reset dailyStreak or re-award the daily bonus!
+      final pacificPrevDay = DateTime(2026, 12, 25, 22, 0);
+      await state.recordShiftResult(
+        module: GameModuleId.dailyChallenge,
+        totalQuestions: 5,
+        correctAnswers: 5,
+        earnedXp: 100,
+        sessionBestStreak: 5,
+        nowOverride: pacificPrevDay,
+      );
+      expect(state.dailyStreak, 1);
+      // Should only receive base earnedXp (100), NOT the +150 daily completion bonus again
+      expect(state.totalXp - xpAfterDay1, 100);
+    });
+
+    test(
+        'v2.7.1 FSRS Hard rating grows stability strictly monotonically (never trapped at 1d)',
+        () {
+      var card = const SrsCardState(cardId: 'srs_test_hard');
+      final intervals = <int>[];
+      var now = DateTime(2026, 12, 26, 9, 0);
+      for (var i = 0; i < 4; i++) {
+        final nextDays = card.previewIntervalDays(SrsRating.hard);
+        intervals.add(nextDays);
+        card = card.schedule(SrsRating.hard, now: now);
+        now = now.add(Duration(days: nextDays));
+      }
+      expect(intervals[0], 1);
+      expect(intervals[1], greaterThan(intervals[0]));
+      expect(intervals[2], greaterThan(intervals[1]));
+      expect(intervals[3], greaterThan(intervals[2]));
+      expect(card.stability, greaterThan(3.0));
+    });
+
+    test(
+        'v2.7.1 concurrent grantPurchasedCoinPack with identical transactionId grants strictly once',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+      final startingCoins = state.clinicalCoins;
+
+      final results = await Future.wait([
+        state.grantPurchasedCoinPack(
+          productId: BillingConfig.coinsPack500Id,
+          coins: 500,
+          transactionId: 'gpa.tx.dedup.001',
+        ),
+        state.grantPurchasedCoinPack(
+          productId: BillingConfig.coinsPack500Id,
+          coins: 500,
+          transactionId: 'gpa.tx.dedup.001',
+        ),
+      ]);
+
+      expect(results.where((ok) => ok).length, 1);
+      expect(state.clinicalCoins, startingCoins + 500);
+    });
+
+    testWidgets(
+        'v2.7.1 SettingsScreen localizes daily goal chips (TR/AR) and legal_sec_kvkk + ES/FR/AR legal strings are localized',
+        (tester) async {
+      final maps = (await tester.runAsync(() async {
+        final out = <String, Map<String, dynamic>>{};
+        for (final code in ['en', 'es', 'fr', 'ar']) {
+          final raw = await rootBundle.loadString('assets/i18n/$code.json');
+          out[code] = json.decode(raw) as Map<String, dynamic>;
+        }
+        return out;
+      }))!;
+      final enMap = maps['en']!;
+      final esMap = maps['es']!;
+      final frMap = maps['fr']!;
+      final arMap = maps['ar']!;
+
+      // English KVKK notice is now in English (no Turkish bleed)
+      expect(enMap['legal_sec_kvkk_t'], contains('Law No. 6698'));
+      expect(enMap['legal_sec_kvkk_b'], contains('Data Controller: Kuralgames'));
+      // ES/FR/AR legal texts are natively translated (not English copies)
+      expect(esMap['legal_gate_title'], isNot(equals(enMap['legal_gate_title'])));
+      expect(frMap['legal_gate_title'], isNot(equals(enMap['legal_gate_title'])));
+      expect(arMap['legal_gate_title'], isNot(equals(enMap['legal_gate_title'])));
+      expect(arMap['iap_legal_disclosure'], contains('←'));
+      expect(arMap['iap_legal_disclosure'], isNot(contains('→')));
+
+      SharedPreferences.setMockInitialValues({'np_lang': 'tr'});
+      final state = GameState();
+      await state.init();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('tr'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: Scaffold(body: SettingsScreen(gameState: state)),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      final goal10 = find.byKey(const Key('settings_goal_10'));
+      await tester.scrollUntilVisible(
+        goal10,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('10 / gün'), findsOneWidget);
+      expect(find.text('10 / day'), findsNothing);
+    });
+
+    testWidgets(
+        'v2.7.1 ShiftSummaryScreen replays BlitzShiftScreen via replayBuilder even when hearts == 0',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+      // Deplete all 5 hearts so requiresHearts: false is proven
+      for (var i = 0; i < GameState.maxHearts; i++) {
+        await state.spendHeart();
+      }
+      expect(state.hearts, 0);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: ShiftSummaryScreen(
+            gameState: state,
+            module: GameModuleId.eegLab,
+            totalQuestions: 5,
+            correctAnswers: 4,
+            earnedXp: 120,
+            bestStreak: 3,
+            reviewItems: const [],
+            requiresHearts: false,
+            replayBuilder: (_) => BlitzShiftScreen(gameState: state),
+          ),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      final playAgain = find.text('New Shift');
+      await tester.ensureVisible(playAgain);
+      await tester.tap(playAgain);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      expect(find.byType(BlitzShiftScreen), findsOneWidget);
+      expect(find.byType(ClinicalQuizScreen), findsNothing);
+
+      // Unmount BlitzShiftScreen so its periodic countdown timer is cancelled cleanly
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     });
   });
 }

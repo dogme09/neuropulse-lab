@@ -130,14 +130,16 @@ class CareerScreen extends StatelessWidget {
         ),
         const SizedBox(height: 14),
 
-        // Metrics Grid
-        GridView.count(
-          crossAxisCount: 2,
+        // Metrics Grid (fixed mainAxisExtent prevents overflow at 360px + 1.25× text scale)
+        GridView(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: 1.75,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            mainAxisExtent: 108,
+          ),
           children: [
             _MetricCard(
               label: l10n.tr('profile_total_xp'),
@@ -661,6 +663,7 @@ class _CompetencyRadarChart extends StatelessWidget {
             AppColors.cyan,
             AppColors.amber,
           ],
+          textDirection: Directionality.of(context),
         ),
       ),
     );
@@ -672,12 +675,14 @@ class _CompetencyRadarPainter extends CustomPainter {
   final List<int> pcts;
   final List<String> labels;
   final List<Color> colors;
+  final TextDirection textDirection;
 
   const _CompetencyRadarPainter({
     required this.values,
     required this.pcts,
     required this.labels,
     required this.colors,
+    required this.textDirection,
   });
 
   @override
@@ -814,6 +819,7 @@ class _CompetencyRadarPainter extends CustomPainter {
         9.4,
         bold: true,
         maxWidth: 78,
+        localized: true,
       );
     }
   }
@@ -826,6 +832,7 @@ class _CompetencyRadarPainter extends CustomPainter {
     double fontSize, {
     required bool bold,
     double maxWidth = 90,
+    bool localized = false,
   }) {
     final tp = TextPainter(
       text: TextSpan(
@@ -838,7 +845,7 @@ class _CompetencyRadarPainter extends CustomPainter {
           height: 1.15,
         ),
       ),
-      textDirection: TextDirection.ltr,
+      textDirection: localized ? textDirection : TextDirection.ltr,
       textAlign: TextAlign.center,
     )..layout(maxWidth: maxWidth);
     tp.paint(
@@ -849,6 +856,7 @@ class _CompetencyRadarPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _CompetencyRadarPainter oldDelegate) {
+    if (oldDelegate.textDirection != textDirection) return true;
     for (int i = 0; i < 4; i++) {
       if (oldDelegate.values[i] != values[i] ||
           oldDelegate.labels[i] != labels[i]) {

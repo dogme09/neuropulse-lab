@@ -159,7 +159,10 @@ class _NeuroWaveformMonitorState extends State<NeuroWaveformMonitor>
                         }
                       : null,
                   child: AnimatedBuilder(
-                    animation: _controller,
+                    animation: Listenable.merge([
+                      _controller,
+                      NeuroWaveformMonitor.highContrastGridNotifier,
+                    ]),
                     builder: (context, _) {
                       return CustomPaint(
                         size: Size.infinite,
@@ -172,18 +175,20 @@ class _NeuroWaveformMonitorState extends State<NeuroWaveformMonitor>
                           caliperStartU: _caliperStartU,
                           caliperEndU: _caliperEndU,
                           isPaused: _isPaused,
+                          highContrastGrid:
+                              NeuroWaveformMonitor.highContrastGridNotifier.value,
                         ),
                       );
                     },
                   ),
                 ),
 
-                // Top-left interactive LIVE/PAUSE + Gain micro-controls
+                // Top overlay bar: interactive LIVE/PAUSE + Gain controls & readout tag (never overlaps)
                 Positioned(
                   top: 7,
                   left: 9,
+                  right: 9,
                   child: Row(
-                    mainAxisSize: MainAxisSize.min,
                     children: [
                       GestureDetector(
                         onTap: interactive ? _togglePause : null,
@@ -300,40 +305,39 @@ class _NeuroWaveformMonitorState extends State<NeuroWaveformMonitor>
                           ),
                         ),
                       ],
+                      if (widget.readoutTag != null) ...[
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 7, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: const Color(0xD907101C),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: AppColors.cyan.withValues(alpha: 0.35),
+                                ),
+                              ),
+                              child: Text(
+                                widget.readoutTag!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 9.2,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.cyan,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
-
-                if (widget.readoutTag != null)
-                  Positioned(
-                    top: 7,
-                    right: 9,
-                    child: Container(
-                      constraints: BoxConstraints(
-                        maxWidth: max(90.0, constraints.maxWidth * 0.48),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: const Color(0xD907101C),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(
-                          color: AppColors.cyan.withValues(alpha: 0.35),
-                        ),
-                      ),
-                      child: Text(
-                        widget.readoutTag!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 9.2,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.cyan,
-                        ),
-                      ),
-                    ),
-                  ),
               ],
             );
           },
@@ -352,6 +356,7 @@ class _NeuroWaveformPainter extends CustomPainter {
   final double? caliperStartU;
   final double? caliperEndU;
   final bool isPaused;
+  final bool highContrastGrid;
 
   _NeuroWaveformPainter({
     required this.visual,
@@ -362,6 +367,7 @@ class _NeuroWaveformPainter extends CustomPainter {
     this.caliperStartU,
     this.caliperEndU,
     this.isPaused = false,
+    this.highContrastGrid = false,
   });
 
   @override
@@ -446,9 +452,9 @@ class _NeuroWaveformPainter extends CustomPainter {
           ..strokeWidth = 0.65,
       );
 
-      // Synthesize clinically styled signal
+      // Synthesize clinically styled signal (180 Hz sampling across 4s window -> 90 Hz Nyquist)
       final path = Path();
-      const samples = 240;
+      const samples = 720;
       double lastX = leftLabelWidth;
       double lastY = cy;
       for (int i = 0; i <= samples; i++) {
@@ -589,7 +595,7 @@ class _NeuroWaveformPainter extends CustomPainter {
   }
 
   void _drawMedicalGrid(Canvas canvas, Size size) {
-    final highContrast = NeuroWaveformMonitor.highContrastGridNotifier.value;
+    final highContrast = highContrastGrid;
     final minorPaint = Paint()
       ..color = highContrast
           ? const Color(0xFF1A3656)
@@ -631,11 +637,12 @@ class _NeuroWaveformPainter extends CustomPainter {
     double traceWidth,
   ) {
     final isNcsOrEp = _isEvokedOrNcs(visual);
-    final calLabel = isNcsOrEp ? '5 mV • 5 ms' : '50 µV • 1s';
+    final calLabel =
+        isNcsOrEp ? '5 mV • 5 ms' : '50 µV • $sensitivityUvMm µV/mm';
     final bx = size.width - 14;
     final by = traceAreaHeight - 10;
     const bw = 28.0;
-    const bh = 12.0;
+    final bh = (12.0 * gainMultiplier).clamp(6.0, 22.0);
 
     final calPaint = Paint()
       ..color = AppColors.textMuted.withValues(alpha: 0.75)
@@ -1508,8 +1515,11 @@ class _NeuroWaveformPainter extends CustomPainter {
   bool shouldRepaint(covariant _NeuroWaveformPainter oldDelegate) =>
       oldDelegate.phase != phase ||
       oldDelegate.visual != visual ||
+      oldDelegate.showSpectrumBar != showSpectrumBar ||
       oldDelegate.gainMultiplier != gainMultiplier ||
+      oldDelegate.sensitivityUvMm != sensitivityUvMm ||
       oldDelegate.caliperStartU != caliperStartU ||
       oldDelegate.caliperEndU != caliperEndU ||
-      oldDelegate.isPaused != isPaused;
+      oldDelegate.isPaused != isPaused ||
+      oldDelegate.highContrastGrid != highContrastGrid;
 }

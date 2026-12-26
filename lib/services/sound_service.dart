@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -22,16 +23,19 @@ enum SoundCue {
 }
 
 /// Cross-platform (Android + Web) audio playback service for NeuroPulse Lab's
-/// real recorded CC0 sound effects. Safe in headless unit/widget tests.
+/// real recorded CC0 sound effects. Uses one dedicated [AudioPlayer] per
+/// [SoundCue] so Android SoundPool low-latency mode never collides or swaps
+/// cached sound IDs between different cues. Safe in headless unit/widget tests.
 class SoundService {
   SoundService._();
   static final SoundService instance = SoundService._();
 
   bool _enabled = true;
   double _masterVolume = 1.0;
-  final List<AudioPlayer> _pool = [];
-  Future<void>? _poolInitFuture;
-  int _nextIdx = 0;
+  int _generation = 0;
+
+  final Map<SoundCue, AudioPlayer> _players = {};
+  final Map<SoundCue, Future<AudioPlayer?>> _pendingPlayers = {};
 
   /// Exposed for unit/widget tests to verify real audio cues trigger cleanly.
   SoundCue? lastPlayedCue;
@@ -46,10 +50,8 @@ class SoundService {
   void setEnabled(bool value) {
     _enabled = value;
     if (!value) {
-      for (final p in _pool) {
-        try {
-          p.stop();
-        } catch (_) {}
+      for (final p in List<AudioPlayer>.of(_players.values)) {
+        unawaited(p.stop().catchError((_) {}));
       }
     }
   }
@@ -62,28 +64,41 @@ class SoundService {
     }
   }
 
-  Future<void> _ensurePoolInitialized() {
-    if (_pool.isNotEmpty) return Future.value();
-    return _poolInitFuture ??= () async {
-      final created = <AudioPlayer>[];
+  Future<AudioPlayer?> _playerForCue(SoundCue cue) {
+    final existing = _players[cue];
+    if (existing != null) return Future.value(existing);
+    final pending = _pendingPlayers[cue];
+    if (pending != null) return pending;
+
+    final gen = _generation;
+    late final Future<AudioPlayer?> initFuture;
+    initFuture = () async {
+      AudioPlayer? player;
       try {
-        for (int i = 0; i < 3; i++) {
-          final p = AudioPlayer();
-          await p.setReleaseMode(ReleaseMode.stop);
-          created.add(p);
+        player = AudioPlayer();
+        await player.setReleaseMode(ReleaseMode.stop);
+        await player.setPlayerMode(
+          kIsWeb ? PlayerMode.mediaPlayer : PlayerMode.lowLatency,
+        );
+        if (gen != _generation) {
+          await player.dispose().catchError((_) {});
+          return null;
         }
-        _pool.addAll(created);
+        _players[cue] = player;
+        return player;
       } catch (_) {
-        for (final p in created) {
-          try {
-            await p.dispose();
-          } catch (_) {}
+        if (player != null) {
+          await player.dispose().catchError((_) {});
         }
-        rethrow;
+        return null;
       } finally {
-        _poolInitFuture = null;
+        if (_pendingPlayers[cue] == initFuture) {
+          _pendingPlayers.remove(cue);
+        }
       }
     }();
+    _pendingPlayers[cue] = initFuture;
+    return initFuture;
   }
 
   /// Plays a real bundled CC0 audio file if sound effects are enabled.
@@ -93,12 +108,11 @@ class SoundService {
     if (_isTestEnvironment) return;
 
     try {
-      await _ensurePoolInitialized();
-      if (_pool.isEmpty || !_enabled) return;
-      final player = _pool[_nextIdx % _pool.length];
-      _nextIdx++;
+      final player = await _playerForCue(cue);
+      if (player == null || !_enabled) return;
       await player.stop();
-      await player.setVolume((cue.defaultVolume * _masterVolume).clamp(0.0, 1.0));
+      await player
+          .setVolume((cue.defaultVolume * _masterVolume).clamp(0.0, 1.0));
       await player.play(
         AssetSource(cue.assetPath),
         mode: kIsWeb ? PlayerMode.mediaPlayer : PlayerMode.lowLatency,
@@ -120,9 +134,10 @@ class SoundService {
   void playAlarm() => play(SoundCue.alarm);
 
   Future<void> dispose() async {
-    final snapshot = List<AudioPlayer>.of(_pool);
-    _pool.clear();
-    _poolInitFuture = null;
+    _generation++;
+    final snapshot = List<AudioPlayer>.of(_players.values);
+    _players.clear();
+    _pendingPlayers.clear();
     for (final p in snapshot) {
       try {
         await p.dispose();

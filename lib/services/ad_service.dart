@@ -26,7 +26,9 @@ class AdService {
   DateTime? _lastInterstitialShownAt;
 
   final ValueNotifier<bool> adFreeNotifier = ValueNotifier<bool>(false);
+  final ValueNotifier<int> adConfigVersion = ValueNotifier<int>(0);
   bool _isProVip = false;
+  int _loadGeneration = 0;
 
   bool get isInitialized => _initialized;
   bool get isPrivacyOptionsRequired => _privacyOptionsRequired;
@@ -35,12 +37,19 @@ class AdService {
   bool get isAdFree => adFreeNotifier.value;
   bool get isProVip => _isProVip;
 
+  void _bumpAdConfigVersion() {
+    _loadGeneration++;
+    adConfigVersion.value++;
+  }
+
   /// Syncs purchased Google Play Billing entitlements (Remove Ads / NeuroPulse Pro).
   void setEntitlements({
     required bool isAdFree,
     required bool isProVip,
   }) {
     final effectiveAdFree = isAdFree || isProVip;
+    final changed =
+        _isProVip != isProVip || adFreeNotifier.value != effectiveAdFree;
     _isProVip = isProVip;
     if (adFreeNotifier.value != effectiveAdFree) {
       adFreeNotifier.value = effectiveAdFree;
@@ -52,6 +61,9 @@ class AdService {
     if (isProVip) {
       _rewardedAd?.dispose();
       _rewardedAd = null;
+    }
+    if (changed) {
+      _bumpAdConfigVersion();
     }
   }
 
@@ -70,6 +82,24 @@ class AdService {
     );
   }
 
+  Future<void> _pushRequestConfiguration() async {
+    if (!AdConfig.isMobileAdsSupported || _isTestEnvironment) return;
+    try {
+      await MobileAds.instance.updateRequestConfiguration(
+        RequestConfiguration(
+          ageRestrictedTreatment: _isMinorProtected
+              ? AgeRestrictedTreatment.child
+              : AgeRestrictedTreatment.unspecified,
+          maxAdContentRating: _isMinorProtected
+              ? MaxAdContentRating.g
+              : MaxAdContentRating.t,
+        ),
+      );
+    } catch (e) {
+      debugPrint('AdService request config warning: $e');
+    }
+  }
+
   /// Applies COPPA / GDPR Art. 8 / KVKK child & privacy protection flags to Google Mobile Ads.
   Future<void> applyComplianceConfiguration({
     required bool isMinorProtected,
@@ -78,36 +108,26 @@ class AdService {
   }) async {
     _isMinorProtected = isMinorProtected;
     _nonPersonalizedAds = isMinorProtected || nonPersonalizedAdsOnly;
+    _bumpAdConfigVersion();
 
-    if (!AdConfig.isMobileAdsSupported || !_initialized || _isTestEnvironment) {
+    if (!AdConfig.isMobileAdsSupported || _isTestEnvironment) {
       return;
     }
-    try {
-      await MobileAds.instance.updateRequestConfiguration(
-        RequestConfiguration(
-          ageRestrictedTreatment: isMinorProtected
-              ? AgeRestrictedTreatment.child
-              : AgeRestrictedTreatment.unspecified,
-          maxAdContentRating: isMinorProtected
-              ? MaxAdContentRating.g
-              : MaxAdContentRating.t,
-        ),
-      );
-      // Reload cached ads so new consent/non-personalized flags take effect immediately
-      _interstitialAd?.dispose();
-      _interstitialAd = null;
-      _rewardedAd?.dispose();
-      _rewardedAd = null;
-      if (reloadAds && _initialized) {
-        _loadInterstitial();
-        _loadRewarded();
-      }
-    } catch (e) {
-      debugPrint('AdService compliance config warning: $e');
+    await _pushRequestConfiguration();
+
+    // Reload cached ads so new consent/non-personalized flags take effect immediately
+    _interstitialAd?.dispose();
+    _interstitialAd = null;
+    _rewardedAd?.dispose();
+    _rewardedAd = null;
+    if (reloadAds && _initialized) {
+      _loadInterstitial();
+      _loadRewarded();
     }
   }
 
-  /// Requests Google UMP consent (GDPR/US States) BEFORE initializing MobileAds SDK.
+  /// Requests Google UMP consent (GDPR/US States) and applies COPPA RequestConfiguration
+  /// BEFORE initializing MobileAds SDK.
   Future<void> initialize({
     bool isMinorProtected = false,
     bool nonPersonalizedAdsOnly = false,
@@ -124,9 +144,12 @@ class AdService {
     }
     if (!AdConfig.isMobileAdsSupported || _isTestEnvironment) {
       _initialized = true;
+      _bumpAdConfigVersion();
       return;
     }
 
+    // Set COPPA/child-directed RequestConfiguration BEFORE MobileAds.initialize()
+    await _pushRequestConfiguration();
     await _gatherConsent();
 
     try {
@@ -135,11 +158,7 @@ class AdService {
       if (canRequest || AdConfig.useTestAds) {
         await MobileAds.instance.initialize();
         _initialized = true;
-        await applyComplianceConfiguration(
-          isMinorProtected: _isMinorProtected,
-          nonPersonalizedAdsOnly: _nonPersonalizedAds,
-          reloadAds: false,
-        );
+        _bumpAdConfigVersion();
         _loadInterstitial();
         _loadRewarded();
       }
@@ -177,14 +196,11 @@ class AdService {
     if (!infoReady) return;
 
     try {
-      final formCompleter = Completer<void>();
-      ConsentForm.loadAndShowConsentFormIfRequired((formError) {
+      await ConsentForm.loadAndShowConsentFormIfRequired((formError) {
         if (formError != null) {
           debugPrint('UMP ConsentForm error: ${formError.message}');
         }
-        if (!formCompleter.isCompleted) formCompleter.complete();
       });
-      await formCompleter.future;
       final status = await ConsentInformation.instance
           .getPrivacyOptionsRequirementStatus();
       _privacyOptionsRequired =
@@ -196,26 +212,27 @@ class AdService {
 
   /// Opens the Google UMP Privacy Options form on Android/iOS (GDPR & US State Privacy)
   /// and immediately refreshes ad consent / SDK state afterwards.
-  Future<bool> showPrivacyOptionsForm() async {
-    if (!AdConfig.isMobileAdsSupported) return false;
-    final completer = Completer<bool>();
+  Future<bool> showPrivacyOptionsForm({bool allowInitialize = true}) async {
+    if (!AdConfig.isMobileAdsSupported || _isTestEnvironment) return false;
+    bool ok = false;
     try {
-      ConsentForm.showPrivacyOptionsForm((formError) {
+      await ConsentForm.showPrivacyOptionsForm((formError) {
         if (formError != null) {
           debugPrint('UMP privacy options error: ${formError.message}');
+        } else {
+          ok = true;
         }
-        if (!completer.isCompleted) completer.complete(formError == null);
       });
     } catch (e) {
       debugPrint('UMP privacy options unavailable: $e');
-      if (!completer.isCompleted) completer.complete(false);
+      return false;
     }
-    final ok = await completer.future;
 
     // Refresh SDK & cached ads based on updated UMP consent state
     try {
       final canRequest = await ConsentInformation.instance.canRequestAds();
-      if (canRequest) {
+      if (canRequest && allowInitialize) {
+        await _pushRequestConfiguration();
         if (!_initialized) {
           await MobileAds.instance.initialize();
           _initialized = true;
@@ -224,12 +241,13 @@ class AdService {
           isMinorProtected: _isMinorProtected,
           nonPersonalizedAdsOnly: _nonPersonalizedAds,
         );
-      } else if (!AdConfig.useTestAds) {
+      } else if (!canRequest && !AdConfig.useTestAds) {
         _interstitialAd?.dispose();
         _interstitialAd = null;
         _rewardedAd?.dispose();
         _rewardedAd = null;
         _initialized = false;
+        _bumpAdConfigVersion();
       }
     } catch (e) {
       debugPrint('UMP post-privacy refresh warning: $e');
@@ -245,12 +263,18 @@ class AdService {
       return;
     }
     _loadingInterstitial = true;
+    final gen = _loadGeneration;
     InterstitialAd.load(
       adUnitId: AdConfig.interstitialAdUnitId,
       request: buildAdRequest(),
       adLoadCallback: InterstitialAdLoadCallback(
         onAdLoaded: (ad) {
           _loadingInterstitial = false;
+          if (gen != _loadGeneration || isAdFree || !_initialized) {
+            ad.dispose();
+            if (!isAdFree && _initialized) _loadInterstitial();
+            return;
+          }
           _interstitialAd?.dispose();
           _interstitialAd = ad;
           ad.setImmersiveMode(true);
@@ -271,12 +295,18 @@ class AdService {
       return;
     }
     _loadingRewarded = true;
+    final gen = _loadGeneration;
     RewardedAd.load(
       adUnitId: AdConfig.rewardedAdUnitId,
       request: buildAdRequest(),
       rewardedAdLoadCallback: RewardedAdLoadCallback(
         onAdLoaded: (ad) {
           _loadingRewarded = false;
+          if (gen != _loadGeneration || _isProVip || !_initialized) {
+            ad.dispose();
+            if (!_isProVip && _initialized) _loadRewarded();
+            return;
+          }
           _rewardedAd?.dispose();
           _rewardedAd = ad;
           ad.setImmersiveMode(true);

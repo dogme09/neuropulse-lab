@@ -160,7 +160,7 @@
   "settings_confirm": "Sıfırla",
   "settings_about_title": "NeuroPulse Lab Hakkında",
   "settings_about_body": "Kuralgames tarafından elektronörofizyoloji öğrencileri ve klinik teknikerleri için geliştirildi. Yalnızca eğitim simülasyonudur; doğrudan hasta tanısı amacıyla kullanılamaz.",
-  "settings_version": "Sürüm 2.7.0 • Google Play Hazır",
+  "settings_version": "Sürüm 2.7.1 • Google Play Hazır",
   "el_fp1_clue": "Sol frontopolar elektrot — göz kırpma artefaktının en belirgin olduğu bölge",
   "el_fp1_pearl": "Fp1, sol tarafta Nasion'un %10 yukarısındadır. Göz kırpmada pozitif kornea yukarı döndüğünden burada büyük yavaş sapma görülür.",
   "el_fp2_clue": "Sağ frontopolar elektrot — sağda Nasion'un %10 yukarısında",
@@ -533,9 +533,9 @@
   "badge_ncs_pro_d": "SİH / NCS Hesaplama Labını %80+ doğrulukla tamamla.",
   "game_fifty_fifty_ad": "50/50 (Reklam İzle)",
   "supply_drop_title": "Klinik İkmal Paketi",
-  "supply_drop_desc": "İsteğe Bağlı Ödüllü Reklam • +100 XP & 5/5 Tam Can",
+  "supply_drop_desc": "İsteğe Bağlı Ödüllü Reklam • +100 XP, +50 NP & 5/5 Tam Can",
   "supply_drop_btn": "Reklam İzle",
-  "supply_drop_claimed": "İkmal Paketi Alındı (+100 XP & 5/5 Can)!",
+  "supply_drop_claimed": "İkmal Paketi Alındı (+100 XP, +50 NP & 5/5 Can)!",
   "supply_drop_cooldown": "4 saat sonra tekrar hazır",
   "legal_gate_title": "Gizlilik, Yaş & Tıbbi Uyarı",
   "legal_gate_subtitle": "Kuralgames yapımı NeuroPulse Lab; Türkiye 6698 KVKK, AB/BK GDPR ve ABD CCPA/COPPA mevzuatına tam uyumludur.",
@@ -1137,6 +1137,6 @@
   "settings_high_contrast": "Yüksek Kontrastlı Dalga Izgarası",
   "settings_high_contrast_desc": "Aydınlık klinik ortamlar için daha belirgin osiloskop ızgarası",
   "settings_copy_report": "Klinik İlerleme Raporunu Kopyala",
-  "settings_copy_report_toast": "İlerleme özeti panoya kopyalandı!"
+  "settings_copy_report_toast": "İlerleme özeti panoya kopyalandı!",
+  "settings_goal_chip": "{n} / gün"
 }
-

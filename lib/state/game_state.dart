@@ -41,7 +41,8 @@ class SrsCardState {
         return 0;
       case SrsRating.hard:
         if (reps == 0) return 1;
-        return max(1, (stability * 1.2).round()).clamp(1, 180);
+        return max(stability.ceil() + 1, (stability * 1.2).round())
+            .clamp(1, 180);
       case SrsRating.good:
         if (reps == 0) return 3;
         final factor = (2.6 - difficulty * 0.1).clamp(1.3, 2.5);
@@ -264,7 +265,10 @@ class GameState extends ChangeNotifier {
   int get bestStreak => _bestStreak;
   int get dailyStreak => _dailyStreak;
   int get bestBlitzScore => _bestBlitzScore;
-  bool get isDailyCompletedToday => _lastDailyDate == _todayIso();
+  static bool _isSameOrAfter(String? storedIso, String todayIso) =>
+      storedIso != null && storedIso.compareTo(todayIso) >= 0;
+
+  bool get isDailyCompletedToday => _isSameOrAfter(_lastDailyDate, _todayIso());
   bool get hapticsEnabled => _hapticsEnabled;
   bool get soundEnabled => _soundEnabled;
   double get soundVolume => _soundVolume;
@@ -282,24 +286,29 @@ class GameState extends ChangeNotifier {
     return elapsed >= supplyDropCooldown.inMilliseconds;
   }
 
-  bool get canFreeSpinToday => _spinDate != _todayIso() || !_freeSpinUsed;
+  bool get canFreeSpinToday =>
+      !_isSameOrAfter(_spinDate, _todayIso()) || !_freeSpinUsed;
   int get adSpinsRemainingToday {
-    if (_spinDate != _todayIso()) return maxDailyAdSpins;
+    if (!_isSameOrAfter(_spinDate, _todayIso())) return maxDailyAdSpins;
     return (maxDailyAdSpins - _adSpinsUsed).clamp(0, maxDailyAdSpins);
   }
 
   bool get canSpinWheelToday => canFreeSpinToday || adSpinsRemainingToday > 0;
 
   int get dailyAdMilestoneCount {
-    if (_adChestDate != _todayIso()) return 0;
+    if (!_isSameOrAfter(_adChestDate, _todayIso())) return 0;
     return _adChestSteps.clamp(0, adMilestoneTarget);
   }
 
   bool get dailyMegaChestClaimed =>
-      _adChestDate == _todayIso() && _adChestMegaClaimed;
+      _isSameOrAfter(_adChestDate, _todayIso()) && _adChestMegaClaimed;
 
-  bool get canClaimDailyMegaChest =>
-      dailyAdMilestoneCount >= adMilestoneTarget && !dailyMegaChestClaimed;
+  bool get canClaimDailyMegaChest {
+    final today = _todayIso();
+    return _isSameOrAfter(_adChestDate, today) &&
+        _adChestSteps >= adMilestoneTarget &&
+        !_adChestMegaClaimed;
+  }
 
   bool get hasRemoveAds => _hasRemoveAds;
   bool get isProSubscriber => _isProSubscriber;
@@ -307,16 +316,30 @@ class GameState extends ChangeNotifier {
   bool get isAdFree => _hasRemoveAds || _isProSubscriber;
   bool get hasUnlimitedHearts => _isProSubscriber;
 
-  bool get questShiftDone => _questsDate == _todayIso() && _questShiftDone;
-  bool get questHighAccDone => _questsDate == _todayIso() && _questHighAccDone;
-  bool get questLabDone => _questsDate == _todayIso() && _questLabDone;
-  bool get questBonusClaimed => _questsDate == _todayIso() && _questBonusClaimed;
-  int get dailyQuestsCompletedCount =>
-      (questShiftDone ? 1 : 0) +
-      (questHighAccDone ? 1 : 0) +
-      (questLabDone ? 1 : 0);
-  bool get canClaimDailyQuestBonus =>
-      dailyQuestsCompletedCount == 3 && !questBonusClaimed;
+  bool get questShiftDone =>
+      _isSameOrAfter(_questsDate, _todayIso()) && _questShiftDone;
+  bool get questHighAccDone =>
+      _isSameOrAfter(_questsDate, _todayIso()) && _questHighAccDone;
+  bool get questLabDone =>
+      _isSameOrAfter(_questsDate, _todayIso()) && _questLabDone;
+  bool get questBonusClaimed =>
+      _isSameOrAfter(_questsDate, _todayIso()) && _questBonusClaimed;
+  int get dailyQuestsCompletedCount {
+    final today = _todayIso();
+    if (!_isSameOrAfter(_questsDate, today)) return 0;
+    return (_questShiftDone ? 1 : 0) +
+        (_questHighAccDone ? 1 : 0) +
+        (_questLabDone ? 1 : 0);
+  }
+
+  bool get canClaimDailyQuestBonus {
+    final today = _todayIso();
+    return _isSameOrAfter(_questsDate, today) &&
+        _questShiftDone &&
+        _questHighAccDone &&
+        _questLabDone &&
+        !_questBonusClaimed;
+  }
 
   Set<String> get unlockedBadges => Set.unmodifiable(_unlockedBadges);
   List<String> get mistakeQuestionIds => List.unmodifiable(_mistakeIds);
@@ -585,6 +608,19 @@ class GameState extends ChangeNotifier {
     _mistakeIds
       ..clear()
       ..addAll(savedMistakes);
+
+    // Expire stale daily streaks if the user missed beyond the Streak Freeze window
+    if (_dailyStreak > 0 && _lastDailyDate != null) {
+      final now = DateTime.now();
+      final yesterday = _dateIso(_subtractCalendarDays(now, 1));
+      final twoDaysAgo = _dateIso(_subtractCalendarDays(now, 2));
+      final stale = _lastDailyDate!.compareTo(twoDaysAgo) < 0 ||
+          (_lastDailyDate!.compareTo(yesterday) < 0 && _streakFreezes == 0);
+      if (stale) {
+        _dailyStreak = 0;
+        await _prefs?.setInt(_kDailyStreak, 0);
+      }
+    }
     notifyListeners();
   }
 
@@ -727,11 +763,13 @@ class GameState extends ChangeNotifier {
     required int sessionBestStreak,
     DateTime? nowOverride,
   }) async {
+    final now = nowOverride ?? DateTime.now();
     int effectiveXp = earnedXp;
+    bool usedXpBoost = false;
     if (_xpBoostShiftsLeft > 0) {
       effectiveXp = earnedXp * 2;
       _xpBoostShiftsLeft = max(0, _xpBoostShiftsLeft - 1);
-      await _prefs?.setInt(_kXpBoostShifts, _xpBoostShiftsLeft);
+      usedXpBoost = true;
     }
     if (_isProSubscriber && effectiveXp > 0) {
       effectiveXp = (effectiveXp * 1.5).round();
@@ -746,27 +784,28 @@ class GameState extends ChangeNotifier {
     _bestStreak = max(_bestStreak, sessionBestStreak);
 
     // Handle Daily Clinical Shift streak, auto Streak Freeze shield & +100 XP bonus
+    bool dailyUpdated = false;
+    bool freezeUsed = false;
     if (module == GameModuleId.dailyChallenge) {
-      final now = nowOverride ?? DateTime.now();
       final today = _todayIso(now);
       final yesterday = _dateIso(_subtractCalendarDays(now, 1));
       final twoDaysAgo = _dateIso(_subtractCalendarDays(now, 2));
-      if (_lastDailyDate != today) {
-        if (_lastDailyDate == yesterday) {
+      if (!_isSameOrAfter(_lastDailyDate, today)) {
+        if (_lastDailyDate == yesterday ||
+            (_lastDailyDate == null && _dailyStreak > 0)) {
           _dailyStreak += 1;
         } else if (_lastDailyDate == twoDaysAgo && _streakFreezes > 0) {
           // Duolingo-style Streak Freeze automatically saves a 1-day gap!
           _streakFreezes -= 1;
           _dailyStreak += 1;
-          await _prefs?.setInt(_kStreakFreezes, _streakFreezes);
+          freezeUsed = true;
         } else {
           _dailyStreak = 1;
         }
         _lastDailyDate = today;
         _totalXp += 100;
         _clinicalCoins += 25;
-        await _prefs?.setInt(_kDailyStreak, _dailyStreak);
-        await _prefs?.setString(_kLastDailyDate, today);
+        dailyUpdated = true;
       }
     }
 
@@ -774,14 +813,12 @@ class GameState extends ChangeNotifier {
         ? 0
         : ((correctAnswers / totalQuestions) * 100).round().clamp(0, 100);
 
+    bool masteryUpdated = false;
     if (module != GameModuleId.examShift &&
         module != GameModuleId.dailyChallenge) {
       final prev = _moduleMastery[module.storageKey] ?? 0;
       _moduleMastery[module.storageKey] = max(prev, accuracyPct).clamp(0, 100);
-      await _prefs?.setInt(
-        '$_kMasteryPrefix${module.storageKey}',
-        _moduleMastery[module.storageKey]!,
-      );
+      masteryUpdated = true;
     }
 
     // Unlock clinical badges
@@ -810,6 +847,35 @@ class GameState extends ChangeNotifier {
       _hearts = min(maxHearts, _hearts + 1);
     }
 
+    // Progress Daily Clinical Quests synchronously before async persistence
+    _rolloverQuestsIfNeeded(now);
+    _questShiftDone = true;
+    if (accuracyPct >= 80) {
+      _questHighAccDone = true;
+    }
+
+    _shiftsSinceInterstitial++;
+    final shouldShowInterstitial = !isAdFree && _shiftsSinceInterstitial >= 2;
+    if (shouldShowInterstitial) {
+      _shiftsSinceInterstitial = 0;
+    }
+
+    if (usedXpBoost) {
+      await _prefs?.setInt(_kXpBoostShifts, _xpBoostShiftsLeft);
+    }
+    if (freezeUsed) {
+      await _prefs?.setInt(_kStreakFreezes, _streakFreezes);
+    }
+    if (dailyUpdated) {
+      await _prefs?.setInt(_kDailyStreak, _dailyStreak);
+      await _prefs?.setString(_kLastDailyDate, _lastDailyDate!);
+    }
+    if (masteryUpdated) {
+      await _prefs?.setInt(
+        '$_kMasteryPrefix${module.storageKey}',
+        _moduleMastery[module.storageKey]!,
+      );
+    }
     await _prefs?.setInt(_kXp, _totalXp);
     await _prefs?.setInt(_kCoins, _clinicalCoins);
     await _prefs?.setInt(_kHearts, _hearts);
@@ -818,35 +884,30 @@ class GameState extends ChangeNotifier {
     await _prefs?.setInt(_kShifts, _shiftsCompleted);
     await _prefs?.setInt(_kBestStreak, _bestStreak);
     await _prefs?.setStringList(_kBadges, _unlockedBadges.toList());
-
-    // Progress Daily Clinical Quests
-    _rolloverQuestsIfNeeded(nowOverride);
-    _questShiftDone = true;
-    if (accuracyPct >= 80) {
-      _questHighAccDone = true;
-    }
     await _persistQuests();
-    await _recordDailyActivity(delta: max(1, correctAnswers), now: nowOverride);
-
-    _shiftsSinceInterstitial++;
-    final shouldShowInterstitial = !isAdFree && _shiftsSinceInterstitial >= 2;
-    if (shouldShowInterstitial) {
-      _shiftsSinceInterstitial = 0;
-    }
+    await _recordDailyActivity(delta: max(1, correctAnswers), now: now);
 
     notifyListeners();
     onProgressChanged?.call();
     return shouldShowInterstitial;
   }
 
-  Future<void> recordBlitzResult({
+  /// Records a completed 90-second ICU Stat Blitz and returns true if an interstitial ad is due.
+  Future<bool> recordBlitzResult({
     required int score,
     required int solved,
     required int correct,
     required int bestSessionStreak,
+    DateTime? nowOverride,
   }) async {
+    final now = nowOverride ?? DateTime.now();
+    int effectiveXp = max(20, score ~/ 2);
+    if (_isProSubscriber && effectiveXp > 0) {
+      effectiveXp = (effectiveXp * 1.5).round();
+    }
+
     _bestBlitzScore = max(_bestBlitzScore, score);
-    _totalXp += max(20, score ~/ 2);
+    _totalXp += effectiveXp;
     _clinicalCoins += max(10, (correct * 4) + (score >= 250 ? 20 : 0));
     _casesSolved += solved;
     _casesCorrect += correct;
@@ -856,6 +917,19 @@ class GameState extends ChangeNotifier {
     if (score >= 250) {
       _unlockedBadges.add('badge_blitz');
     }
+
+    _rolloverQuestsIfNeeded(now);
+    _questShiftDone = true;
+    if (solved > 0 && ((correct / solved) * 100) >= 80) {
+      _questHighAccDone = true;
+    }
+
+    _shiftsSinceInterstitial++;
+    final shouldShowInterstitial = !isAdFree && _shiftsSinceInterstitial >= 2;
+    if (shouldShowInterstitial) {
+      _shiftsSinceInterstitial = 0;
+    }
+
     await _prefs?.setInt(_kBestBlitzScore, _bestBlitzScore);
     await _prefs?.setInt(_kXp, _totalXp);
     await _prefs?.setInt(_kCoins, _clinicalCoins);
@@ -864,22 +938,17 @@ class GameState extends ChangeNotifier {
     await _prefs?.setInt(_kShifts, _shiftsCompleted);
     await _prefs?.setInt(_kBestStreak, _bestStreak);
     await _prefs?.setStringList(_kBadges, _unlockedBadges.toList());
-
-    _rolloverQuestsIfNeeded();
-    _questShiftDone = true;
-    if (solved > 0 && ((correct / solved) * 100) >= 80) {
-      _questHighAccDone = true;
-    }
     await _persistQuests();
-    await _recordDailyActivity(delta: max(1, solved));
+    await _recordDailyActivity(delta: max(1, solved), now: now);
 
     notifyListeners();
     onProgressChanged?.call();
+    return shouldShowInterstitial;
   }
 
   void _rolloverQuestsIfNeeded([DateTime? now]) {
     final today = _todayIso(now);
-    if (_questsDate != today) {
+    if (!_isSameOrAfter(_questsDate, today)) {
       _questsDate = today;
       _questShiftDone = false;
       _questHighAccDone = false;
@@ -899,15 +968,23 @@ class GameState extends ChangeNotifier {
   }
 
   Future<void> markLabSessionCompleted([DateTime? nowOverride]) async {
-    _rolloverQuestsIfNeeded(nowOverride);
+    final now = nowOverride ?? DateTime.now();
+    _rolloverQuestsIfNeeded(now);
     _questLabDone = true;
     await _persistQuests();
-    await _recordDailyActivity(delta: 2, now: nowOverride);
+    await _recordDailyActivity(delta: 2, now: now);
     notifyListeners();
   }
 
   Future<int> claimDailyQuestBonus({bool doubled = false}) async {
-    if (!canClaimDailyQuestBonus) return 0;
+    final today = _todayIso();
+    if (!_isSameOrAfter(_questsDate, today) ||
+        !_questShiftDone ||
+        !_questHighAccDone ||
+        !_questLabDone ||
+        _questBonusClaimed) {
+      return 0;
+    }
     final bonus = doubled ? 200 : 100;
     _questBonusClaimed = true;
     _totalXp += bonus;
@@ -1008,6 +1085,7 @@ class GameState extends ChangeNotifier {
     _dailyStreak = max(_dailyStreak, readInt('dailyStreak', 0, 10000));
     _bestBlitzScore = max(_bestBlitzScore, readInt('bestBlitzScore', 0, 100000));
 
+    final updatedMasteryKeys = <String>[];
     final rawMastery = data['moduleMastery'];
     if (rawMastery is Map) {
       for (final key in _moduleMastery.keys) {
@@ -1015,7 +1093,7 @@ class GameState extends ChangeNotifier {
         if (v is num) {
           _moduleMastery[key] =
               max(_moduleMastery[key] ?? 0, v.toInt().clamp(0, 100));
-          await _prefs?.setInt('$_kMasteryPrefix$key', _moduleMastery[key]!);
+          updatedMasteryKeys.add(key);
         }
       }
     }
@@ -1029,6 +1107,9 @@ class GameState extends ChangeNotifier {
       }
     }
 
+    for (final key in updatedMasteryKeys) {
+      await _prefs?.setInt('$_kMasteryPrefix$key', _moduleMastery[key]!);
+    }
     await _prefs?.setInt(_kXp, _totalXp);
     await _prefs?.setInt(_kSolved, _casesSolved);
     await _prefs?.setInt(_kCorrect, _casesCorrect);
@@ -1122,7 +1203,7 @@ class GameState extends ChangeNotifier {
   /// advances the 3-step Daily Ad Milestone track toward the Mega Clinical Chest.
   Future<bool> grantCoinChestFromAd([DateTime? now]) async {
     final today = _todayIso(now);
-    if (_adChestDate != today) {
+    if (!_isSameOrAfter(_adChestDate, today)) {
       _adChestDate = today;
       _adChestSteps = 0;
       _adChestMegaClaimed = false;
@@ -1133,7 +1214,7 @@ class GameState extends ChangeNotifier {
     _clinicalCoins += adCoinChestReward;
     _adChestSteps += 1;
     await _prefs?.setInt(_kCoins, _clinicalCoins);
-    await _prefs?.setString(_kAdChestDate, today);
+    await _prefs?.setString(_kAdChestDate, _adChestDate!);
     await _prefs?.setInt(_kAdChestSteps, _adChestSteps);
     await _prefs?.setBool(_kAdChestMegaClaimed, _adChestMegaClaimed);
     notifyListeners();
@@ -1144,7 +1225,7 @@ class GameState extends ChangeNotifier {
   /// Claims the 3/3 Daily Ad Milestone Mega Chest (+150 NP Coins, +1 Streak Freeze, +1 2× XP Booster).
   Future<bool> claimDailyMegaChest([DateTime? now]) async {
     final today = _todayIso(now);
-    if (_adChestDate != today ||
+    if (!_isSameOrAfter(_adChestDate, today) ||
         _adChestSteps < adMilestoneTarget ||
         _adChestMegaClaimed) {
       return false;
@@ -1175,7 +1256,7 @@ class GameState extends ChangeNotifier {
   }) async {
     final ts = now ?? DateTime.now();
     final today = _todayIso(ts);
-    if (_spinDate != today) {
+    if (!_isSameOrAfter(_spinDate, today)) {
       _spinDate = today;
       _freeSpinUsed = false;
       _adSpinsUsed = 0;
@@ -1204,7 +1285,7 @@ class GameState extends ChangeNotifier {
       _hearts = maxHearts;
     }
 
-    await _prefs?.setString(_kSpinDate, today);
+    await _prefs?.setString(_kSpinDate, _spinDate!);
     await _prefs?.setBool(_kFreeSpinUsed, _freeSpinUsed);
     await _prefs?.setInt(_kAdSpinsUsed, _adSpinsUsed);
     await _prefs?.setInt(_kXp, _totalXp);
@@ -1243,19 +1324,22 @@ class GameState extends ChangeNotifier {
     required int stars,
     required int earnedXp,
     required int earnedCoins,
+    DateTime? nowOverride,
   }) async {
+    final now = nowOverride ?? DateTime.now();
     final clampedStars = stars.clamp(1, 3);
     final prev = _caseStars[caseId] ?? 0;
-    if (clampedStars > prev) {
+    final starImproved = clampedStars > prev;
+    if (starImproved) {
       _caseStars[caseId] = clampedStars;
-      await _prefs?.setInt('$_kCaseStarPrefix$caseId', clampedStars);
     }
 
     int effectiveXp = earnedXp;
+    bool usedXpBoost = false;
     if (_xpBoostShiftsLeft > 0) {
       effectiveXp = earnedXp * 2;
       _xpBoostShiftsLeft = max(0, _xpBoostShiftsLeft - 1);
-      await _prefs?.setInt(_kXpBoostShifts, _xpBoostShiftsLeft);
+      usedXpBoost = true;
     }
 
     _totalXp += effectiveXp;
@@ -1266,19 +1350,25 @@ class GameState extends ChangeNotifier {
       _unlockedBadges.add('badge_case_master');
     }
 
-    await _prefs?.setInt(_kXp, _totalXp);
-    await _prefs?.setInt(_kCoins, _clinicalCoins);
-    await _prefs?.setInt(_kShifts, _shiftsCompleted);
-    await _prefs?.setStringList(_kBadges, _unlockedBadges.toList());
-
-    _rolloverQuestsIfNeeded();
+    _rolloverQuestsIfNeeded(now);
     _questShiftDone = true;
     _questLabDone = true;
     if (clampedStars >= 2) {
       _questHighAccDone = true;
     }
+
+    if (starImproved) {
+      await _prefs?.setInt('$_kCaseStarPrefix$caseId', clampedStars);
+    }
+    if (usedXpBoost) {
+      await _prefs?.setInt(_kXpBoostShifts, _xpBoostShiftsLeft);
+    }
+    await _prefs?.setInt(_kXp, _totalXp);
+    await _prefs?.setInt(_kCoins, _clinicalCoins);
+    await _prefs?.setInt(_kShifts, _shiftsCompleted);
+    await _prefs?.setStringList(_kBadges, _unlockedBadges.toList());
     await _persistQuests();
-    await _recordDailyActivity(delta: 3);
+    await _recordDailyActivity(delta: 3, now: now);
 
     notifyListeners();
     onProgressChanged?.call();
@@ -1389,8 +1479,7 @@ class GameState extends ChangeNotifier {
     if (txKey != null && _processedTxIds.contains(txKey)) {
       return false;
     }
-    _clinicalCoins += coins;
-    await _prefs?.setInt(_kCoins, _clinicalCoins);
+    // Mutate synchronously BEFORE any await to close concurrent double-credit races.
     if (txKey != null) {
       _processedTxIds.add(txKey);
       // Keep bounded to the most recent 60 purchase IDs
@@ -1401,6 +1490,10 @@ class GameState extends ChangeNotifier {
           ..clear()
           ..addAll(list);
       }
+    }
+    _clinicalCoins += coins;
+    await _prefs?.setInt(_kCoins, _clinicalCoins);
+    if (txKey != null) {
       await _prefs?.setStringList(_kProcessedTxIds, _processedTxIds.toList());
     }
     notifyListeners();
