@@ -2,9 +2,11 @@ import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../l10n/app_localizations.dart';
 import '../models/clinical_models.dart';
 import '../services/ad_service.dart';
 import '../services/sound_service.dart';
+import '../widgets/neuro_waveform_canvas.dart';
 
 /// Anki / FSRS-inspired recall rating scale for clinical active-recall flashcards.
 enum SrsRating { again, hard, good, easy }
@@ -161,6 +163,10 @@ class GameState extends ChangeNotifier {
   static const _kIsProSubscriber = 'np_iap_pro_active';
   static const _kProPlanId = 'np_iap_pro_plan_id';
   static const _kProcessedTxIds = 'np_iap_processed_tx_ids';
+  static const _kSoundVolume = 'np_sound_volume';
+  static const _kTextScale = 'np_text_scale';
+  static const _kDailyGoal = 'np_daily_goal';
+  static const _kHighContrastGrid = 'np_high_contrast_grid';
 
   static const int maxStreakFreezes = 3;
   static const int costStreakFreeze = 50;
@@ -196,6 +202,10 @@ class GameState extends ChangeNotifier {
   String? _lastDailyDate;
   bool _hapticsEnabled = true;
   bool _soundEnabled = true;
+  double _soundVolume = 1.0;
+  double _textScale = 1.0;
+  int _dailyCaseGoal = 10;
+  bool _highContrastGrid = false;
   bool _hide1020Labels = false;
   bool _legalAccepted = false;
   bool _isMinorProtected = false;
@@ -257,6 +267,11 @@ class GameState extends ChangeNotifier {
   bool get isDailyCompletedToday => _lastDailyDate == _todayIso();
   bool get hapticsEnabled => _hapticsEnabled;
   bool get soundEnabled => _soundEnabled;
+  double get soundVolume => _soundVolume;
+  double get textScale => _textScale;
+  int get dailyCaseGoal => _dailyCaseGoal;
+  bool get highContrastGrid => _highContrastGrid;
+  int get todayActivityCount => activityCountForDate(DateTime.now());
   bool get hide1020Labels => _hide1020Labels;
   bool get legalAccepted => _legalAccepted;
   bool get isMinorProtected => _isMinorProtected;
@@ -485,7 +500,13 @@ class GameState extends ChangeNotifier {
     _lastDailyDate = _prefs?.getString(_kLastDailyDate);
     _hapticsEnabled = _prefs?.getBool(_kHaptics) ?? true;
     _soundEnabled = _prefs?.getBool(_kSound) ?? true;
+    _soundVolume = (_prefs?.getDouble(_kSoundVolume) ?? 1.0).clamp(0.2, 1.0);
+    _textScale = (_prefs?.getDouble(_kTextScale) ?? 1.0).clamp(1.0, 1.25);
+    _dailyCaseGoal = (_prefs?.getInt(_kDailyGoal) ?? 10).clamp(5, 20);
+    _highContrastGrid = _prefs?.getBool(_kHighContrastGrid) ?? false;
     SoundService.instance.setEnabled(_soundEnabled);
+    SoundService.instance.setVolume(_soundVolume);
+    NeuroWaveformMonitor.highContrastGridNotifier.value = _highContrastGrid;
     _hide1020Labels = _prefs?.getBool(_kHide1020) ?? false;
     _legalAccepted = _prefs?.getBool(_kLegalAccepted) ?? false;
     _isMinorProtected = _prefs?.getBool(_kMinorProtected) ?? false;
@@ -608,6 +629,17 @@ class GameState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Matches device system language code against [SupportedLanguage.all] (fallback: 'en').
+  Future<SupportedLanguage> matchSystemLanguage(String deviceLanguageCode) async {
+    final normalized = deviceLanguageCode.toLowerCase().split(RegExp(r'[-_]')).first;
+    final matched = SupportedLanguage.all.firstWhere(
+      (lang) => lang.code == normalized,
+      orElse: () => SupportedLanguage.english,
+    );
+    await setLanguage(matched.code);
+    return matched;
+  }
+
   Future<void> setHapticsEnabled(bool value) async {
     _hapticsEnabled = value;
     await _prefs?.setBool(_kHaptics, value);
@@ -621,6 +653,38 @@ class GameState extends ChangeNotifier {
     if (value) {
       SoundService.instance.playCorrect();
     }
+    notifyListeners();
+  }
+
+  Future<void> setSoundVolume(double value) async {
+    final clamped = value.clamp(0.2, 1.0);
+    _soundVolume = clamped;
+    SoundService.instance.setVolume(clamped);
+    await _prefs?.setDouble(_kSoundVolume, clamped);
+    notifyListeners();
+  }
+
+  Future<void> setTextScale(double scale) async {
+    final clamped = scale.clamp(1.0, 1.25);
+    if (_textScale == clamped) return;
+    _textScale = clamped;
+    await _prefs?.setDouble(_kTextScale, clamped);
+    notifyListeners();
+  }
+
+  Future<void> setDailyCaseGoal(int goal) async {
+    final clamped = goal.clamp(5, 20);
+    if (_dailyCaseGoal == clamped) return;
+    _dailyCaseGoal = clamped;
+    await _prefs?.setInt(_kDailyGoal, clamped);
+    notifyListeners();
+  }
+
+  Future<void> setHighContrastGrid(bool value) async {
+    if (_highContrastGrid == value) return;
+    _highContrastGrid = value;
+    NeuroWaveformMonitor.highContrastGridNotifier.value = value;
+    await _prefs?.setBool(_kHighContrastGrid, value);
     notifyListeners();
   }
 

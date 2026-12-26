@@ -10,12 +10,16 @@ import 'package:material_ui/material_ui.dart';
 class SupportedLanguage {
   final String code;
   final String nativeName;
+  final String englishName;
   final String flagLabel;
+  final bool isRtl;
 
   const SupportedLanguage({
     required this.code,
     required this.nativeName,
+    required this.englishName,
     required this.flagLabel,
+    this.isRtl = false,
   });
 
   Locale get locale => Locale(code);
@@ -23,26 +27,54 @@ class SupportedLanguage {
   static const english = SupportedLanguage(
     code: 'en',
     nativeName: 'English',
+    englishName: 'English',
     flagLabel: 'EN',
   );
 
   static const turkish = SupportedLanguage(
     code: 'tr',
     nativeName: 'Türkçe',
+    englishName: 'Turkish',
     flagLabel: 'TR',
   );
 
   static const german = SupportedLanguage(
     code: 'de',
     nativeName: 'Deutsch',
+    englishName: 'German',
     flagLabel: 'DE',
   );
 
-  /// Registry of all bundled languages. English ('en') is always the canonical base.
+  static const spanish = SupportedLanguage(
+    code: 'es',
+    nativeName: 'Español',
+    englishName: 'Spanish',
+    flagLabel: 'ES',
+  );
+
+  static const french = SupportedLanguage(
+    code: 'fr',
+    nativeName: 'Français',
+    englishName: 'French',
+    flagLabel: 'FR',
+  );
+
+  static const arabic = SupportedLanguage(
+    code: 'ar',
+    nativeName: 'العربية',
+    englishName: 'Arabic',
+    flagLabel: 'AR',
+    isRtl: true,
+  );
+
+  /// Registry of all 6 bundled languages. English ('en') is always the canonical base.
   static const List<SupportedLanguage> all = [
     english,
     turkish,
     german,
+    spanish,
+    french,
+    arabic,
   ];
 
   static SupportedLanguage fromCode(String code) {

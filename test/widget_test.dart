@@ -716,7 +716,7 @@ void main() {
 
       final deLoc = await AppLocalizations.load(const Locale('de'));
       expect(deLoc.tr('developed_by'), 'Entwickelt von Kuralgames');
-      expect(SupportedLanguage.all.length, 3);
+      expect(SupportedLanguage.all.length, 6);
 
       SharedPreferences.setMockInitialValues({});
       final state = GameState();
@@ -1848,6 +1848,170 @@ void main() {
 
       // Clean up singleton AdService state
       AdService.instance.setEntitlements(isAdFree: false, isProVip: false);
+    });
+
+    test(
+        'v2.7 6-language catalog (EN/TR/DE/ES/FR/AR) has 100% key parity and Settings preferences persist & sync',
+        () async {
+      expect(SupportedLanguage.all.length, 6);
+      final enMap = json.decode(await rootBundle.loadString('assets/i18n/en.json'))
+          as Map<String, dynamic>;
+
+      for (final code in ['tr', 'de', 'es', 'fr', 'ar']) {
+        final raw = await rootBundle.loadString('assets/i18n/$code.json');
+        final map = json.decode(raw) as Map<String, dynamic>;
+        expect(map.keys.toSet(), equals(enMap.keys.toSet()),
+            reason: '$code.json key parity mismatch');
+      }
+
+      final esMap = json.decode(await rootBundle.loadString('assets/i18n/es.json'))
+          as Map<String, dynamic>;
+      final frMap = json.decode(await rootBundle.loadString('assets/i18n/fr.json'))
+          as Map<String, dynamic>;
+      final arMap = json.decode(await rootBundle.loadString('assets/i18n/ar.json'))
+          as Map<String, dynamic>;
+      expect(esMap['developed_by'], 'Desarrollado por Kuralgames');
+      expect(frMap['developed_by'], 'Développé par Kuralgames');
+      expect(arMap['developed_by'], 'تطوير Kuralgames');
+
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      final matchedFr = await state.matchSystemLanguage('fr_CA');
+      expect(matchedFr.code, 'fr');
+      expect(state.languageCode, 'fr');
+
+      final matchedAr = await state.matchSystemLanguage('ar-SA');
+      expect(matchedAr.code, 'ar');
+      expect(matchedAr.isRtl, isTrue);
+
+      final fallback = await state.matchSystemLanguage('ja_JP');
+      expect(fallback.code, 'en');
+
+      await state.setSoundVolume(0.6);
+      await state.setTextScale(1.15);
+      await state.setDailyCaseGoal(20);
+      await state.setHighContrastGrid(true);
+
+      expect(state.soundVolume, closeTo(0.6, 0.001));
+      expect(SoundService.instance.volume, closeTo(0.6, 0.001));
+      expect(state.textScale, closeTo(1.15, 0.001));
+      expect(state.dailyCaseGoal, 20);
+      expect(state.highContrastGrid, isTrue);
+      expect(NeuroWaveformMonitor.highContrastGridNotifier.value, isTrue);
+
+      // Clean up static notifier state
+      await state.setHighContrastGrid(false);
+      await state.setSoundVolume(1.0);
+    });
+
+    testWidgets(
+        'v2.7 SettingsScreen switches across 6 languages (incl. ES & AR RTL) and updates Display/Goal controls',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      await tester.pumpWidget(
+        ListenableBuilder(
+          listenable: state,
+          builder: (_, _) => MaterialApp(
+            locale: Locale(state.languageCode),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            home: Scaffold(body: SettingsScreen(gameState: state)),
+          ),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('settings_profile_card')), findsOneWidget);
+      expect(find.byKey(const Key('settings_language_card')), findsOneWidget);
+      expect(find.text('6 Languages'), findsOneWidget);
+
+      // Switch to Spanish
+      final esTile = find.byKey(const Key('settings_lang_es'));
+      await tester.ensureVisible(esTile);
+      await tester.tap(esTile);
+      await tester.pump();
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+      expect(state.languageCode, 'es');
+      expect(find.text('Idioma y Región'), findsOneWidget);
+
+      // Switch to Arabic and verify automatic RTL directionality
+      final arTile = find.byKey(const Key('settings_lang_ar'));
+      await tester.ensureVisible(arTile);
+      await tester.tap(arTile);
+      await tester.pump();
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+      expect(state.languageCode, 'ar');
+      expect(find.text('اللغة والمنطقة'), findsOneWidget);
+      expect(
+        Directionality.of(tester.element(find.byType(SettingsScreen))),
+        TextDirection.rtl,
+      );
+
+      // Switch back to English and toggle Daily Goal, Text Scale & High-Contrast Grid
+      final enTile = find.byKey(const Key('settings_lang_en'));
+      await tester.ensureVisible(enTile);
+      await tester.pumpAndSettle();
+      await tester.tap(enTile);
+      await tester.pump();
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      final goal20 = find.byKey(const Key('settings_goal_20'));
+      await tester.scrollUntilVisible(
+        goal20,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(goal20);
+      await tester.pumpAndSettle();
+      await tester.tap(goal20);
+      await tester.pumpAndSettle();
+      expect(state.dailyCaseGoal, 20);
+
+      final scale115 = find.byKey(const Key('settings_scale_115'));
+      await tester.scrollUntilVisible(
+        scale115,
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(scale115);
+      await tester.pumpAndSettle();
+      await tester.tap(scale115);
+      await tester.pumpAndSettle();
+      expect(state.textScale, closeTo(1.15, 0.001));
+
+      final hcSwitch = find.byKey(const Key('settings_high_contrast_switch'));
+      await tester.scrollUntilVisible(
+        hcSwitch,
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(hcSwitch);
+      await tester.pumpAndSettle();
+      await tester.tap(hcSwitch);
+      await tester.pumpAndSettle();
+      expect(state.highContrastGrid, isTrue);
+
+      await state.setHighContrastGrid(false);
     });
   });
 }

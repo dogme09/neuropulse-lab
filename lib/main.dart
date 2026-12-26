@@ -59,6 +59,16 @@ class NeuroPulseApp extends StatelessWidget {
             AppLocalizations.delegate,
             ...GlobalMaterialLocalizations.delegates,
           ],
+          builder: (context, child) {
+            final mq = MediaQuery.of(context);
+            final effectiveScale =
+                (mq.textScaler.scale(1.0) * gameState.textScale)
+                    .clamp(0.85, 1.45);
+            return MediaQuery(
+              data: mq.copyWith(textScaler: TextScaler.linear(effectiveScale)),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
           home: skipSplash
               ? HomeShell(
                   gameState: gameState,

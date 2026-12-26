@@ -8,6 +8,9 @@ import '../theme/app_theme.dart';
 /// Supports Freeze/Resume, Gain toggle (5/7/10 µV/mm), and drag-to-measure
 /// Clinical Caliper (`Δt ms` & `Hz`).
 class NeuroWaveformMonitor extends StatefulWidget {
+  static final ValueNotifier<bool> highContrastGridNotifier =
+      ValueNotifier<bool>(false);
+
   final WaveformVisualType visual;
   final String? readoutTag;
   final double height;
@@ -586,12 +589,17 @@ class _NeuroWaveformPainter extends CustomPainter {
   }
 
   void _drawMedicalGrid(Canvas canvas, Size size) {
+    final highContrast = NeuroWaveformMonitor.highContrastGridNotifier.value;
     final minorPaint = Paint()
-      ..color = const Color(0xFF0E1D30)
-      ..strokeWidth = 0.55;
+      ..color = highContrast
+          ? const Color(0xFF1A3656)
+          : const Color(0xFF0E1D30)
+      ..strokeWidth = highContrast ? 0.75 : 0.55;
     final majorPaint = Paint()
-      ..color = const Color(0xFF19324F)
-      ..strokeWidth = 0.95;
+      ..color = highContrast
+          ? const Color(0xFF2B5B8A)
+          : const Color(0xFF19324F)
+      ..strokeWidth = highContrast ? 1.25 : 0.95;
 
     // 20 vertical divisions (4 major 1-second bands × 5 minor 200ms ticks)
     const cols = 20;

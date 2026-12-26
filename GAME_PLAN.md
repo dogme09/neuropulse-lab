@@ -406,4 +406,18 @@
 4. **`app-ads.txt` CI Automation & Monetization Guide:**
    - Added [docs/app-ads.txt](docs/app-ads.txt), automatic `ADMOB_PUBLISHER_ID` + `APP_ADS_EXTRA_LINES` publishing inside `.github/workflows/deploy_pages.yml`, and [docs/PLAY_STORE_MONETIZATION_GUIDE.md](docs/PLAY_STORE_MONETIZATION_GUIDE.md) across **1,114 localized keys (`EN` / `TR` / `DE`)**.
 
+---
+
+## 25. Phase 18 Expansion Plan (v2.7 — Upgraded Clinical Settings Center & 6-Language Expansion) — ✅ Completed
+
+1. **6-Language Global Localization (`EN` / `TR` / `DE` / `ES` / `FR` / `AR` with Native RTL):**
+   - Expanded `SupportedLanguage.all` from 3 to **6 languages** (`English`, `Türkçe`, `Deutsch`, `Español`, `Français`, `العربية`) with `1,139` verified keys per locale (`python3 tools/i18n_tool.py check`), full RTL support for Arabic, and one-tap **Match Device Language** detection.
+2. **Flagship 6-Card Clinical Settings Center (`SettingsScreen` + `GameState` + `SoundService` + `NeuroWaveformMonitor`):**
+   - **Technician Account & Cloud Sync Card:** Shows Rank, XP, Active Plan badge (`PRO VIP` / `AD-FREE` / `FREE`), and one-tap Firebase Cloud Sync / Google Sign-In.
+   - **Language & Region Grid:** 2-column 6-language selector grid with active indicator, RTL badge, and `Match Device Language` shortcut.
+   - **Audio & Haptics:** Real CC0 sound toggle + **Master Volume Slider (`20%–100%`)** synced live to `SoundService` + **Test Sound** button + haptic feedback toggle.
+   - **Clinical Display & Study Goal:** **Daily Clinical Goal (`5/10/20`)** with live daily progress bar, **Clinical Text Readability Scale (`100% / 115% / 125%`)** wired into `MaterialApp.builder`, **High-Contrast Waveform Grid** wired into `NeuroWaveformMonitor._drawMedicalGrid`, and 10-20 Pro Mode.
+   - **Progress Export:** One-tap **Copy Clinical Progress Report** to clipboard alongside Kuralgames branding & privacy controls.
+
+
 

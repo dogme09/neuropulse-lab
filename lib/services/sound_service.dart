@@ -28,6 +28,7 @@ class SoundService {
   static final SoundService instance = SoundService._();
 
   bool _enabled = true;
+  double _masterVolume = 1.0;
   final List<AudioPlayer> _pool = [];
   Future<void>? _poolInitFuture;
   int _nextIdx = 0;
@@ -36,6 +37,11 @@ class SoundService {
   SoundCue? lastPlayedCue;
 
   bool get enabled => _enabled;
+  double get volume => _masterVolume;
+
+  void setVolume(double value) {
+    _masterVolume = value.clamp(0.0, 1.0);
+  }
 
   void setEnabled(bool value) {
     _enabled = value;
@@ -92,7 +98,7 @@ class SoundService {
       final player = _pool[_nextIdx % _pool.length];
       _nextIdx++;
       await player.stop();
-      await player.setVolume(cue.defaultVolume);
+      await player.setVolume((cue.defaultVolume * _masterVolume).clamp(0.0, 1.0));
       await player.play(
         AssetSource(cue.assetPath),
         mode: kIsWeb ? PlayerMode.mediaPlayer : PlayerMode.lowLatency,
