@@ -25,9 +25,27 @@ rules_version = '2';
 //    accuracyPct: int (required, 0..100)
 //    updatedAt: timestamp (required)
 //
+// 3. Collection activity_logs (ID: auto-generated, strictly PII-free telemetry):
+//    uid: string (required, == request.auth.uid, size <= 128)
+//    displayName: string (required, 1..40 chars)
+//    authType: string (required, 'google' or 'guest')
+//    eventType: string (required, 1..40 chars)
+//    module: string (required, 1..40 chars)
+//    detail: string (required, 0..120 chars)
+//    score: int (required, 0..100000)
+//    total: int (required, 0..100000)
+//    accuracyPct: int (required, 0..100)
+//    xpEarned: int (required, 0..100000)
+//    totalXp: int (required, 0..10000000)
+//    languageCode: string (required, 2..5 lowercase letters)
+//    platform: string (required, 'web' | 'android' | 'ios' | 'other')
+//    appVersion: string (required, 1..20 chars)
+//    createdAt: timestamp (required)
+//
 // Access Matrix:
 // - technicians/{userId}: get/delete -> owner only; list -> denied; create/update -> owner only + full schema & bounds validation + uid immutable.
 // - leaderboard/{userId}: get/list -> authenticated users only (PII-free); create/update/delete -> owner only + full schema & bounds validation + uid immutable.
+// - activity_logs/{eventId}: create -> authenticated owner + full schema validation; get/list/delete -> owner only (for GDPR/KVKK erasure); update -> denied (append-only).
 // - All other paths -> denied by default.
 
 service cloud.firestore {
@@ -146,6 +164,71 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidActivityLog(data) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'authType',
+          'eventType',
+          'module',
+          'detail',
+          'score',
+          'total',
+          'accuracyPct',
+          'xpEarned',
+          'totalXp',
+          'languageCode',
+          'platform',
+          'appVersion',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'authType',
+          'eventType',
+          'module',
+          'detail',
+          'score',
+          'total',
+          'accuracyPct',
+          'xpEarned',
+          'totalXp',
+          'languageCode',
+          'platform',
+          'appVersion',
+          'createdAt'
+        ])
+        && data.uid is string
+        && data.uid.size() > 0
+        && data.uid.size() <= 128
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 40
+        && data.authType in ['google', 'guest']
+        && data.eventType is string
+        && data.eventType.size() >= 1
+        && data.eventType.size() <= 40
+        && data.module is string
+        && data.module.size() >= 1
+        && data.module.size() <= 40
+        && data.detail is string
+        && data.detail.size() <= 120
+        && isIntInRange(data.score, 0, 100000)
+        && isIntInRange(data.total, 0, 100000)
+        && isIntInRange(data.accuracyPct, 0, 100)
+        && isIntInRange(data.xpEarned, 0, 100000)
+        && isIntInRange(data.totalXp, 0, 10000000)
+        && data.languageCode is string
+        && data.languageCode.matches("^[a-z]{2,5}$")
+        && data.platform in ['web', 'android', 'ios', 'other']
+        && data.appVersion is string
+        && data.appVersion.size() >= 1
+        && data.appVersion.size() <= 20
+        && data.createdAt is timestamp;
+    }
+
     match /technicians/{userId} {
       allow get, delete: if isOwner(userId);
       allow list: if false;
@@ -164,6 +247,14 @@ service cloud.firestore {
       allow update: if isOwner(userId)
         && areImmutableFieldsUnchanged(['uid'])
         && isValidLeaderboardEntry(request.resource.data, userId);
+    }
+
+    match /activity_logs/{eventId} {
+      allow create: if isAuthenticated()
+        && isValidActivityLog(request.resource.data);
+      allow get, list, delete: if isAuthenticated()
+        && resource.data.uid == request.auth.uid;
+      allow update: if false;
     }
 
     match /{document=**} {

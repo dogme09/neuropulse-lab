@@ -122,11 +122,13 @@ class _BlitzShiftScreenState extends State<BlitzShiftScreen> {
     final l10n = AppLocalizations.of(context);
     _reviewItems.add(
       ShiftReviewItem(
-        title: l10n.tr(_current.question.promptKey),
-        userAnswer: l10n.tr(_current.shuffledOptionKeys[idx]),
-        correctAnswer:
-            l10n.tr(_current.shuffledOptionKeys[_current.correctShuffledIndex]),
-        explanation: l10n.tr(_current.question.explanationKey),
+        title: _current.question.resolveText(l10n, _current.question.promptKey),
+        userAnswer: _current.question
+            .resolveText(l10n, _current.shuffledOptionKeys[idx]),
+        correctAnswer: _current.question.resolveText(
+            l10n, _current.shuffledOptionKeys[_current.correctShuffledIndex]),
+        explanation: _current.question
+            .resolveText(l10n, _current.question.explanationKey),
         isCorrect: isCorrect,
       ),
     );
@@ -398,7 +400,7 @@ class _BlitzShiftScreenState extends State<BlitzShiftScreen> {
                 border: Border.all(color: AppColors.border),
               ),
               child: Text(
-                l10n.tr(q.promptKey),
+                q.resolveText(l10n, q.promptKey),
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
@@ -438,7 +440,7 @@ class _BlitzShiftScreenState extends State<BlitzShiftScreen> {
                       border: Border.all(color: border, width: 1.3),
                     ),
                     child: Text(
-                      l10n.tr(_current.shuffledOptionKeys[i]),
+                      q.resolveText(l10n, _current.shuffledOptionKeys[i]),
                       style: const TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,

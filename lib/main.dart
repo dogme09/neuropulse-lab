@@ -16,12 +16,39 @@ Future<void> main() async {
   FirebaseCloudService.instance.attachGameState(gameState);
   await FirebaseCloudService.instance.initialize();
   gameState.onProgressChanged = () {
-    if (FirebaseCloudService.instance.isSignedIn) {
-      unawaited(FirebaseCloudService.instance.syncProgressToCloud(gameState));
+    final cloud = FirebaseCloudService.instance;
+    if (cloud.hasCloudSession) {
+      unawaited(cloud.syncProgressToCloud(gameState));
+    } else if (gameState.legalAccepted) {
+      unawaited(cloud.ensureAnonymousSession(gameState));
     }
+  };
+  gameState.onActivityEvent = (
+    eventType,
+    module, {
+    String detail = '',
+    int score = 0,
+    int total = 0,
+    int xpEarned = 0,
+  }) {
+    if (!gameState.legalAccepted) return;
+    unawaited(
+      FirebaseCloudService.instance.logActivityEvent(
+        gameState: gameState,
+        eventType: eventType,
+        module: module,
+        detail: detail,
+        score: score,
+        total: total,
+        xpEarned: xpEarned,
+      ),
+    );
   };
   if (FirebaseCloudService.instance.isSignedIn) {
     unawaited(FirebaseCloudService.instance.pullCloudProgress(gameState));
+  }
+  if (gameState.legalAccepted) {
+    unawaited(FirebaseCloudService.instance.ensureAnonymousSession(gameState));
   }
 
   // Mount UI immediately so slow/offline UMP consent checks never stall startup.

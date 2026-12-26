@@ -248,7 +248,7 @@ class _MistakeReviewScreenState extends State<MistakeReviewScreen> {
                             leading: const Icon(Icons.bookmark_border_rounded,
                                 color: AppColors.amber),
                             title: Text(
-                              l10n.tr(q.promptKey),
+                              q.resolveText(l10n, q.promptKey),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -288,7 +288,7 @@ class _MistakeReviewScreenState extends State<MistakeReviewScreen> {
                                   ),
                                 ),
                                 child: Text(
-                                  '✓ ${l10n.tr(q.optionKeys[q.correctOptionIndex])}',
+                                  '✓ ${q.resolveText(l10n, q.optionKeys[q.correctOptionIndex])}',
                                   style: const TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w800,
@@ -298,7 +298,7 @@ class _MistakeReviewScreenState extends State<MistakeReviewScreen> {
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                l10n.tr(q.explanationKey),
+                                q.resolveText(l10n, q.explanationKey),
                                 style: const TextStyle(
                                   fontSize: 12.5,
                                   color: AppColors.textSecondary,
@@ -357,7 +357,7 @@ class _MistakeReviewScreenState extends State<MistakeReviewScreen> {
             ),
             const SizedBox(height: 14),
             Text(
-              l10n.tr(current.question.promptKey),
+              current.question.resolveText(l10n, current.question.promptKey),
               style: const TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
@@ -393,7 +393,7 @@ class _MistakeReviewScreenState extends State<MistakeReviewScreen> {
                       border: Border.all(color: border, width: 1.25),
                     ),
                     child: Text(
-                      l10n.tr(current.shuffledOptionKeys[i]),
+                      current.question.resolveText(l10n, current.shuffledOptionKeys[i]),
                       style: const TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,
@@ -431,7 +431,7 @@ class _MistakeReviewScreenState extends State<MistakeReviewScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      l10n.tr(current.question.explanationKey),
+                      current.question.resolveText(l10n, current.question.explanationKey),
                       style: const TextStyle(
                         fontSize: 12.5,
                         color: AppColors.textPrimary,

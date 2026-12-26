@@ -271,6 +271,16 @@ class GameState extends ChangeNotifier {
   /// Optional callback fired after meaningful progress changes (e.g. for Firebase cloud sync).
   VoidCallback? onProgressChanged;
 
+  /// Optional callback fired for granular PII-free activity events (e.g. Firestore `activity_logs`).
+  void Function(
+    String eventType,
+    String module, {
+    String detail,
+    int score,
+    int total,
+    int xpEarned,
+  })? onActivityEvent;
+
   String get languageCode => _languageCode;
   int get totalXp => _totalXp;
   int get hearts => _hearts;
@@ -907,6 +917,14 @@ class GameState extends ChangeNotifier {
 
     notifyListeners();
     onProgressChanged?.call();
+    onActivityEvent?.call(
+      'shift_complete',
+      module.storageKey,
+      detail: 'streak:$sessionBestStreak',
+      score: correctAnswers,
+      total: totalQuestions,
+      xpEarned: effectiveXp,
+    );
     return shouldShowInterstitial;
   }
 
@@ -961,6 +979,14 @@ class GameState extends ChangeNotifier {
 
     notifyListeners();
     onProgressChanged?.call();
+    onActivityEvent?.call(
+      'blitz_complete',
+      'icu_blitz',
+      detail: 'score:$score',
+      score: correct,
+      total: solved,
+      xpEarned: effectiveXp,
+    );
     return shouldShowInterstitial;
   }
 
@@ -992,6 +1018,8 @@ class GameState extends ChangeNotifier {
     await _persistQuests();
     await _recordDailyActivity(delta: 2, now: now);
     notifyListeners();
+    onProgressChanged?.call();
+    onActivityEvent?.call('lab_complete', 'waveform_lab');
   }
 
   Future<int> claimDailyQuestBonus({bool doubled = false}) async {
@@ -1010,6 +1038,12 @@ class GameState extends ChangeNotifier {
     await _prefs?.setInt(_kXp, _totalXp);
     notifyListeners();
     onProgressChanged?.call();
+    onActivityEvent?.call(
+      'quest_claim',
+      'daily_quests',
+      detail: doubled ? 'doubled' : 'standard',
+      xpEarned: bonus,
+    );
     return bonus;
   }
 
@@ -1140,7 +1174,7 @@ class GameState extends ChangeNotifier {
   }
 
   Future<void> recordMissedQuestion(String questionId) async {
-    if (questionId.isEmpty) return;
+    if (questionId.isEmpty || questionId.startsWith('dyn_')) return;
     if (_mistakeIds.add(questionId)) {
       await _prefs?.setStringList(_kMistakes, _mistakeIds.toList());
       notifyListeners();
@@ -1316,6 +1350,12 @@ class GameState extends ChangeNotifier {
 
     notifyListeners();
     onProgressChanged?.call();
+    onActivityEvent?.call(
+      'daily_spin',
+      'bonus_wheel',
+      detail: viaAd ? 'ad_spin' : 'free_spin',
+      xpEarned: xp,
+    );
     return true;
   }
 
@@ -1390,6 +1430,14 @@ class GameState extends ChangeNotifier {
 
     notifyListeners();
     onProgressChanged?.call();
+    onActivityEvent?.call(
+      'case_complete',
+      'patient_cases',
+      detail: '$caseId:${clampedStars}star',
+      score: clampedStars,
+      total: 3,
+      xpEarned: effectiveXp,
+    );
   }
 
   /// Schedules a clinical flashcard using the FSRS-inspired algorithm (Anki style),
@@ -1433,6 +1481,14 @@ class GameState extends ChangeNotifier {
 
     notifyListeners();
     onProgressChanged?.call();
+    onActivityEvent?.call(
+      'srs_review',
+      'srs_flashcards',
+      detail: '$cardId:${rating.name}',
+      score: rating == SrsRating.again ? 0 : 1,
+      total: 1,
+      xpEarned: rating == SrsRating.again ? 0 : 15,
+    );
     return updated;
   }
 
@@ -1574,6 +1630,14 @@ class GameState extends ChangeNotifier {
 
     notifyListeners();
     onProgressChanged?.call();
+    onActivityEvent?.call(
+      'lesson_complete',
+      'training_academy',
+      detail: lessonId,
+      score: 1,
+      total: 1,
+      xpEarned: xpAwarded,
+    );
     return (
       xpAwarded: xpAwarded,
       coinsAwarded: coinsAwarded,

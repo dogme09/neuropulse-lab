@@ -31,6 +31,9 @@ class _LegalOnboardingDialogState extends State<LegalOnboardingDialog> {
         isMinor: _isMinor,
         nonPersonalizedAds: _nonPersonalized,
       );
+      unawaited(
+        FirebaseCloudService.instance.ensureAnonymousSession(widget.gameState),
+      );
       if (!widget.gameState.isAdFree) {
         unawaited(
           AdService.instance.initialize(

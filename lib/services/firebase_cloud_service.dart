@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -53,12 +54,16 @@ class LeaderboardEntry {
   }
 }
 
-/// Manages Firebase Auth (Google Sign-In), Cloud Firestore cross-device save
-/// (`technicians/{uid}`), and PII-free Global ENP Leaderboard (`leaderboard/{uid}`)
-/// on the named Firestore database `neuropulse-lab-db`.
+/// Manages Firebase Auth (automatic pseudonymous Guest sessions + optional Google
+/// Sign-In upgrade), Cloud Firestore cross-device save (`technicians/{uid}`),
+/// PII-free Global ENP Leaderboard (`leaderboard/{uid}`), and append-only
+/// learning activity telemetry (`activity_logs/{eventId}`) on the named
+/// Firestore database `neuropulse-lab-db`.
 class FirebaseCloudService extends ChangeNotifier {
   FirebaseCloudService._();
   static final FirebaseCloudService instance = FirebaseCloudService._();
+
+  static const String appVersion = '3.0.0';
 
   bool _initialized = false;
   bool _busy = false;
@@ -69,13 +74,32 @@ class FirebaseCloudService extends ChangeNotifier {
 
   bool get isInitialized => _initialized;
   bool get isBusy => _busy;
-  bool get isSignedIn => _initialized && _currentUser != null;
+
+  /// True whenever Firebase Auth holds any live session (Google OR Guest).
+  bool get hasCloudSession => _initialized && _currentUser != null;
+
+  /// True when the active cloud session is a pseudonymous Firebase Guest.
+  bool get isGuestSession => hasCloudSession && _currentUser!.isAnonymous;
+
+  /// True only when the user has linked / signed in with a full Google account.
+  bool get isSignedIn => hasCloudSession && !_currentUser!.isAnonymous;
+
   User? get currentUser => _currentUser;
   DateTime? get lastSyncedAt => _lastSyncedAt;
   String? get lastError => _lastError;
 
   String get technicianDisplayName =>
-      sanitizeDisplayName(_currentUser?.displayName, maxLength: 40);
+      displayNameForUser(_currentUser, maxLength: 40);
+
+  /// Returns a strictly PII-free display label for either Google or Guest users.
+  static String displayNameForUser(User? user, {int maxLength = 40}) {
+    if (user == null) return 'ENP Technician';
+    if (user.isAnonymous) {
+      final tag = user.uid.substring(0, min(4, user.uid.length)).toUpperCase();
+      return 'Guest-$tag';
+    }
+    return sanitizeDisplayName(user.displayName, maxLength: maxLength);
+  }
 
   /// Sanitizes display name so raw emails or oversized strings never enter
   /// Firestore or the public PII-free leaderboard (UTF-16 surrogate-safe).
@@ -88,6 +112,11 @@ class FirebaseCloudService extends ChangeNotifier {
     if (clean.isEmpty) {
       return 'ENP Technician';
     }
+    return _truncateRunes(clean, maxLength);
+  }
+
+  static String _truncateRunes(String input, int maxLength) {
+    final clean = input.trim();
     final runes = clean.runes;
     if (runes.length > maxLength) {
       return String.fromCharCodes(runes.take(maxLength)).trim();
@@ -95,9 +124,87 @@ class FirebaseCloudService extends ChangeNotifier {
     return clean;
   }
 
+  static String get currentPlatformTag {
+    if (kIsWeb) return 'web';
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.android:
+        return 'android';
+      case TargetPlatform.iOS:
+        return 'ios';
+      default:
+        return 'other';
+    }
+  }
+
+  /// Builds a schema-valid, strictly PII-free `activity_logs` document payload
+  /// matching `firestore.rules` (`isValidActivityLog`).
+  static Map<String, dynamic> buildActivityLogPayload({
+    required String uid,
+    required String displayName,
+    required bool isAnonymous,
+    required String eventType,
+    required String module,
+    required Object createdAtValue,
+    required int totalXp,
+    required String languageCode,
+    String detail = '',
+    int score = 0,
+    int total = 0,
+    int xpEarned = 0,
+    String? platform,
+    String version = appVersion,
+  }) {
+    final safeEvent = _truncateRunes(
+      eventType.isEmpty ? 'activity' : eventType,
+      40,
+    );
+    final safeModule = _truncateRunes(
+      module.isEmpty ? 'general' : module,
+      40,
+    );
+    final safeDetail = _truncateRunes(detail, 120);
+    final safeScore = score.clamp(0, 100000);
+    final safeTotal = total.clamp(0, 100000);
+    final safeAcc = safeTotal > 0
+        ? ((safeScore / safeTotal) * 100).round().clamp(0, 100)
+        : 0;
+    final safeLang = RegExp(r'^[a-z]{2,5}$').hasMatch(languageCode)
+        ? languageCode
+        : 'en';
+    final rawPlat = platform ?? currentPlatformTag;
+    final safePlatform =
+        const {'web', 'android', 'ios', 'other'}.contains(rawPlat)
+            ? rawPlat
+            : 'other';
+    final safeVersion = _truncateRunes(
+      version.isEmpty ? appVersion : version,
+      20,
+    );
+
+    return {
+      'uid': _truncateRunes(uid, 128),
+      'displayName': sanitizeDisplayName(displayName, maxLength: 40),
+      'authType': isAnonymous ? 'guest' : 'google',
+      'eventType': safeEvent.isEmpty ? 'activity' : safeEvent,
+      'module': safeModule.isEmpty ? 'general' : safeModule,
+      'detail': safeDetail,
+      'score': safeScore,
+      'total': safeTotal,
+      'accuracyPct': safeAcc,
+      'xpEarned': xpEarned.clamp(0, 100000),
+      'totalXp': totalXp.clamp(0, 10000000),
+      'languageCode': safeLang,
+      'platform': safePlatform,
+      'appVersion': safeVersion.isEmpty ? appVersion : safeVersion,
+      'createdAt': createdAtValue,
+    };
+  }
+
   GameState? _attachedGameState;
   String? _pulledUid;
   bool _signInActive = false;
+  bool _sessionLogged = false;
+  Future<bool>? _anonInFlight;
   Future<_CloudPullOutcome>? _pullInFlight;
   String? _pullInFlightUid;
   bool _syncInFlight = false;
@@ -130,8 +237,10 @@ class FirebaseCloudService extends ChangeNotifier {
           _syncGen++;
           _pulledUid = null;
           _syncPending = false;
+          _sessionLogged = false;
         } else if (user.uid != prevUid &&
             !_signInActive &&
+            _anonInFlight == null &&
             _attachedGameState != null) {
           // Pull & merge cloud state whenever auth restores asynchronously (e.g. Web)
           unawaited(pullCloudProgress(_attachedGameState!));
@@ -146,8 +255,76 @@ class FirebaseCloudService extends ChangeNotifier {
     }
   }
 
+  /// Ensures a silent pseudonymous Firebase Guest session exists once the user
+  /// has accepted the legal onboarding gate, so Firestore (`technicians`,
+  /// `leaderboard`, and `activity_logs`) populates automatically even before
+  /// the technician optionally links a Google account.
+  Future<bool> ensureAnonymousSession(GameState gameState) async {
+    _attachedGameState = gameState;
+    if (!_initialized || !gameState.legalAccepted) return false;
+
+    if (_currentUser != null) {
+      if (!_sessionLogged) {
+        _sessionLogged = true;
+        unawaited(syncProgressToCloud(gameState));
+        unawaited(
+          logActivityEvent(
+            gameState: gameState,
+            eventType: 'app_open',
+            module: 'app',
+            detail: _currentUser!.isAnonymous ? 'guest_resume' : 'google_resume',
+          ),
+        );
+      }
+      return true;
+    }
+
+    if (_anonInFlight != null) {
+      return _anonInFlight!;
+    }
+
+    final future = _runAnonymousSignIn(gameState);
+    _anonInFlight = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_anonInFlight, future)) {
+        _anonInFlight = null;
+      }
+    }
+  }
+
+  Future<bool> _runAnonymousSignIn(GameState gameState) async {
+    try {
+      final cred = await FirebaseAuth.instance
+          .signInAnonymously()
+          .timeout(const Duration(seconds: 10));
+      _currentUser = cred.user;
+      if (_currentUser == null) return false;
+
+      _sessionLogged = true;
+      notifyListeners();
+
+      // Sync profile & leaderboard immediately so Firestore is populated from session 1.
+      await syncProgressToCloud(gameState);
+      unawaited(
+        logActivityEvent(
+          gameState: gameState,
+          eventType: 'app_open',
+          module: 'app',
+          detail: 'guest_new',
+        ),
+      );
+      return true;
+    } catch (e) {
+      debugPrint('FirebaseCloudService.ensureAnonymousSession skipped: $e');
+      return false;
+    }
+  }
+
   /// Signs in with Google via Firebase Auth (popup on Web, native Chrome Custom
-  /// Tabs OAuth flow on Android/iOS — zero debug SHA-1 friction).
+  /// Tabs OAuth flow on Android/iOS — zero debug SHA-1 friction). If the user
+  /// currently has a Guest session, upgrades/links it seamlessly when possible.
   Future<bool> signInWithGoogle(GameState gameState) async {
     _attachedGameState = gameState;
     if (!_initialized) {
@@ -165,20 +342,51 @@ class FirebaseCloudService extends ChangeNotifier {
         ..setCustomParameters({'prompt': 'select_account'});
 
       UserCredential cred;
-      if (kIsWeb) {
-        cred = await FirebaseAuth.instance.signInWithPopup(provider);
+      final existingUser = _currentUser;
+      if (existingUser != null && existingUser.isAnonymous) {
+        try {
+          if (kIsWeb) {
+            cred = await existingUser.linkWithPopup(provider);
+          } else {
+            cred = await existingUser.linkWithProvider(provider);
+          }
+        } catch (linkError) {
+          // If the Google account already exists in Firebase Auth, sign in directly.
+          debugPrint(
+            'Anonymous-to-Google link fallback to direct sign-in: $linkError',
+          );
+          if (kIsWeb) {
+            cred = await FirebaseAuth.instance.signInWithPopup(provider);
+          } else {
+            cred = await FirebaseAuth.instance.signInWithProvider(provider);
+          }
+        }
       } else {
-        cred = await FirebaseAuth.instance.signInWithProvider(provider);
+        if (kIsWeb) {
+          cred = await FirebaseAuth.instance.signInWithPopup(provider);
+        } else {
+          cred = await FirebaseAuth.instance.signInWithProvider(provider);
+        }
       }
+
       _currentUser = cred.user;
       if (_currentUser != null) {
+        _sessionLogged = true;
         final pullOutcome = await _pullCloudProgressDetailed(gameState);
         // Only push local state if pull succeeded (merged or confirmed no doc) — never overwrite on read error
         if (pullOutcome != _CloudPullOutcome.error) {
           await syncProgressToCloud(gameState);
         }
+        unawaited(
+          logActivityEvent(
+            gameState: gameState,
+            eventType: 'google_signin',
+            module: 'account',
+            detail: 'google_linked',
+          ),
+        );
       }
-      return _currentUser != null;
+      return _currentUser != null && !_currentUser!.isAnonymous;
     } catch (e) {
       _lastError = e.toString();
       debugPrint('FirebaseCloudService.signInWithGoogle error: $e');
@@ -202,6 +410,7 @@ class FirebaseCloudService extends ChangeNotifier {
       _pulledUid = null;
       _lastSyncedAt = null;
       _lastError = null;
+      _sessionLogged = false;
     } catch (e) {
       _lastError = e.toString();
       debugPrint('FirebaseCloudService.signOut error: $e');
@@ -337,13 +546,13 @@ class FirebaseCloudService extends ChangeNotifier {
     final techPath = 'technicians/${user.uid}';
     final savePayload = gameState.toTechnicianCloudPayload(
       uid: user.uid,
-      displayName: sanitizeDisplayName(user.displayName, maxLength: 60),
+      displayName: displayNameForUser(user, maxLength: 60),
       updatedAtValue: FieldValue.serverTimestamp(),
     );
 
     final lbPayload = gameState.toLeaderboardCloudPayload(
       uid: user.uid,
-      displayName: sanitizeDisplayName(user.displayName, maxLength: 40),
+      displayName: displayNameForUser(user, maxLength: 40),
       updatedAtValue: FieldValue.serverTimestamp(),
     );
 
@@ -365,9 +574,59 @@ class FirebaseCloudService extends ChangeNotifier {
     }
   }
 
-  /// Permanently deletes the signed-in user's cloud save and leaderboard row
-  /// (GDPR Art. 17 / CCPA / 6698 KVKK Md. 11 right to erasure).
-  /// Returns true if no cloud account is signed in or deletion succeeded.
+  /// Appends a single strictly PII-free learning event document into
+  /// `activity_logs/{autoId}` so the developer can observe real gameplay
+  /// sessions, modules played, accuracy, and XP in Firestore Console.
+  /// Runs in a separate best-effort call so `technicians`/`leaderboard` writes
+  /// never fail even before updated `firestore.rules` are published.
+  Future<bool> logActivityEvent({
+    required GameState gameState,
+    required String eventType,
+    required String module,
+    String detail = '',
+    int score = 0,
+    int total = 0,
+    int xpEarned = 0,
+  }) async {
+    if (!_initialized || !gameState.legalAccepted) return false;
+    var user = _currentUser;
+    if (user == null) {
+      final ok = await ensureAnonymousSession(gameState);
+      if (!ok) return false;
+      user = _currentUser;
+      if (user == null) return false;
+    }
+
+    final payload = buildActivityLogPayload(
+      uid: user.uid,
+      displayName: displayNameForUser(user, maxLength: 40),
+      isAnonymous: user.isAnonymous,
+      eventType: eventType,
+      module: module,
+      detail: detail,
+      score: score,
+      total: total,
+      xpEarned: xpEarned,
+      totalXp: gameState.totalXp,
+      languageCode: gameState.languageCode,
+      createdAtValue: FieldValue.serverTimestamp(),
+    );
+
+    try {
+      await _db
+          .collection('activity_logs')
+          .add(payload)
+          .timeout(const Duration(seconds: 8));
+      return true;
+    } catch (e) {
+      debugPrint('FirebaseCloudService.logActivityEvent skipped: $e');
+      return false;
+    }
+  }
+
+  /// Permanently deletes the active user's cloud save, leaderboard row, and
+  /// `activity_logs` records (GDPR Art. 17 / CCPA / 6698 KVKK Md. 11 right to erasure).
+  /// Returns true if no cloud session is active or core deletion succeeded.
   Future<bool> deleteCloudUserData({bool signOutAfterDelete = false}) async {
     final user = _currentUser;
     if (!_initialized || user == null) return true;
@@ -392,9 +651,29 @@ class FirebaseCloudService extends ChangeNotifier {
       );
     }
 
+    // Best-effort erasure of owner's activity_logs (does not block core erasure if rules not yet published)
+    try {
+      final snap = await _db
+          .collection('activity_logs')
+          .where('uid', isEqualTo: user.uid)
+          .limit(200)
+          .get()
+          .timeout(const Duration(seconds: 10));
+      if (snap.docs.isNotEmpty) {
+        final logBatch = _db.batch();
+        for (final doc in snap.docs) {
+          logBatch.delete(doc.reference);
+        }
+        await logBatch.commit().timeout(const Duration(seconds: 10));
+      }
+    } catch (e) {
+      debugPrint('FirebaseCloudService activity_logs delete skipped: $e');
+    }
+
     if (ok) {
       _pulledUid = null;
       _lastSyncedAt = null;
+      _sessionLogged = false;
       if (signOutAfterDelete) {
         try {
           await user.delete();

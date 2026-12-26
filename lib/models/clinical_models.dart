@@ -1,4 +1,6 @@
 import 'dart:math';
+import '../l10n/app_localizations.dart';
+import '../services/clinical_question_generator.dart';
 
 enum GameModuleId {
   tenTwenty('ten_twenty'),
@@ -117,6 +119,9 @@ class ClinicalQuestion {
   final int correctOptionIndex;
   final String explanationKey;
   final String? readoutTag;
+  /// Optional localization substitution parameters (values prefixed with `@`
+  /// are resolved recursively as localization keys in the active language).
+  final Map<String, String> params;
 
   const ClinicalQuestion({
     required this.id,
@@ -128,7 +133,20 @@ class ClinicalQuestion {
     this.correctOptionIndex = 0,
     required this.explanationKey,
     this.readoutTag,
+    this.params = const {},
   });
+
+  /// Resolves [key] in the active [l10n] locale, recursively translating any
+  /// parameter value prefixed with `@`.
+  String resolveText(AppLocalizations l10n, String key) {
+    if (params.isEmpty) return l10n.tr(key);
+    final resolved = <String, String>{};
+    for (final entry in params.entries) {
+      final v = entry.value;
+      resolved[entry.key] = v.startsWith('@') ? l10n.tr(v.substring(1)) : v;
+    }
+    return l10n.tr(key, resolved);
+  }
 }
 
 class ShuffledQuestion {
@@ -1338,36 +1356,80 @@ class ClinicalDataBank {
     ),
   ];
 
+  /// 400 deterministic procedural clinical cases (100 per module).
+  static List<ClinicalQuestion> get proceduralQuestions =>
+      ClinicalQuestionGenerator.catalog;
+
+  /// Full 501-question clinical bank (101 curated core + 400 procedural cases).
+  static List<ClinicalQuestion> get allQuestions => [
+        ...eegQuestions,
+        ...emgQuestions,
+        ...psgQuestions,
+        ...epIonmQuestions,
+        ...ClinicalQuestionGenerator.catalog,
+      ];
+
   static List<ShuffledQuestion> buildShift(
     GameModuleId module, {
     int count = 8,
     Random? rng,
+    bool includeDynamic = true,
   }) {
     final random = rng ?? Random();
-    List<ClinicalQuestion> pool;
+    List<ClinicalQuestion> curated;
     switch (module) {
       case GameModuleId.eegLab:
-        pool = List<ClinicalQuestion>.from(eegQuestions);
+      case GameModuleId.tenTwenty:
+        curated = List<ClinicalQuestion>.from(eegQuestions);
       case GameModuleId.emgNcs:
-        pool = List<ClinicalQuestion>.from(emgQuestions);
+        curated = List<ClinicalQuestion>.from(emgQuestions);
       case GameModuleId.psgSafety:
-        pool = List<ClinicalQuestion>.from(psgQuestions);
+        curated = List<ClinicalQuestion>.from(psgQuestions);
       case GameModuleId.epIonm:
-        pool = List<ClinicalQuestion>.from(epIonmQuestions);
+        curated = List<ClinicalQuestion>.from(epIonmQuestions);
       case GameModuleId.examShift:
       case GameModuleId.dailyChallenge:
-        pool = [
+        curated = [
           ...eegQuestions,
           ...emgQuestions,
           ...psgQuestions,
           ...epIonmQuestions,
         ];
-      case GameModuleId.tenTwenty:
-        pool = List<ClinicalQuestion>.from(eegQuestions);
     }
-    pool.shuffle(random);
-    final selected = pool.take(count).toList();
-    return selected.map((q) => _shuffleOptions(q, random)).toList();
+
+    final procPool = ClinicalQuestionGenerator.catalogForModule(module);
+    curated.shuffle(random);
+    procPool.shuffle(random);
+
+    // Balanced clinical shift: ~50% curated core cases + ~50% procedural/dynamic
+    // calculation & localization cases so shifts stay endlessly fresh.
+    final curatedTarget = (count * 0.5).ceil().clamp(0, curated.length);
+    final selected = <ClinicalQuestion>[
+      ...curated.take(curatedTarget),
+    ];
+
+    final remaining = (count - selected.length).clamp(0, count);
+    if (remaining > 0) {
+      if (includeDynamic && module != GameModuleId.dailyChallenge) {
+        final dynCount = (remaining / 2).ceil();
+        selected.addAll(
+          ClinicalQuestionGenerator.generateFreshBatch(
+            module,
+            count: dynCount,
+            rng: random,
+          ),
+        );
+        final stillLeft = count - selected.length;
+        if (stillLeft > 0) {
+          selected.addAll(procPool.take(stillLeft));
+        }
+      } else {
+        selected.addAll(procPool.take(remaining));
+      }
+    }
+
+    selected.shuffle(random);
+    return selected.take(count).map((q) => _shuffleOptions(q, random)).toList();
   }
 
   /// Deterministic daily 5-case mixed shift seeded by calendar date (YYYYMMDD).
@@ -1378,15 +1440,9 @@ class ClinicalDataBank {
       GameModuleId.dailyChallenge,
       count: 5,
       rng: Random(seed),
+      includeDynamic: false,
     );
   }
-
-  static List<ClinicalQuestion> get allQuestions => [
-        ...eegQuestions,
-        ...emgQuestions,
-        ...psgQuestions,
-        ...epIonmQuestions,
-      ];
 
   static List<ShuffledQuestion> buildQuestionsByIds(
     Iterable<String> ids, {

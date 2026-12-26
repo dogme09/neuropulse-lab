@@ -1050,7 +1050,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             );
             if (ok == true) {
               await gameState.resetAllProgress();
-              if (FirebaseCloudService.instance.isSignedIn) {
+              if (FirebaseCloudService.instance.hasCloudSession) {
                 final deletedCloud = await FirebaseCloudService.instance
                     .deleteCloudUserData(signOutAfterDelete: false);
                 if (!deletedCloud && context.mounted) {

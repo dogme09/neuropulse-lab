@@ -81,7 +81,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
           appBar: AppBar(
             title: Text(l10n.tr('leaderboard_title')),
             actions: [
-              if (cloud.isSignedIn)
+              if (cloud.hasCloudSession)
                 IconButton(
                   tooltip: l10n.tr('cloud_sync_now'),
                   onPressed: _syncing ? null : _syncNow,
@@ -129,7 +129,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
 
                 // Content
                 Expanded(
-                  child: !cloud.isSignedIn
+                  child: !cloud.hasCloudSession
                       ? _buildSignInPrompt(l10n, cloud.isBusy)
                       : StreamBuilder<List<LeaderboardEntry>>(
                           stream: _getStream(cloud),

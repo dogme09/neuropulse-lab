@@ -161,11 +161,13 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
     final l10n = AppLocalizations.of(context);
     _reviewItems.add(
       ShiftReviewItem(
-        title: l10n.tr(_current.question.promptKey),
-        userAnswer: l10n.tr(_current.shuffledOptionKeys[idx]),
-        correctAnswer:
-            l10n.tr(_current.shuffledOptionKeys[_current.correctShuffledIndex]),
-        explanation: l10n.tr(_current.question.explanationKey),
+        title: _current.question.resolveText(l10n, _current.question.promptKey),
+        userAnswer: _current.question
+            .resolveText(l10n, _current.shuffledOptionKeys[idx]),
+        correctAnswer: _current.question.resolveText(
+            l10n, _current.shuffledOptionKeys[_current.correctShuffledIndex]),
+        explanation: _current.question
+            .resolveText(l10n, _current.question.explanationKey),
         isCorrect: isCorrect,
       ),
     );
@@ -497,7 +499,7 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        l10n.tr(q.promptKey),
+                        q.resolveText(l10n, q.promptKey),
                         style: const TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w600,
@@ -525,7 +527,7 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  l10n.tr(q.hintKey),
+                                  q.resolveText(l10n, q.hintKey),
                                   style: const TextStyle(
                                     fontSize: 12.5,
                                     color: AppColors.amber,
@@ -668,7 +670,7 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
-                                l10n.tr(optKey),
+                                q.resolveText(l10n, optKey),
                                 style: TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w600,
@@ -736,7 +738,7 @@ class _ClinicalQuizScreenState extends State<ClinicalQuizScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          l10n.tr(q.explanationKey),
+                          q.resolveText(l10n, q.explanationKey),
                           style: const TextStyle(
                             fontSize: 13,
                             color: AppColors.textSecondary,

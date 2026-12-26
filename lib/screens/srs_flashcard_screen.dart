@@ -306,7 +306,7 @@ class _SrsFlashcardScreenState extends State<SrsFlashcardScreen> {
               ),
               const SizedBox(height: 12),
               Text(
-                l10n.tr(q.promptKey),
+                q.resolveText(l10n, q.promptKey),
                 style: const TextStyle(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w700,
@@ -367,7 +367,7 @@ class _SrsFlashcardScreenState extends State<SrsFlashcardScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  l10n.tr(q.optionKeys[q.correctOptionIndex]),
+                  q.resolveText(l10n, q.optionKeys[q.correctOptionIndex]),
                   style: const TextStyle(
                     fontSize: 16.5,
                     fontWeight: FontWeight.w900,
@@ -376,7 +376,7 @@ class _SrsFlashcardScreenState extends State<SrsFlashcardScreen> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  l10n.tr(q.explanationKey),
+                  q.resolveText(l10n, q.explanationKey),
                   style: const TextStyle(
                     fontSize: 13,
                     color: AppColors.textSecondary,

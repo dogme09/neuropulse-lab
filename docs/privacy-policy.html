@@ -38,12 +38,12 @@
       <strong>Application:</strong> NeuroPulse Lab (<code>com.kuralgames.neuropulselab</code>)<br/>
       <strong>Contact:</strong> Please use the official Kuralgames Developer Support email listed on the Google Play Store listing for NeuroPulse Lab.</p>
 
-      <h2>2. Local Progress &amp; Optional Firebase Cloud Sync (Account Optional)</h2>
+      <h2>2. Local Progress, Pseudonymous Session Telemetry &amp; Optional Google Sync</h2>
       <ul>
-        <li>Learning progress (XP, streaks, high scores, module mastery, badges), language selection, haptics, and privacy preferences are stored <strong>locally on your device</strong> via Android SharedPreferences / browser localStorage. No account is required to play.</li>
-        <li>If you <strong>optionally sign in with Google</strong> (Firebase Authentication), your educational progress syncs to <strong>Google Cloud Firestore (EU region: <code>europe-west1</code>)</strong> and a strictly PII-free entry (sanitized display name without email, technician rank, XP, Blitz score, and accuracy) may appear on the Global ENP Leaderboard.</li>
+        <li>Learning progress (XP, streaks, high scores, module mastery, badges), language selection, haptics, and privacy preferences are stored <strong>locally on your device</strong> via Android SharedPreferences / browser localStorage. No email or registration is required to play.</li>
+        <li>After you accept the onboarding notice, the app may create a strictly pseudonymous guest session (Firebase Anonymous Auth, e.g. <code>Guest-XXXX</code>) or link your optional <strong>Google Sign-In</strong> to sync educational progress (<code>technicians</code>), strictly PII-free leaderboard rankings (<code>leaderboard</code>), and pseudonymous learning activity events (<code>activity_logs</code>: completed shifts, modules, accuracy, XP, and app language) to <strong>Google Cloud Firestore (EU region: <code>europe-west1</code>)</strong>.</li>
         <li>We <strong>never</strong> collect patient health information (PHI), medical records, or real clinical patient data.</li>
-        <li>You can permanently erase all locally stored and Firebase cloud data at any time via <strong>Settings → Legal &amp; Privacy Center → Delete All Local &amp; Cloud Data</strong>.</li>
+        <li>You can permanently erase all locally stored and Firebase cloud data (including profile, leaderboard, and activity logs) at any time via <strong>Settings → Legal &amp; Privacy Center → Delete All Local &amp; Cloud Data</strong>.</li>
       </ul>
 
       <h2>3. Advertising &amp; Third-Party SDKs (Google AdMob &amp; UMP)</h2>
@@ -77,7 +77,7 @@
       <h1>Gizlilik Politikası Özeti — NeuroPulse Lab</h1>
       <p><strong>NeuroPulse Lab</strong>, <strong>Kuralgames</strong> tarafından elektronörofizyoloji öğrencileri ve teknikerleri için geliştirilmiştir. Uygulama, <strong>6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK)</strong>, AB <strong>GDPR</strong> ve ABD <strong>CCPA/COPPA</strong> mevzuatına tam uyumlu olacak şekilde tasarlanmıştır.</p>
       <ul>
-        <li><strong>Yerel Saklama &amp; İsteğe Bağlı Bulut Eşitleme:</strong> Çevrimdışı eğitim verileriniz cihazınızda saklanır. İsteğe bağlı Google ile giriş yaptığınızda yalnızca eğitim XP, rozet ve anonimleştirilmiş liderlik tablosu skorlarınız Avrupa (<code>europe-west1</code>) Firebase Cloud Firestore sunucusunda eşlenir; gerçek hasta verisi (PHI) kesinlikle toplanmaz.</li>
+        <li><strong>Yerel Saklama, Takma Adlı Oturum &amp; Bulut Eşitleme:</strong> Çevrimdışı eğitim verileriniz cihazınızda saklanır. İlk açılış onayından sonra takma adlı misafir oturumu (<code>Guest-XXXX</code>) veya isteğe bağlı Google ile giriş üzerinden yalnızca eğitim XP, rozet, anonimleştirilmiş liderlik tablosu skorları ve kimlik bilgisi içermeyen öğrenme etkinlik kayıtları (<code>activity_logs</code>) Avrupa (<code>europe-west1</code>) Firebase Cloud Firestore sunucusunda eşlenir; gerçek hasta verisi (PHI) kesinlikle toplanmaz. Tüm yerel ve bulut kayıtlarınızı tek dokunuşla Ayarlar → Yasal &amp; Gizlilik Merkezi'nden kalıcı olarak silebilirsiniz.</li>
         <li><strong>Google AdMob &amp; Yurt Dışına Aktarım (KVKK Md. 9):</strong> Reklam sunumu için Google Mobile Ads SDK kullanılır. Kişiselleştirilmiş reklamları dilediğiniz an uygulama içinden kapatarak <strong>Yalnızca Kişiselleştirilmemiş Reklam</strong> moduna geçebilirsiniz.</li>
         <li><strong>Google Play Uygulama İçi Satın Alma &amp; Abonelikler:</strong> İsteğe bağlı Reklamları Kaldır, NeuroPulse Pro abonelikleri ve NP Coin paketleri yalnızca Google Play Faturalandırma üzerinden işlenir; ödeme kartı bilgileri Kuralgames tarafından görülmez veya saklanmaz.</li>
         <li><strong>Yaş &amp; Çocuk Koruması:</strong> İlk açılışta yaş doğrulaması sunulur; 16 yaş altı kullanıcılar için otomatik olarak kişiselleştirilmemiş, genel izleyici (G) korumalı reklam modu uygulanır.</li>

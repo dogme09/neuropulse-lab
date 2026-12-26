@@ -32,6 +32,7 @@ import 'package:neuropulse_lab/screens/ten_twenty_game_screen.dart';
 import 'package:neuropulse_lab/screens/training_academy_screen.dart';
 import 'package:neuropulse_lab/services/ad_service.dart';
 import 'package:neuropulse_lab/services/billing_service.dart';
+import 'package:neuropulse_lab/services/clinical_question_generator.dart';
 import 'package:neuropulse_lab/services/firebase_cloud_service.dart';
 import 'package:neuropulse_lab/services/sound_service.dart';
 import 'package:neuropulse_lab/state/game_state.dart';
@@ -59,21 +60,53 @@ void main() {
         expect(enMap.containsKey(node.pearlKey), isTrue, reason: node.pearlKey);
       }
 
-      // Verify all 101 clinical questions resolve across EEG (27), EMG/NCS (24), PSG (24) & EP/IONM (26)
+      // Verify all 501 clinical questions (101 curated + 400 procedural catalog) resolve cleanly in EN & TR
       final allQuestions = ClinicalDataBank.allQuestions;
-      expect(allQuestions.length, 101);
+      expect(allQuestions.length, 501);
+      expect(ClinicalQuestionGenerator.catalog.length, 400);
       expect(ClinicalDataBank.eegQuestions.length, 27);
       expect(ClinicalDataBank.emgQuestions.length, 24);
       expect(ClinicalDataBank.psgQuestions.length, 24);
       expect(ClinicalDataBank.epIonmQuestions.length, 26);
-      expect(allQuestions.map((q) => q.id).toSet().length, 101);
+      expect(allQuestions.map((q) => q.id).toSet().length, 501);
+
+      final enLoc = await AppLocalizations.load(const Locale('en'));
+      final trLoc = await AppLocalizations.load(const Locale('tr'));
+      final placeholderRe = RegExp(r'\{[a-zA-Z0-9_]+\}');
+
       for (final q in allQuestions) {
         expect(enMap.containsKey(q.promptKey), isTrue, reason: q.promptKey);
         expect(enMap.containsKey(q.hintKey), isTrue, reason: q.hintKey);
         expect(enMap.containsKey(q.explanationKey), isTrue,
             reason: q.explanationKey);
+        expect(q.optionKeys.length, 4, reason: q.id);
         for (final opt in q.optionKeys) {
           expect(enMap.containsKey(opt), isTrue, reason: opt);
+        }
+
+        for (final loc in [enLoc, trLoc]) {
+          final prompt = q.resolveText(loc, q.promptKey);
+          final hint = q.resolveText(loc, q.hintKey);
+          final exp = q.resolveText(loc, q.explanationKey);
+          final opts = q.optionKeys.map((k) => q.resolveText(loc, k)).toList();
+
+          expect(prompt.isNotEmpty, isTrue, reason: '${q.id} prompt');
+          expect(placeholderRe.hasMatch(prompt), isFalse,
+              reason: '${q.id} unresolved prompt: $prompt');
+          expect(placeholderRe.hasMatch(hint), isFalse,
+              reason: '${q.id} unresolved hint: $hint');
+          expect(placeholderRe.hasMatch(exp), isFalse,
+              reason: '${q.id} unresolved exp: $exp');
+          expect(prompt.contains('@'), isFalse,
+              reason: '${q.id} unresolved @token in prompt: $prompt');
+          expect(opts.toSet().length, 4,
+              reason: '${q.id} duplicate resolved options: $opts');
+          for (final o in opts) {
+            expect(placeholderRe.hasMatch(o), isFalse,
+                reason: '${q.id} unresolved option: $o');
+            expect(o.contains('@'), isFalse,
+                reason: '${q.id} unresolved @token in option: $o');
+          }
         }
       }
     });
@@ -2324,6 +2357,154 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
       expect(find.byType(FilterSandboxScreen), findsOneWidget);
+    });
+
+    test(
+        'v3.0 ClinicalQuestionGenerator live background engine generates fresh localized cases across all 4 modules in TR & AR',
+        () async {
+      final trLoc = await AppLocalizations.load(const Locale('tr'));
+      final arLoc = await AppLocalizations.load(const Locale('ar'));
+      final placeholderRe = RegExp(r'\{[a-zA-Z0-9_]+\}');
+
+      final rng = Random(2026);
+      for (final module in const [
+        GameModuleId.eegLab,
+        GameModuleId.emgNcs,
+        GameModuleId.psgSafety,
+        GameModuleId.epIonm,
+      ]) {
+        final fresh = ClinicalQuestionGenerator.generateFreshBatch(
+          module,
+          count: 16,
+          rng: rng,
+        );
+        expect(fresh.length, 16);
+        for (final q in fresh) {
+          expect(q.id.startsWith('dyn_'), isTrue);
+          expect(q.module, module);
+          for (final loc in [trLoc, arLoc]) {
+            final prompt = q.resolveText(loc, q.promptKey);
+            final hint = q.resolveText(loc, q.hintKey);
+            final exp = q.resolveText(loc, q.explanationKey);
+            final opts =
+                q.optionKeys.map((k) => q.resolveText(loc, k)).toList();
+
+            expect(placeholderRe.hasMatch(prompt), isFalse, reason: prompt);
+            expect(placeholderRe.hasMatch(hint), isFalse, reason: hint);
+            expect(placeholderRe.hasMatch(exp), isFalse, reason: exp);
+            expect(prompt.contains('@'), isFalse, reason: prompt);
+            expect(opts.toSet().length, 4, reason: '${q.id} options: $opts');
+            for (final o in opts) {
+              expect(placeholderRe.hasMatch(o), isFalse, reason: o);
+              expect(o.contains('@'), isFalse, reason: o);
+            }
+          }
+        }
+      }
+
+      // Daily shift stays deterministic across identical date seeds
+      final dailyA = ClinicalDataBank.buildDailyShift(DateTime(2026, 12, 26));
+      final dailyB = ClinicalDataBank.buildDailyShift(DateTime(2026, 12, 26));
+      expect(
+        dailyA.map((e) => e.question.id).toList(),
+        equals(dailyB.map((e) => e.question.id).toList()),
+      );
+      expect(dailyA.every((e) => !e.question.id.startsWith('dyn_')), isTrue);
+    });
+
+    test(
+        'v3.0 Firebase activity_logs payload matches firestore.rules & GameState emits telemetry while skipping dyn_* mistakes',
+        () async {
+      final guestPayload = FirebaseCloudService.buildActivityLogPayload(
+        uid: 'anon_uid_1234',
+        displayName: 'user@example.com',
+        isAnonymous: true,
+        eventType: 'shift_complete',
+        module: 'eeg_lab',
+        detail: 'streak:5',
+        score: 7,
+        total: 8,
+        xpEarned: 210,
+        totalXp: 540,
+        languageCode: 'tr',
+        platform: 'android',
+        createdAtValue: 'SERVER_TS',
+      );
+
+      expect(
+        guestPayload.keys.toSet(),
+        equals({
+          'uid',
+          'displayName',
+          'authType',
+          'eventType',
+          'module',
+          'detail',
+          'score',
+          'total',
+          'accuracyPct',
+          'xpEarned',
+          'totalXp',
+          'languageCode',
+          'platform',
+          'appVersion',
+          'createdAt',
+        }),
+      );
+      expect(guestPayload['displayName'], 'user'); // Raw email stripped
+      expect(guestPayload['authType'], 'guest');
+      expect(guestPayload['accuracyPct'], 88);
+      expect(guestPayload['platform'], 'android');
+      expect(guestPayload['appVersion'], FirebaseCloudService.appVersion);
+
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      final events = <Map<String, dynamic>>[];
+      state.onActivityEvent = (
+        eventType,
+        module, {
+        String detail = '',
+        int score = 0,
+        int total = 0,
+        int xpEarned = 0,
+      }) {
+        events.add({
+          'eventType': eventType,
+          'module': module,
+          'detail': detail,
+          'score': score,
+          'total': total,
+          'xpEarned': xpEarned,
+        });
+      };
+
+      await state.recordShiftResult(
+        module: GameModuleId.emgNcs,
+        totalQuestions: 8,
+        correctAnswers: 6,
+        earnedXp: 180,
+        sessionBestStreak: 4,
+      );
+      await state.completeTrainingLesson(
+        lessonId: 'lesson_onboarding',
+        xpReward: 60,
+        coinReward: 25,
+      );
+
+      expect(events.length, 2);
+      expect(events[0]['eventType'], 'shift_complete');
+      expect(events[0]['module'], 'emg_ncs');
+      expect(events[0]['score'], 6);
+      expect(events[1]['eventType'], 'lesson_complete');
+      expect(events[1]['detail'], 'lesson_onboarding');
+
+      // Transient dynamic questions (dyn_*) must NOT pollute persistent Mistake Notebook
+      await state.recordMissedQuestion('dyn_eeg_freq_999');
+      expect(state.mistakeQuestionIds.contains('dyn_eeg_freq_999'), isFalse);
+      await state.recordMissedQuestion('proc_eeg_freq_0');
+      expect(state.mistakeQuestionIds.contains('proc_eeg_freq_0'), isTrue);
     });
   });
 }
