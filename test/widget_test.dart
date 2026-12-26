@@ -59,9 +59,14 @@ void main() {
         expect(enMap.containsKey(node.pearlKey), isTrue, reason: node.pearlKey);
       }
 
-      // Verify all 61 clinical questions resolve across EEG, EMG/NCS, PSG & EP/IONM
+      // Verify all 101 clinical questions resolve across EEG (27), EMG/NCS (24), PSG (24) & EP/IONM (26)
       final allQuestions = ClinicalDataBank.allQuestions;
-      expect(allQuestions.length, 61);
+      expect(allQuestions.length, 101);
+      expect(ClinicalDataBank.eegQuestions.length, 27);
+      expect(ClinicalDataBank.emgQuestions.length, 24);
+      expect(ClinicalDataBank.psgQuestions.length, 24);
+      expect(ClinicalDataBank.epIonmQuestions.length, 26);
+      expect(allQuestions.map((q) => q.id).toSet().length, 101);
       for (final q in allQuestions) {
         expect(enMap.containsKey(q.promptKey), isTrue, reason: q.promptKey);
         expect(enMap.containsKey(q.hintKey), isTrue, reason: q.hintKey);
@@ -892,7 +897,7 @@ void main() {
     test(
         'EP/IONM module tracks mastery, unlocks badge_ionm, and keeps Firestore moduleMastery schema valid',
         () async {
-      expect(ClinicalDataBank.epIonmQuestions.length, 16);
+      expect(ClinicalDataBank.epIonmQuestions.length, 26);
       final epShift =
           ClinicalDataBank.buildShift(GameModuleId.epIonm, count: 8, rng: Random(7));
       expect(epShift.length, 8);
