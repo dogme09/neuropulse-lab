@@ -1913,6 +1913,51 @@ class GameState extends ChangeNotifier {
     return (xpAwarded: xpAwarded, coinsAwarded: coinsAwarded);
   }
 
+  /// Records a completed Topomap & FFT qEEG Lab challenge session and unlocks
+  /// `badge_qeeg_analyst` on scoring >= 5 correct diagnoses.
+  Future<({int xpAwarded, int coinsAwarded})> recordQeegLabResult({
+    required int correctCount,
+    required int totalCases,
+    DateTime? nowOverride,
+  }) async {
+    final now = nowOverride ?? DateTime.now();
+    final safeTotal = max(1, totalCases);
+    final safeCorrect = correctCount.clamp(0, safeTotal);
+
+    var xpAwarded = max(35, safeCorrect * 25);
+    if (_isProSubscriber) {
+      xpAwarded = (xpAwarded * 1.5).round();
+    }
+    final coinsAwarded = safeCorrect * 10 + (safeCorrect == safeTotal ? 30 : 0);
+
+    _totalXp += xpAwarded;
+    _clinicalCoins += coinsAwarded;
+    if (safeCorrect >= 5) {
+      _unlockedBadges.add('badge_qeeg_analyst');
+    }
+
+    _rolloverQuestsIfNeeded(now);
+    _questLabDone = true;
+
+    await _prefs?.setInt(_kXp, _totalXp);
+    await _prefs?.setInt(_kCoins, _clinicalCoins);
+    await _prefs?.setStringList(_kBadges, _unlockedBadges.toList());
+    await _persistQuests();
+    await _recordDailyActivity(delta: max(2, safeCorrect), now: now);
+
+    notifyListeners();
+    onProgressChanged?.call();
+    onActivityEvent?.call(
+      'qeeg_lab_complete',
+      'qeeg_topomap',
+      detail: 'score:$safeCorrect/$safeTotal',
+      score: safeCorrect,
+      total: safeTotal,
+      xpEarned: xpAwarded,
+    );
+    return (xpAwarded: xpAwarded, coinsAwarded: coinsAwarded);
+  }
+
   Future<void> markReviewPromptHandled() async {
     if (_reviewPromptHandled) return;
     _reviewPromptHandled = true;

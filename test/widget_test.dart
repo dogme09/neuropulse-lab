@@ -33,10 +33,12 @@ import 'package:neuropulse_lab/screens/settings_screen.dart';
 import 'package:neuropulse_lab/screens/shift_summary_screen.dart';
 import 'package:neuropulse_lab/screens/srs_flashcard_screen.dart';
 import 'package:neuropulse_lab/screens/ten_twenty_game_screen.dart';
+import 'package:neuropulse_lab/screens/topomap_fft_lab_screen.dart';
 import 'package:neuropulse_lab/screens/training_academy_screen.dart';
 import 'package:neuropulse_lab/services/ad_service.dart';
 import 'package:neuropulse_lab/services/billing_service.dart';
 import 'package:neuropulse_lab/services/clinical_question_generator.dart';
+import 'package:neuropulse_lab/services/eeg_dsp_engine.dart';
 import 'package:neuropulse_lab/services/firebase_cloud_service.dart';
 import 'package:neuropulse_lab/services/sound_service.dart';
 import 'package:neuropulse_lab/state/game_state.dart';
@@ -2717,6 +2719,95 @@ void main() {
       await tester.enterText(find.byKey(const Key('atlas_search_field')), 'BAEP');
       await tester.pump(const Duration(milliseconds: 250));
       expect(find.textContaining('BAEP'), findsWidgets);
+    });
+
+    test(
+        'v4.1 EegDspEngine Radix-2 FFT & 19-electrode IDW Topomap compute accurate clinical spectral biomarkers',
+        () {
+      // 1) Eyes-Closed Alpha -> 10 Hz peak, >70% Alpha, high ADR, occipital > frontal
+      final alphaEpoch =
+          EegDspEngine.synthesizeEpoch(QeegCorticalPreset.eyesClosedAlpha);
+      final alphaSpec = EegDspEngine.computePowerSpectrum(alphaEpoch);
+      expect(alphaSpec.peakFreqHz, closeTo(10.0, 0.6));
+      expect(alphaSpec.alphaPct, greaterThan(70.0));
+      expect(alphaSpec.alphaDeltaRatio, greaterThan(5.0));
+
+      final alphaField =
+          EegDspEngine.scalpFieldForPreset(QeegCorticalPreset.eyesClosedAlpha);
+      expect(alphaField.length, 19);
+      expect(alphaField['O1']!, greaterThan(alphaField['Fp1']!));
+
+      // 2) Deep Sleep N3 -> 1.5 Hz peak, >75% Delta, low SEF95
+      final n3Spec = EegDspEngine.computePowerSpectrum(
+        EegDspEngine.synthesizeEpoch(QeegCorticalPreset.deepSleepN3),
+      );
+      expect(n3Spec.peakFreqHz, closeTo(1.5, 0.6));
+      expect(n3Spec.deltaPct, greaterThan(75.0));
+      expect(n3Spec.sef95Hz, lessThan(8.0));
+
+      // 3) Left Temporal Focus -> focal negative dipole at T3/F7
+      final ltempField = EegDspEngine.scalpFieldForPreset(
+        QeegCorticalPreset.leftTemporalFocus,
+      );
+      expect(ltempField['T3']!, lessThan(-0.5));
+      expect(ltempField['T3']!, lessThan(ltempField['T4']!));
+
+      // 4) 50 Hz Mains injection creates sharp spectral spike at 50 Hz bin (bin 100 @ 0.5 Hz/bin)
+      final mainsSpec = EegDspEngine.computePowerSpectrum(
+        EegDspEngine.synthesizeEpoch(
+          QeegCorticalPreset.eyesClosedAlpha,
+          injectMains50Hz: true,
+        ),
+      );
+      final idx50 = mainsSpec.freqsHz.indexWhere((f) => (f - 50.0).abs() < 0.1);
+      expect(idx50, greaterThan(0));
+      expect(mainsSpec.normalizedPsd[idx50], greaterThan(0.3));
+    });
+
+    testWidgets(
+        'v4.1 TopomapFftLabScreen renders live 2D Topomap + FFT PSD, toggles 50 Hz mains, and unlocks badge_qeeg_analyst',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: TopomapFftLabScreen(gameState: state),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump(const Duration(milliseconds: 120));
+
+      expect(find.byKey(const Key('qeeg_topomap_panel')), findsOneWidget);
+      expect(find.byKey(const Key('qeeg_fft_panel')), findsOneWidget);
+      expect(find.textContaining('Peak: 10.0 Hz'), findsOneWidget);
+
+      // Switch to Challenge Mode and solve Case 1 (Eyes-Closed Alpha -> option 0)
+      await tester.tap(find.byKey(const Key('qeeg_mode_challenge')));
+      await tester.pump(const Duration(milliseconds: 120));
+      await tester.drag(find.byType(ListView), const Offset(0, -340));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.byKey(const Key('qeeg_ch_opt_0')));
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(find.text('Clinically Accurate!'), findsOneWidget);
+
+      // Verify recordQeegLabResult awards XP/Coins, marks Lab Quest done & unlocks badge_qeeg_analyst
+      final res = await state.recordQeegLabResult(
+        correctCount: 5,
+        totalCases: 6,
+      );
+      expect(res.xpAwarded, greaterThan(0));
+      expect(state.questLabDone, isTrue);
+      expect(state.unlockedBadges.contains('badge_qeeg_analyst'), isTrue);
     });
   });
 }

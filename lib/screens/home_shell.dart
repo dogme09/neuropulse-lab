@@ -29,6 +29,7 @@ import 'psg_staging_lab_screen.dart';
 import 'settings_screen.dart';
 import 'srs_flashcard_screen.dart';
 import 'ten_twenty_game_screen.dart';
+import 'topomap_fft_lab_screen.dart';
 import 'training_academy_screen.dart';
 
 class SplashIntroScreen extends StatefulWidget {
@@ -976,6 +977,20 @@ class _HomeShellState extends State<HomeShell> {
                     icon: const Icon(Icons.cleaning_services_rounded,
                         size: 18, color: AppColors.phosphorGreen),
                     label: Text(l10n.tr('art_lab_open_btn')),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('home_qeeg_lab_btn'),
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              TopomapFftLabScreen(gameState: widget.gameState),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.blur_circular_rounded,
+                        size: 18, color: AppColors.cyan),
+                    label: Text(l10n.tr('qeeg_open_btn')),
                   ),
                   OutlinedButton.icon(
                     onPressed: () {

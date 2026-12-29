@@ -49,6 +49,8 @@ class CareerScreen extends StatelessWidget {
     _BadgeDef('badge_artifact_hunter', 'badge_artifact_hunter_t',
         'badge_artifact_hunter_d', Icons.cleaning_services_rounded,
         AppColors.phosphorGreen),
+    _BadgeDef('badge_qeeg_analyst', 'badge_qeeg_analyst_t',
+        'badge_qeeg_analyst_d', Icons.blur_circular_rounded, AppColors.cyan),
   ];
 
   @override
