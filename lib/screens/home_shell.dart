@@ -6,10 +6,13 @@ import '../state/game_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ad_banner_slot.dart';
 import '../widgets/neuro_waveform_canvas.dart';
+import 'artifact_hunter_screen.dart';
 import 'atlas_screen.dart';
 import 'blitz_shift_screen.dart';
+import 'board_exam_screen.dart';
 import 'career_screen.dart';
 import 'clinical_quiz_screen.dart';
+import 'daily_login_sheet.dart';
 import 'daily_spin_sheet.dart';
 import 'edf_workstation_screen.dart';
 import 'filter_sandbox_screen.dart';
@@ -942,6 +945,38 @@ class _HomeShellState extends State<HomeShell> {
                     icon: const Icon(Icons.play_arrow_rounded, size: 20),
                     label: Text(l10n.tr('home_start_exam')),
                   ),
+                  ElevatedButton.icon(
+                    key: const Key('home_board_exam_btn'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.cyan,
+                      foregroundColor: AppColors.bg,
+                    ),
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              BoardExamScreen(gameState: widget.gameState),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.assignment_turned_in_rounded,
+                        size: 18),
+                    label: Text(l10n.tr('board_open_btn')),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('home_artifact_hunter_btn'),
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              ArtifactHunterScreen(gameState: widget.gameState),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.cleaning_services_rounded,
+                        size: 18, color: AppColors.phosphorGreen),
+                    label: Text(l10n.tr('art_lab_open_btn')),
+                  ),
                   OutlinedButton.icon(
                     onPressed: () {
                       Navigator.of(context).push(
@@ -1084,6 +1119,109 @@ class _HomeShellState extends State<HomeShell> {
                 ],
               ),
             ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // 7-Day Clinical Login Reward Calendar Banner
+        InkWell(
+          key: const Key('home_login_calendar_card'),
+          borderRadius: BorderRadius.circular(18),
+          onTap: () {
+            showModalBottomSheet<void>(
+              context: context,
+              isScrollControlled: true,
+              backgroundColor: Colors.transparent,
+              builder: (_) => DailyLoginSheet(gameState: widget.gameState),
+            );
+          },
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  AppColors.surface,
+                  AppColors.gold.withValues(alpha: 0.14),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: widget.gameState.canClaimDailyLoginReward
+                    ? AppColors.gold
+                    : AppColors.border,
+                width: widget.gameState.canClaimDailyLoginReward ? 1.4 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: AppColors.gold.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.calendar_month_rounded,
+                    color: AppColors.gold,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.tr('login_cal_title'),
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        widget.gameState.canClaimDailyLoginReward
+                            ? l10n.tr('login_cal_ready_banner', {
+                                'day':
+                                    '${widget.gameState.nextLoginRewardDayIndex + 1}',
+                              })
+                            : l10n.tr('login_cal_claimed_today'),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: widget.gameState.canClaimDailyLoginReward
+                              ? AppColors.gold
+                              : AppColors.phosphorGreen,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.gold.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    '${widget.gameState.claimedLoginDaysCount}/7',
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.gold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 12),

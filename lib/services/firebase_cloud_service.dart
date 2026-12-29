@@ -63,7 +63,7 @@ class FirebaseCloudService extends ChangeNotifier {
   FirebaseCloudService._();
   static final FirebaseCloudService instance = FirebaseCloudService._();
 
-  static const String appVersion = '3.0.0';
+  static const String appVersion = '4.0.0';
 
   bool _initialized = false;
   bool _busy = false;
@@ -88,11 +88,23 @@ class FirebaseCloudService extends ChangeNotifier {
   DateTime? get lastSyncedAt => _lastSyncedAt;
   String? get lastError => _lastError;
 
-  String get technicianDisplayName =>
-      displayNameForUser(_currentUser, maxLength: 40);
+  String get technicianDisplayName => displayNameForUser(
+        _currentUser,
+        customNickname: _attachedGameState?.customNickname,
+        maxLength: 40,
+      );
 
-  /// Returns a strictly PII-free display label for either Google or Guest users.
-  static String displayNameForUser(User? user, {int maxLength = 40}) {
+  /// Returns a strictly PII-free display label for either Google or Guest users,
+  /// preferring the technician's chosen custom callsign when set.
+  static String displayNameForUser(
+    User? user, {
+    String? customNickname,
+    int maxLength = 40,
+  }) {
+    final nick = (customNickname ?? '').trim();
+    if (nick.isNotEmpty) {
+      return sanitizeDisplayName(nick, maxLength: maxLength);
+    }
     if (user == null) return 'ENP Technician';
     if (user.isAnonymous) {
       final tag = user.uid.substring(0, min(4, user.uid.length)).toUpperCase();
@@ -546,13 +558,21 @@ class FirebaseCloudService extends ChangeNotifier {
     final techPath = 'technicians/${user.uid}';
     final savePayload = gameState.toTechnicianCloudPayload(
       uid: user.uid,
-      displayName: displayNameForUser(user, maxLength: 60),
+      displayName: displayNameForUser(
+        user,
+        customNickname: gameState.customNickname,
+        maxLength: 60,
+      ),
       updatedAtValue: FieldValue.serverTimestamp(),
     );
 
     final lbPayload = gameState.toLeaderboardCloudPayload(
       uid: user.uid,
-      displayName: displayNameForUser(user, maxLength: 40),
+      displayName: displayNameForUser(
+        user,
+        customNickname: gameState.customNickname,
+        maxLength: 40,
+      ),
       updatedAtValue: FieldValue.serverTimestamp(),
     );
 
@@ -599,7 +619,11 @@ class FirebaseCloudService extends ChangeNotifier {
 
     final payload = buildActivityLogPayload(
       uid: user.uid,
-      displayName: displayNameForUser(user, maxLength: 40),
+      displayName: displayNameForUser(
+        user,
+        customNickname: gameState.customNickname,
+        maxLength: 40,
+      ),
       isAnonymous: user.isAnonymous,
       eventType: eventType,
       module: module,

@@ -10,9 +10,13 @@ import 'package:neuropulse_lab/l10n/app_localizations.dart';
 import 'package:neuropulse_lab/main.dart';
 import 'package:neuropulse_lab/models/clinical_models.dart';
 import 'package:neuropulse_lab/models/training_curriculum.dart';
+import 'package:neuropulse_lab/screens/artifact_hunter_screen.dart';
+import 'package:neuropulse_lab/screens/atlas_screen.dart';
 import 'package:neuropulse_lab/screens/blitz_shift_screen.dart';
+import 'package:neuropulse_lab/screens/board_exam_screen.dart';
 import 'package:neuropulse_lab/screens/career_screen.dart';
 import 'package:neuropulse_lab/screens/clinical_quiz_screen.dart';
+import 'package:neuropulse_lab/screens/daily_login_sheet.dart';
 import 'package:neuropulse_lab/screens/daily_spin_sheet.dart';
 import 'package:neuropulse_lab/screens/edf_workstation_screen.dart';
 import 'package:neuropulse_lab/screens/filter_sandbox_screen.dart';
@@ -902,7 +906,7 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.byKey(const Key('competency_radar_chart')), findsOneWidget);
-      expect(find.text('4-Axis ENP Radar'), findsOneWidget);
+      expect(find.text('5-Axis ENP Radar'), findsOneWidget);
 
       // Verify TenTwentyGameScreen renders cortical lobe & hemisphere rule legend cleanly
       await tester.pumpWidget(
@@ -1255,7 +1259,11 @@ void main() {
       await tester.pumpAndSettle();
 
       final soundSwitch = find.byKey(const Key('settings_sound_switch'));
-      await tester.ensureVisible(soundSwitch);
+      await tester.scrollUntilVisible(
+        soundSwitch,
+        240,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pumpAndSettle();
       expect(find.text('Real Audio Effects (CC0)'), findsOneWidget);
 
@@ -2505,6 +2513,210 @@ void main() {
       expect(state.mistakeQuestionIds.contains('dyn_eeg_freq_999'), isFalse);
       await state.recordMissedQuestion('proc_eeg_freq_0');
       expect(state.mistakeQuestionIds.contains('proc_eeg_freq_0'), isTrue);
+    });
+
+    test(
+        'v4.0 7-Day Login Calendar, custom nickname PII sanitization, 10 patient cases & smart review prompt work end-to-end',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      // 10 hospital patient cases -> max 30 stars
+      expect(GameState.patientCaseIds.length, 10);
+      expect(state.maxTotalCaseStars, 30);
+
+      // Custom technician nickname strips raw email domains & trims to 24 chars
+      await state.setCustomNickname('tech.lead@hospital.org');
+      expect(state.customNickname, 'tech.lead');
+      expect(
+        FirebaseCloudService.displayNameForUser(
+          null,
+          customNickname: state.customNickname,
+        ),
+        'tech.lead',
+      );
+
+      // 7-Day Login Reward Calendar enforces once-per-day cap & escalates to Day 7 Mega Chest
+      final today = DateTime.now();
+      final d1 = DateTime(today.year, today.month, today.day - 6, 9, 0);
+      expect(await state.claimDailyLoginReward(now: d1), isTrue);
+      expect(await state.claimDailyLoginReward(now: d1), isFalse);
+      expect(state.claimedLoginDaysCount, 1);
+
+      for (int offset = 5; offset >= 0; offset--) {
+        expect(
+          await state.claimDailyLoginReward(
+            now: DateTime(today.year, today.month, today.day - offset, 9, 0),
+          ),
+          isTrue,
+        );
+      }
+      expect(state.claimedLoginDaysCount, 7);
+      expect(state.canClaimDailyLoginReward, isFalse);
+      expect(state.streakFreezes, greaterThanOrEqualTo(2));
+      expect(state.xpBoostShiftsLeft, greaterThanOrEqualTo(2));
+
+      // Smart review prompt triggers after >=2 shifts with >=80% accuracy, then dismisses permanently
+      expect(state.shouldPromptAppReview, isFalse);
+      await state.recordShiftResult(
+        module: GameModuleId.eegLab,
+        totalQuestions: 5,
+        correctAnswers: 5,
+        earnedXp: 100,
+        sessionBestStreak: 5,
+      );
+      await state.recordShiftResult(
+        module: GameModuleId.emgNcs,
+        totalQuestions: 5,
+        correctAnswers: 4,
+        earnedXp: 90,
+        sessionBestStreak: 4,
+      );
+      expect(state.shouldPromptAppReview, isTrue);
+      await state.markReviewPromptHandled();
+      expect(state.shouldPromptAppReview, isFalse);
+    });
+
+    testWidgets(
+        'v4.0 BoardExamScreen runs timed mock exam, flags questions, grades 4 domains & renders certificate',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+      await state.setCustomNickname('AlphaMaster');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: BoardExamScreen(gameState: state, initialQuestionCount: 4),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.text('ABRET / ENP Board Mock Exam'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('board_exam_start_btn')));
+      await tester.pump(const Duration(milliseconds: 120));
+
+      // Flag question 1 and pick option 0
+      await tester.tap(find.byKey(const Key('board_exam_flag_btn')));
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(find.text('FLAGGED'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('board_opt_0')));
+      await tester.pump(const Duration(milliseconds: 80));
+
+      // Submit exam and confirm
+      await tester.tap(find.byKey(const Key('board_exam_submit_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('board_exam_confirm_submit_btn')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('board_exam_certificate_card')),
+          findsOneWidget);
+      expect(find.text('4-Domain Clinical Breakdown'), findsOneWidget);
+      expect(state.shiftsCompleted, 1);
+    });
+
+    testWidgets(
+        'v4.0 ArtifactHunterScreen renders 4-ch monitor, cleans EEG signal live & DailyLoginSheet claims reward',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: ArtifactHunterScreen(gameState: state),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump(const Duration(milliseconds: 120));
+
+      expect(find.byKey(const Key('artifact_hunter_monitor')), findsOneWidget);
+      // Case 1 correct action is index 0
+      await tester.ensureVisible(find.byKey(const Key('art_action_0')));
+      await tester.tap(find.byKey(const Key('art_action_0')));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('SIGNAL CLEANED ✓ PHYSIOLOGICAL EEG RESTORED'),
+          findsOneWidget);
+
+      // Verify DailyLoginSheet claims Day 1 reward cleanly
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: Scaffold(body: DailyLoginSheet(gameState: state)),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.byKey(const Key('login_cal_claim_btn')));
+      await tester.tap(find.byKey(const Key('login_cal_claim_btn')));
+      await tester.pumpAndSettle();
+      expect(state.claimedLoginDaysCount, 1);
+      expect(state.canClaimDailyLoginReward, isFalse);
+    });
+
+    testWidgets(
+        'v4.0 AtlasScreen live search filters clinical references and 4 ENP pocket calculators render live formulas',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = GameState();
+      await state.init();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: Scaffold(body: AtlasScreen(gameState: state)),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('atlas_calculators_card')), findsOneWidget);
+      await tester.tap(find.text('ENP Bedside Pocket Calculators'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('N–I: 10% = 3.6 cm'), findsOneWidget);
+
+      // Switch calculator tab to PSG AHI
+      await tester.tap(find.byKey(const Key('calc_tab_ahi')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('AHI = 13.3 / hr'), findsOneWidget);
+
+      // Search Atlas for "BAEP" (matching item embeds a live animated NeuroWaveformMonitor)
+      await tester.enterText(find.byKey(const Key('atlas_search_field')), 'BAEP');
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.textContaining('BAEP'), findsWidgets);
     });
   });
 }

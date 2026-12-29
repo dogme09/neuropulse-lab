@@ -222,6 +222,96 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                   const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.bg.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.person_pin_outlined,
+                          color: AppColors.cyan,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l10n.tr('settings_nickname_label'),
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  color: AppColors.textMuted,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                gameState.hasCustomNickname
+                                    ? gameState.customNickname
+                                    : cloud.technicianDisplayName,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        TextButton(
+                          key: const Key('settings_nickname_btn'),
+                          onPressed: () async {
+                            final ctrl = TextEditingController(
+                              text: gameState.customNickname,
+                            );
+                            final saved = await showDialog<String>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                backgroundColor: AppColors.surface,
+                                title: Text(l10n.tr('settings_nickname_label')),
+                                content: TextField(
+                                  key: const Key('settings_nickname_input'),
+                                  controller: ctrl,
+                                  maxLength: 24,
+                                  autofocus: true,
+                                  decoration: InputDecoration(
+                                    hintText:
+                                        l10n.tr('settings_nickname_hint'),
+                                  ),
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.of(ctx).pop(null),
+                                    child: Text(l10n.tr('settings_cancel')),
+                                  ),
+                                  ElevatedButton(
+                                    key: const Key('settings_nickname_save'),
+                                    onPressed: () =>
+                                        Navigator.of(ctx).pop(ctrl.text),
+                                    child: Text(l10n.tr('settings_confirm')),
+                                  ),
+                                ],
+                              ),
+                            );
+                            ctrl.dispose();
+                            if (saved != null) {
+                              await gameState.setCustomNickname(saved);
+                            }
+                          },
+                          child: Text(l10n.tr('settings_nickname_edit')),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(

@@ -68,12 +68,13 @@ service cloud.firestore {
 
     function isValidMasteryMap(m) {
       return m is map
-        && m.keys().size() <= 4
-        && m.keys().hasOnly(['ten_twenty', 'eeg_lab', 'emg_ncs', 'psg_safety'])
+        && m.keys().size() <= 5
+        && m.keys().hasOnly(['ten_twenty', 'eeg_lab', 'emg_ncs', 'psg_safety', 'ep_ionm'])
         && isIntInRange(m.get('ten_twenty', 0), 0, 100)
         && isIntInRange(m.get('eeg_lab', 0), 0, 100)
         && isIntInRange(m.get('emg_ncs', 0), 0, 100)
-        && isIntInRange(m.get('psg_safety', 0), 0, 100);
+        && isIntInRange(m.get('psg_safety', 0), 0, 100)
+        && isIntInRange(m.get('ep_ionm', 0), 0, 100);
     }
 
     function isValidTechnicianSave(data, userId) {

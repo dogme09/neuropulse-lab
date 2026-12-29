@@ -1,7 +1,7 @@
 name: neuropulse_lab
 description: "NeuroPulse Lab — Educational Mobile Game for Electroneurophysiology Technicians, developed by Kuralgames."
 publish_to: 'none'
-version: 3.0.0+25
+version: 4.0.0+26
 
 environment:
   sdk: ^3.14.0

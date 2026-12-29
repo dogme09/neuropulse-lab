@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import '../models/clinical_models.dart';
@@ -42,6 +43,12 @@ class CareerScreen extends StatelessWidget {
         Icons.style_rounded, AppColors.cyan),
     _BadgeDef('badge_academy', 'badge_academy_t', 'badge_academy_d',
         Icons.school_rounded, AppColors.teal),
+    _BadgeDef('badge_board_certified', 'badge_board_certified_t',
+        'badge_board_certified_d', Icons.assignment_turned_in_rounded,
+        AppColors.gold),
+    _BadgeDef('badge_artifact_hunter', 'badge_artifact_hunter_t',
+        'badge_artifact_hunter_d', Icons.cleaning_services_rounded,
+        AppColors.phosphorGreen),
   ];
 
   @override
@@ -214,10 +221,12 @@ class CareerScreen extends StatelessWidget {
                 eegPct: gameState.masteryFor(GameModuleId.eegLab),
                 emgPct: gameState.masteryFor(GameModuleId.emgNcs),
                 psgPct: gameState.masteryFor(GameModuleId.psgSafety),
+                epIonmPct: gameState.masteryFor(GameModuleId.epIonm),
                 tenTwentyLabel: l10n.tr('mod_ten_twenty_short'),
                 eegLabel: l10n.tr('mod_eeg_short'),
                 emgLabel: l10n.tr('mod_emg_short'),
                 psgLabel: l10n.tr('mod_psg_short'),
+                epIonmLabel: l10n.tr('mod_ep_short'),
               ),
               const SizedBox(height: 12),
               _MasteryBar(
@@ -616,16 +625,18 @@ class _CloudAccountCard extends StatelessWidget {
   }
 }
 
-/// 4-Axis Clinical ENP Competency Radar Chart (10-20, EEG, EMG/NCS, PSG).
+/// 5-Axis Clinical ENP Competency Radar Chart (10-20, EEG, EMG/NCS, PSG, EP/IONM).
 class _CompetencyRadarChart extends StatelessWidget {
   final int tenTwentyPct;
   final int eegPct;
   final int emgPct;
   final int psgPct;
+  final int epIonmPct;
   final String tenTwentyLabel;
   final String eegLabel;
   final String emgLabel;
   final String psgLabel;
+  final String epIonmLabel;
 
   const _CompetencyRadarChart({
     super.key,
@@ -633,16 +644,18 @@ class _CompetencyRadarChart extends StatelessWidget {
     required this.eegPct,
     required this.emgPct,
     required this.psgPct,
+    required this.epIonmPct,
     required this.tenTwentyLabel,
     required this.eegLabel,
     required this.emgLabel,
     required this.psgLabel,
+    required this.epIonmLabel,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 196,
+      height: 214,
       width: double.infinity,
       decoration: BoxDecoration(
         color: const Color(0xFF060D18),
@@ -656,14 +669,22 @@ class _CompetencyRadarChart extends StatelessWidget {
             eegPct.clamp(0, 100) / 100.0,
             emgPct.clamp(0, 100) / 100.0,
             psgPct.clamp(0, 100) / 100.0,
+            epIonmPct.clamp(0, 100) / 100.0,
           ],
-          pcts: [tenTwentyPct, eegPct, emgPct, psgPct],
-          labels: [tenTwentyLabel, eegLabel, emgLabel, psgLabel],
+          pcts: [tenTwentyPct, eegPct, emgPct, psgPct, epIonmPct],
+          labels: [
+            tenTwentyLabel,
+            eegLabel,
+            emgLabel,
+            psgLabel,
+            epIonmLabel,
+          ],
           colors: const [
             AppColors.teal,
             AppColors.phosphorGreen,
             AppColors.cyan,
             AppColors.amber,
+            AppColors.gold,
           ],
           textDirection: Directionality.of(context),
         ),
@@ -689,53 +710,53 @@ class _CompetencyRadarPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = (size.height * 0.33).clamp(44.0, 68.0);
+    final center = Offset(size.width / 2, size.height / 2 + 4);
+    final radius = (size.height * 0.30).clamp(44.0, 66.0);
+    final n = values.length;
 
-    // 4 cardinal unit vectors: Top (10-20), Right (EEG), Bottom (EMG/NCS), Left (PSG)
-    const dirs = [
-      Offset(0, -1),
-      Offset(1, 0),
-      Offset(0, 1),
-      Offset(-1, 0),
-    ];
+    // 5 regular pentagon unit vectors starting straight up (-pi/2)
+    final dirs = List<Offset>.generate(n, (i) {
+      final angle = -pi / 2 + (2 * pi * i / n);
+      return Offset(cos(angle), sin(angle));
+    });
 
-    // Concentric diamond reference grids at 25%, 50%, 75%, 100%
+    // Concentric pentagon reference grids at 25%, 50%, 75%, 100%
     final gridPaint = Paint()
       ..color = AppColors.border.withValues(alpha: 0.72)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.9;
     for (final ring in const [0.25, 0.50, 0.75, 1.0]) {
       final r = radius * ring;
-      final path = Path()
-        ..moveTo(center.dx, center.dy - r)
-        ..lineTo(center.dx + r, center.dy)
-        ..lineTo(center.dx, center.dy + r)
-        ..lineTo(center.dx - r, center.dy)
-        ..close();
+      final path = Path();
+      for (int i = 0; i < n; i++) {
+        final pt = Offset(center.dx + dirs[i].dx * r, center.dy + dirs[i].dy * r);
+        if (i == 0) {
+          path.moveTo(pt.dx, pt.dy);
+        } else {
+          path.lineTo(pt.dx, pt.dy);
+        }
+      }
+      path.close();
       canvas.drawPath(path, gridPaint);
     }
 
-    // Crosshair axes
+    // Radial axes from center to each vertex
     final axisPaint = Paint()
       ..color = AppColors.border.withValues(alpha: 0.85)
       ..strokeWidth = 1.0;
-    canvas.drawLine(
-      Offset(center.dx, center.dy - radius),
-      Offset(center.dx, center.dy + radius),
-      axisPaint,
-    );
-    canvas.drawLine(
-      Offset(center.dx - radius, center.dy),
-      Offset(center.dx + radius, center.dy),
-      axisPaint,
-    );
+    for (int i = 0; i < n; i++) {
+      canvas.drawLine(
+        center,
+        Offset(center.dx + dirs[i].dx * radius, center.dy + dirs[i].dy * radius),
+        axisPaint,
+      );
+    }
 
-    // Subtle 50% / 100% scale ticks along upper-right diagonal
+    // Subtle 50% / 100% scale ticks along upper-right
     _drawText(
       canvas,
       '50%',
-      Offset(center.dx + radius * 0.30, center.dy - radius * 0.28),
+      Offset(center.dx + radius * 0.26, center.dy - radius * 0.24),
       AppColors.textMuted.withValues(alpha: 0.65),
       7.5,
       bold: false,
@@ -743,15 +764,15 @@ class _CompetencyRadarPainter extends CustomPainter {
     _drawText(
       canvas,
       '100%',
-      Offset(center.dx + radius * 0.60, center.dy - radius * 0.54),
+      Offset(center.dx + radius * 0.54, center.dy - radius * 0.48),
       AppColors.textMuted.withValues(alpha: 0.65),
       7.5,
       bold: false,
     );
 
-    // Build clinical competency polygon (small floor so 0% renders a clean center core)
+    // Build 5-axis clinical competency polygon
     final points = <Offset>[];
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < n; i++) {
       final norm = (0.08 + values[i] * 0.92).clamp(0.08, 1.0);
       points.add(Offset(
         center.dx + dirs[i].dx * radius * norm,
@@ -759,12 +780,15 @@ class _CompetencyRadarPainter extends CustomPainter {
       ));
     }
 
-    final polyPath = Path()
-      ..moveTo(points[0].dx, points[0].dy)
-      ..lineTo(points[1].dx, points[1].dy)
-      ..lineTo(points[2].dx, points[2].dy)
-      ..lineTo(points[3].dx, points[3].dy)
-      ..close();
+    final polyPath = Path();
+    for (int i = 0; i < n; i++) {
+      if (i == 0) {
+        polyPath.moveTo(points[i].dx, points[i].dy);
+      } else {
+        polyPath.lineTo(points[i].dx, points[i].dy);
+      }
+    }
+    polyPath.close();
 
     // Radial phosphor fill
     canvas.drawPath(
@@ -796,8 +820,8 @@ class _CompetencyRadarPainter extends CustomPainter {
         ..strokeWidth = 1.9,
     );
 
-    // Vertex dots + axis labels
-    for (int i = 0; i < 4; i++) {
+    // Vertex dots + axis labels around pentagon perimeter
+    for (int i = 0; i < n; i++) {
       canvas.drawCircle(
         points[i],
         5.5,
@@ -807,20 +831,20 @@ class _CompetencyRadarPainter extends CustomPainter {
       );
       canvas.drawCircle(points[i], 3.4, Paint()..color = colors[i]);
 
-      final labelOffset = switch (i) {
-        0 => Offset(center.dx, center.dy - radius - 16),
-        1 => Offset(center.dx + radius + 44, center.dy),
-        2 => Offset(center.dx, center.dy + radius + 16),
-        _ => Offset(center.dx - radius - 44, center.dy),
-      };
+      final labelDist = i == 0 ? radius + 18 : radius + 28;
+      final extraX = dirs[i].dx.abs() > 0.5 ? dirs[i].dx * 16 : 0.0;
+      final labelOffset = Offset(
+        center.dx + dirs[i].dx * labelDist + extraX,
+        center.dy + dirs[i].dy * labelDist,
+      );
       _drawText(
         canvas,
         '${labels[i]}\n${pcts[i]}%',
         labelOffset,
         colors[i],
-        9.4,
+        9.2,
         bold: true,
-        maxWidth: 78,
+        maxWidth: 82,
         localized: true,
       );
     }
@@ -858,8 +882,11 @@ class _CompetencyRadarPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _CompetencyRadarPainter oldDelegate) {
-    if (oldDelegate.textDirection != textDirection) return true;
-    for (int i = 0; i < 4; i++) {
+    if (oldDelegate.textDirection != textDirection ||
+        oldDelegate.values.length != values.length) {
+      return true;
+    }
+    for (int i = 0; i < values.length; i++) {
       if (oldDelegate.values[i] != values[i] ||
           oldDelegate.labels[i] != labels[i]) {
         return true;

@@ -271,6 +271,88 @@ class _ShiftSummaryScreenState extends State<ShiftSummaryScreen> {
                       (_doubleXpClaimed || _busy) ? null : _watchAdForDoubleXp,
                 ),
               ),
+            if (widget.gameState.shouldPromptAppReview) ...[
+              const SizedBox(height: 14),
+              Container(
+                key: const Key('smart_review_prompt_card'),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: AppColors.gold.withValues(alpha: 0.65),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.star_rounded,
+                            color: AppColors.gold, size: 22),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            l10n.tr('review_prompt_title'),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13.5,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      l10n.tr('review_prompt_desc'),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () async {
+                              await widget.gameState.markReviewPromptHandled();
+                              if (mounted) setState(() {});
+                            },
+                            child: Text(l10n.tr('review_prompt_later')),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            key: const Key('smart_review_rate_btn'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.gold,
+                              foregroundColor: AppColors.bg,
+                            ),
+                            onPressed: () async {
+                              await widget.gameState.markReviewPromptHandled();
+                              if (!context.mounted) return;
+                              setState(() {});
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(l10n.tr('review_prompt_thanks')),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.thumb_up_alt_rounded,
+                                size: 16),
+                            label: Text(l10n.tr('review_prompt_cta')),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
             if (widget.reviewItems.isNotEmpty) ...[
               const SizedBox(height: 18),
               Text(

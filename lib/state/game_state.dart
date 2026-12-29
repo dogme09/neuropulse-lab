@@ -170,6 +170,13 @@ class GameState extends ChangeNotifier {
   static const _kDailyGoal = 'np_daily_goal';
   static const _kHighContrastGrid = 'np_high_contrast_grid';
   static const _kCompletedLessons = 'np_completed_lessons';
+  static const _kNickname = 'np_nickname';
+  static const _kLoginDay = 'np_login_day';
+  static const _kLoginDate = 'np_login_date';
+  static const _kBestBoardPct = 'np_best_board_pct';
+  static const _kBoardPassed = 'np_board_passed';
+  static const _kArtifactsCleaned = 'np_artifacts_cleaned';
+  static const _kReviewPrompted = 'np_review_prompted';
 
   static const int maxStreakFreezes = 3;
   static const int costStreakFreeze = 50;
@@ -181,12 +188,34 @@ class GameState extends ChangeNotifier {
   static const int maxDailyAdSpins = 3;
   static const int adMilestoneTarget = 3;
 
+  static const List<
+      ({
+        int coins,
+        int xp,
+        int fiftyFifty,
+        int streakFreeze,
+        int xpBoost,
+      })> dailyLoginRewards = [
+    (coins: 30, xp: 40, fiftyFifty: 0, streakFreeze: 0, xpBoost: 0),
+    (coins: 40, xp: 60, fiftyFifty: 0, streakFreeze: 0, xpBoost: 0),
+    (coins: 40, xp: 60, fiftyFifty: 1, streakFreeze: 0, xpBoost: 0),
+    (coins: 50, xp: 100, fiftyFifty: 0, streakFreeze: 0, xpBoost: 0),
+    (coins: 50, xp: 80, fiftyFifty: 0, streakFreeze: 1, xpBoost: 0),
+    (coins: 60, xp: 100, fiftyFifty: 0, streakFreeze: 0, xpBoost: 1),
+    (coins: 150, xp: 200, fiftyFifty: 2, streakFreeze: 1, xpBoost: 1),
+  ];
+
   static const List<String> patientCaseIds = [
     'pcase_1',
     'pcase_2',
     'pcase_3',
     'pcase_4',
     'pcase_5',
+    'pcase_6',
+    'pcase_7',
+    'pcase_8',
+    'pcase_9',
+    'pcase_10',
   ];
 
   static const Duration supplyDropCooldown = Duration(hours: 4);
@@ -194,6 +223,7 @@ class GameState extends ChangeNotifier {
   SharedPreferences? _prefs;
 
   String _languageCode = 'en'; // English-first base architecture
+  String _customNickname = '';
   int _totalXp = 0;
   int _hearts = maxHearts;
   int _casesSolved = 0;
@@ -235,6 +265,12 @@ class GameState extends ChangeNotifier {
   bool _hasRemoveAds = false;
   bool _isProSubscriber = false;
   String? _proPlanId;
+  int _loginCalendarDay = 0;
+  String? _lastLoginRewardDate;
+  int _bestBoardExamPct = 0;
+  int _boardExamsPassed = 0;
+  int _artifactsCleaned = 0;
+  bool _reviewPromptHandled = false;
   final Set<String> _processedTxIds = {};
 
   final Map<String, int> _moduleMastery = {
@@ -267,6 +303,26 @@ class GameState extends ChangeNotifier {
     }
     return TrainingCurriculum.lessons.first;
   }
+
+  String get customNickname => _customNickname;
+  bool get hasCustomNickname => _customNickname.isNotEmpty;
+  int get bestBoardExamPct => _bestBoardExamPct;
+  int get boardExamsPassed => _boardExamsPassed;
+  int get artifactsCleaned => _artifactsCleaned;
+  bool get reviewPromptHandled => _reviewPromptHandled;
+  bool get shouldPromptAppReview =>
+      !_reviewPromptHandled && _shiftsCompleted >= 2 && overallAccuracy >= 80.0;
+
+  bool get canClaimDailyLoginReward =>
+      !_isSameOrAfter(_lastLoginRewardDate, _todayIso());
+  int get claimedLoginDaysCount =>
+      (_loginCalendarDay >= 7 && canClaimDailyLoginReward)
+          ? 0
+          : _loginCalendarDay.clamp(0, 7);
+  int get nextLoginRewardDayIndex =>
+      (_loginCalendarDay >= 7 && canClaimDailyLoginReward)
+          ? 0
+          : _loginCalendarDay.clamp(0, 6);
 
   /// Optional callback fired after meaningful progress changes (e.g. for Firebase cloud sync).
   VoidCallback? onProgressChanged;
@@ -588,6 +644,13 @@ class GameState extends ChangeNotifier {
     _completedLessons
       ..clear()
       ..addAll(_prefs?.getStringList(_kCompletedLessons) ?? const []);
+    _customNickname = (_prefs?.getString(_kNickname) ?? '').trim();
+    _loginCalendarDay = (_prefs?.getInt(_kLoginDay) ?? 0).clamp(0, 7);
+    _lastLoginRewardDate = _prefs?.getString(_kLoginDate);
+    _bestBoardExamPct = (_prefs?.getInt(_kBestBoardPct) ?? 0).clamp(0, 100);
+    _boardExamsPassed = (_prefs?.getInt(_kBoardPassed) ?? 0).clamp(0, 10000);
+    _artifactsCleaned = (_prefs?.getInt(_kArtifactsCleaned) ?? 0).clamp(0, 100000);
+    _reviewPromptHandled = _prefs?.getBool(_kReviewPrompted) ?? false;
     AdService.instance.setEntitlements(
       isAdFree: isAdFree,
       isProVip: _isProSubscriber,
@@ -1645,6 +1708,218 @@ class GameState extends ChangeNotifier {
     );
   }
 
+  /// Sets a sanitized, strictly PII-free technician callsign (max 24 chars,
+  /// raw email domains stripped) synced to Cloud Firestore & Global Leaderboard.
+  Future<void> setCustomNickname(String raw) async {
+    var clean = raw.trim();
+    if (clean.contains('@')) {
+      clean = clean.split('@').first.trim();
+    }
+    clean = clean.replaceAll(RegExp(r'\s+'), ' ');
+    final runes = clean.runes;
+    if (runes.length > 24) {
+      clean = String.fromCharCodes(runes.take(24)).trim();
+    }
+    if (_customNickname == clean) return;
+    _customNickname = clean;
+    if (clean.isEmpty) {
+      await _prefs?.remove(_kNickname);
+    } else {
+      await _prefs?.setString(_kNickname, clean);
+    }
+    notifyListeners();
+    onProgressChanged?.call();
+  }
+
+  /// Claims today's escalating 7-Day Clinical Login Calendar reward (idempotent
+  /// once per calendar day; optionally doubled via opt-in Rewarded Ad).
+  Future<bool> claimDailyLoginReward({
+    bool doubled = false,
+    DateTime? now,
+  }) async {
+    final ts = now ?? DateTime.now();
+    final today = _todayIso(ts);
+    if (_isSameOrAfter(_lastLoginRewardDate, today)) {
+      return false;
+    }
+    final dayIdx = _loginCalendarDay >= 7 ? 0 : _loginCalendarDay.clamp(0, 6);
+    final reward = dailyLoginRewards[dayIdx];
+    final mult = doubled ? 2 : 1;
+    final xpGain = reward.xp * mult;
+    final coinGain = reward.coins * mult;
+
+    _lastLoginRewardDate = today;
+    _loginCalendarDay = dayIdx + 1;
+    _totalXp += xpGain;
+    _clinicalCoins += coinGain;
+    if (reward.fiftyFifty > 0) {
+      _fiftyFiftyCount = min(99, _fiftyFiftyCount + reward.fiftyFifty);
+    }
+    if (reward.streakFreeze > 0) {
+      _streakFreezes =
+          min(maxStreakFreezes, _streakFreezes + reward.streakFreeze);
+    }
+    if (reward.xpBoost > 0) {
+      _xpBoostShiftsLeft = min(5, _xpBoostShiftsLeft + reward.xpBoost);
+    }
+
+    await _prefs?.setString(_kLoginDate, today);
+    await _prefs?.setInt(_kLoginDay, _loginCalendarDay);
+    await _prefs?.setInt(_kXp, _totalXp);
+    await _prefs?.setInt(_kCoins, _clinicalCoins);
+    await _prefs?.setInt(_kFiftyFifty, _fiftyFiftyCount);
+    await _prefs?.setInt(_kStreakFreezes, _streakFreezes);
+    await _prefs?.setInt(_kXpBoostShifts, _xpBoostShiftsLeft);
+    await _recordDailyActivity(delta: 1, now: ts);
+
+    notifyListeners();
+    onProgressChanged?.call();
+    onActivityEvent?.call(
+      'login_calendar',
+      'daily_rewards',
+      detail: 'day_${dayIdx + 1}${doubled ? '_2x' : ''}',
+      score: dayIdx + 1,
+      total: 7,
+      xpEarned: xpGain,
+    );
+    return true;
+  }
+
+  /// Records a completed timed ABRET/ENF Board Mock Exam (30 or 50 questions),
+  /// updates per-domain mastery, awards XP/Coins, and unlocks `badge_board_certified`
+  /// on passing (>= 70%).
+  Future<({int accuracyPct, bool passed, int xpAwarded, int coinsAwarded})>
+      recordBoardExamResult({
+    required int totalQuestions,
+    required int correctAnswers,
+    required Map<GameModuleId, ({int correct, int total})> domainScores,
+    DateTime? nowOverride,
+  }) async {
+    final now = nowOverride ?? DateTime.now();
+    final safeTotal = max(1, totalQuestions);
+    final safeCorrect = correctAnswers.clamp(0, safeTotal);
+    final pct = ((safeCorrect / safeTotal) * 100).round().clamp(0, 100);
+    final passed = pct >= 70;
+
+    var xpAwarded = max(50, safeCorrect * 15 + (passed ? 150 : 0));
+    if (_isProSubscriber) {
+      xpAwarded = (xpAwarded * 1.5).round();
+    }
+    final coinsAwarded = safeCorrect * 4 + (passed ? 60 : 15);
+
+    _totalXp += xpAwarded;
+    _clinicalCoins += coinsAwarded;
+    _casesSolved += safeTotal;
+    _casesCorrect += safeCorrect;
+    _shiftsCompleted += 1;
+    _bestBoardExamPct = max(_bestBoardExamPct, pct);
+    if (passed) {
+      _boardExamsPassed += 1;
+      _unlockedBadges.add('badge_board_certified');
+    }
+    _unlockedBadges.add('badge_first_shift');
+
+    for (final entry in domainScores.entries) {
+      if (entry.value.total <= 0) continue;
+      final domainPct =
+          ((entry.value.correct / entry.value.total) * 100).round().clamp(0, 100);
+      final key = entry.key.storageKey;
+      final prev = _moduleMastery[key] ?? 0;
+      if (domainPct > prev) {
+        _moduleMastery[key] = domainPct;
+        await _prefs?.setInt('$_kMasteryPrefix$key', domainPct);
+      }
+    }
+
+    _rolloverQuestsIfNeeded(now);
+    _questShiftDone = true;
+    if (pct >= 80) {
+      _questHighAccDone = true;
+    }
+
+    await _prefs?.setInt(_kXp, _totalXp);
+    await _prefs?.setInt(_kCoins, _clinicalCoins);
+    await _prefs?.setInt(_kSolved, _casesSolved);
+    await _prefs?.setInt(_kCorrect, _casesCorrect);
+    await _prefs?.setInt(_kShifts, _shiftsCompleted);
+    await _prefs?.setInt(_kBestBoardPct, _bestBoardExamPct);
+    await _prefs?.setInt(_kBoardPassed, _boardExamsPassed);
+    await _prefs?.setStringList(_kBadges, _unlockedBadges.toList());
+    await _persistQuests();
+    await _recordDailyActivity(delta: max(3, safeCorrect ~/ 3), now: now);
+
+    notifyListeners();
+    onProgressChanged?.call();
+    onActivityEvent?.call(
+      'board_exam_complete',
+      'board_exam',
+      detail: passed ? 'PASS:$pct%' : 'REVIEW:$pct%',
+      score: safeCorrect,
+      total: safeTotal,
+      xpEarned: xpAwarded,
+    );
+    return (
+      accuracyPct: pct,
+      passed: passed,
+      xpAwarded: xpAwarded,
+      coinsAwarded: coinsAwarded,
+    );
+  }
+
+  /// Records a completed EEG Artifact Hunter Lab troubleshooting session and
+  /// unlocks `badge_artifact_hunter` once >= 5 signals are cleaned.
+  Future<({int xpAwarded, int coinsAwarded})> recordArtifactLabResult({
+    required int cleanedCount,
+    required int totalCases,
+    DateTime? nowOverride,
+  }) async {
+    final now = nowOverride ?? DateTime.now();
+    final safeTotal = max(1, totalCases);
+    final safeCleaned = cleanedCount.clamp(0, safeTotal);
+
+    var xpAwarded = max(30, safeCleaned * 25);
+    if (_isProSubscriber) {
+      xpAwarded = (xpAwarded * 1.5).round();
+    }
+    final coinsAwarded = safeCleaned * 10 + (safeCleaned == safeTotal ? 25 : 0);
+
+    _totalXp += xpAwarded;
+    _clinicalCoins += coinsAwarded;
+    _artifactsCleaned += safeCleaned;
+    if (safeCleaned >= 5 || _artifactsCleaned >= 6) {
+      _unlockedBadges.add('badge_artifact_hunter');
+    }
+
+    _rolloverQuestsIfNeeded(now);
+    _questLabDone = true;
+
+    await _prefs?.setInt(_kXp, _totalXp);
+    await _prefs?.setInt(_kCoins, _clinicalCoins);
+    await _prefs?.setInt(_kArtifactsCleaned, _artifactsCleaned);
+    await _prefs?.setStringList(_kBadges, _unlockedBadges.toList());
+    await _persistQuests();
+    await _recordDailyActivity(delta: max(2, safeCleaned), now: now);
+
+    notifyListeners();
+    onProgressChanged?.call();
+    onActivityEvent?.call(
+      'artifact_lab_complete',
+      'artifact_hunter',
+      detail: 'cleaned:$safeCleaned/$safeTotal',
+      score: safeCleaned,
+      total: safeTotal,
+      xpEarned: xpAwarded,
+    );
+    return (xpAwarded: xpAwarded, coinsAwarded: coinsAwarded);
+  }
+
+  Future<void> markReviewPromptHandled() async {
+    if (_reviewPromptHandled) return;
+    _reviewPromptHandled = true;
+    await _prefs?.setBool(_kReviewPrompted, true);
+    notifyListeners();
+  }
+
   Future<void> resetAllProgress() async {
     _totalXp = 0;
     _hearts = maxHearts;
@@ -1674,6 +1949,11 @@ class GameState extends ChangeNotifier {
     _adChestDate = null;
     _adChestSteps = 0;
     _adChestMegaClaimed = false;
+    _loginCalendarDay = 0;
+    _lastLoginRewardDate = null;
+    _bestBoardExamPct = 0;
+    _boardExamsPassed = 0;
+    _artifactsCleaned = 0;
     _srsCards.clear();
     _activityLog.clear();
     _unlockedBadges.clear();
@@ -1720,6 +2000,11 @@ class GameState extends ChangeNotifier {
     await _prefs?.remove(_kAdChestSteps);
     await _prefs?.remove(_kAdChestMegaClaimed);
     await _prefs?.remove(_kCompletedLessons);
+    await _prefs?.remove(_kLoginDay);
+    await _prefs?.remove(_kLoginDate);
+    await _prefs?.remove(_kBestBoardPct);
+    await _prefs?.remove(_kBoardPassed);
+    await _prefs?.remove(_kArtifactsCleaned);
     notifyListeners();
   }
 }
