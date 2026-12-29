@@ -669,6 +669,128 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
               ),
+              // Adaptive Cortex Studio — 3-Theme Clinical Switcher
+              Padding(
+                key: const Key('settings_theme_selector'),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            l10n.tr('settings_theme_title'),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: AppColors.gold.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: AppColors.gold.withValues(alpha: 0.5),
+                            ),
+                          ),
+                          child: Text(
+                            l10n.tr('settings_theme_award'),
+                            style: const TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.gold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: NeuroThemeMode.values.map((mode) {
+                        final swatch = NeuroPalette.forMode(mode);
+                        final selected = gameState.themeMode == mode;
+                        final labelKey = switch (mode) {
+                          NeuroThemeMode.icuDark => 'theme_icu_dark',
+                          NeuroThemeMode.daylightClinic => 'theme_daylight',
+                          NeuroThemeMode.nightWatchAmber => 'theme_night_amber',
+                        };
+                        return Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              right: mode == NeuroThemeMode.values.last ? 0 : 6,
+                            ),
+                            child: InkWell(
+                              key: Key('theme_chip_${mode.storageKey}'),
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: () => gameState.setThemeMode(mode),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 9,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: swatch.bg,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: selected
+                                        ? swatch.primary
+                                        : swatch.border,
+                                    width: selected ? 2.0 : 1.0,
+                                  ),
+                                ),
+                                child: Column(
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Container(
+                                          width: 10,
+                                          height: 10,
+                                          decoration: BoxDecoration(
+                                            color: swatch.primary,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Container(
+                                          width: 10,
+                                          height: 10,
+                                          decoration: BoxDecoration(
+                                            color: swatch.accent,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      l10n.tr(labelKey),
+                                      textAlign: TextAlign.center,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: swatch.textPrimary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
               // Daily Clinical Goal Selector + Live Progress Bar
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),

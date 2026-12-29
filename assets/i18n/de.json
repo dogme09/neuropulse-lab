@@ -160,7 +160,7 @@
   "settings_confirm": "Zurücksetzen",
   "settings_about_title": "Über NeuroPulse Lab",
   "settings_about_body": "Entwickelt von Kuralgames für Studierende und Fachkräfte der Elektroneurophysiologie (MT-F). Reine Bildungssimulation — nicht zur Patientendiagnostik bestimmt.",
-  "settings_version": "Version 4.1.0 • Google Play bereit",
+  "settings_version": "Version 4.2.0 • Adaptive Cortex Studio",
   "el_fp1_clue": "Linke frontopolare Elektrode — Hauptableitung für Blinzelartefakte",
   "el_fp1_pearl": "Fp1 liegt links 10% oberhalb des Nasions. Durch die Aufwärtsrotation des Hornhaut-Netzhaut-Dipols entstehen hier große langsame Blinzel-Ausschläge.",
   "el_fp2_clue": "Rechte frontopolare Elektrode — 10% oberhalb des Nasions rechts",
@@ -2062,5 +2062,14 @@
   "qeeg_ch6_o1": "50-Hz-Netzbrummen (Elektrodenimpedanz & Erdung prüfen)",
   "qeeg_ch6_o2": "Tiefschlaf N3",
   "qeeg_ch6_o3": "Blinzelartefakt",
-  "qeeg_ch6_pearl": "Das FFT-Spektrum entlarvt schmalbandiges 50/60-Hz-Netzbrummen sofort — Impedanz (<5 kΩ) und Erdung zuerst korrigieren!"
+  "qeeg_ch6_pearl": "Das FFT-Spektrum entlarvt schmalbandiges 50/60-Hz-Netzbrummen sofort — Impedanz (<5 kΩ) und Erdung zuerst korrigieren!",
+  "settings_theme_title": "Klinisches Farbthema",
+  "settings_theme_award": "🏆 1. Platz Design",
+  "theme_icu_dark": "ICU Dunkel",
+  "theme_daylight": "Tagesklinik",
+  "theme_night_amber": "Nacht-Bernstein",
+  "workbench_title": "Klinische Werkbank",
+  "workbench_seg_all": "Alle Tools",
+  "workbench_seg_labs": "Signallabore",
+  "workbench_seg_review": "Fälle & Review"
 }

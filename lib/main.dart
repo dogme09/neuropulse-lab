@@ -84,7 +84,7 @@ class NeuroPulseApp extends StatelessWidget {
         return MaterialApp(
           title: 'NeuroPulse Lab — Kuralgames',
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.buildDarkTheme(),
+          theme: AppTheme.buildTheme(gameState.themeMode),
           locale: Locale(gameState.languageCode),
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: const [

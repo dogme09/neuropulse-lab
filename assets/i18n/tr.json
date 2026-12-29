@@ -160,7 +160,7 @@
   "settings_confirm": "Sıfırla",
   "settings_about_title": "NeuroPulse Lab Hakkında",
   "settings_about_body": "Kuralgames tarafından elektronörofizyoloji öğrencileri ve klinik teknikerleri için geliştirildi. Yalnızca eğitim simülasyonudur; doğrudan hasta tanısı amacıyla kullanılamaz.",
-  "settings_version": "Sürüm 4.1.0 • Google Play Hazır",
+  "settings_version": "Sürüm 4.2.0 • Adaptive Cortex Studio",
   "el_fp1_clue": "Sol frontopolar elektrot — göz kırpma artefaktının en belirgin olduğu bölge",
   "el_fp1_pearl": "Fp1, sol tarafta Nasion'un %10 yukarısındadır. Göz kırpmada pozitif kornea yukarı döndüğünden burada büyük yavaş sapma görülür.",
   "el_fp2_clue": "Sağ frontopolar elektrot — sağda Nasion'un %10 yukarısında",
@@ -2062,5 +2062,14 @@
   "qeeg_ch6_o1": "50 Hz AC şebeke paraziti (elektrot empedansını ve topraklamayı kontrol et)",
   "qeeg_ch6_o2": "Derin N3 yavaş dalga uykusu",
   "qeeg_ch6_o3": "Göz kırpma artefaktı",
-  "qeeg_ch6_pearl": "FFT güç spektrumu dar bantlı 50/60 Hz şebeke parazitini anında ortaya çıkarır; Notch açmadan önce empedansı (<5 kΩ) ve topraklamayı düzelt!"
+  "qeeg_ch6_pearl": "FFT güç spektrumu dar bantlı 50/60 Hz şebeke parazitini anında ortaya çıkarır; Notch açmadan önce empedansı (<5 kΩ) ve topraklamayı düzelt!",
+  "settings_theme_title": "Klinik Görsel Tema",
+  "settings_theme_award": "🏆 1. Seçilen Tasarım",
+  "theme_icu_dark": "ICU Koyu",
+  "theme_daylight": "Gündüz Klinik",
+  "theme_night_amber": "Gece Kehribar",
+  "workbench_title": "Klinik Çalışma Tezgâhı",
+  "workbench_seg_all": "Tümü",
+  "workbench_seg_labs": "Sinyal Labları",
+  "workbench_seg_review": "Vaka & Tekrar"
 }

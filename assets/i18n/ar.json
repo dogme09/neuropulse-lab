@@ -160,7 +160,7 @@
   "settings_confirm": "إعادة ضبط",
   "settings_about_title": "حول NeuroPulse Lab",
   "settings_about_body": "تطوير Kuralgames لطلاب وفنيي الفسيولوجيا العصبية الكهربائية. محاكاة تعليمية فقط ولا تُستخدم للتشخيص المباشر للمرضى.",
-  "settings_version": "الإصدار 4.1.0 • جاهز لمتجر Google Play",
+  "settings_version": "الإصدار 4.2.0 • Adaptive Cortex Studio",
   "el_fp1_clue": "Left frontopolar electrode — primary site for eye blink artifact detection",
   "el_fp1_pearl": "Fp1 sits 10% above the Nasion on the left side. Cornea-retinal dipole upward rotation during blinks produces large slow deflections here.",
   "el_fp2_clue": "Right frontopolar electrode — sits 10% above the Nasion on the right",
@@ -2062,5 +2062,14 @@
   "qeeg_ch6_o1": "تشويش تيار كهربائي 50 هرتز (تحقق من مقاومة الأقطاب والتأريض)",
   "qeeg_ch6_o2": "نوم عميق N3",
   "qeeg_ch6_o3": "تشويش رمش العين",
-  "qeeg_ch6_pearl": "يكشف طيف FFT فوراً ضوضاء التيار 50/60 هرتز — أصلح المقاومة (<5 kΩ) والتأريض قبل تشغيل مرشح Notch!"
+  "qeeg_ch6_pearl": "يكشف طيف FFT فوراً ضوضاء التيار 50/60 هرتز — أصلح المقاومة (<5 kΩ) والتأريض قبل تشغيل مرشح Notch!",
+  "settings_theme_title": "المظهر السريري البصري",
+  "settings_theme_award": "🏆 تصميم المركز الأول",
+  "theme_icu_dark": "داكن ICU",
+  "theme_daylight": "نهاري عيادي",
+  "theme_night_amber": "كهرماني ليلي",
+  "workbench_title": "منصة العمل السريرية",
+  "workbench_seg_all": "الكل",
+  "workbench_seg_labs": "مختبرات الإشارة",
+  "workbench_seg_review": "الحالات والمراجعة"
 }

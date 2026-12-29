@@ -63,7 +63,7 @@ class FirebaseCloudService extends ChangeNotifier {
   FirebaseCloudService._();
   static final FirebaseCloudService instance = FirebaseCloudService._();
 
-  static const String appVersion = '4.1.0';
+  static const String appVersion = '4.2.0';
 
   bool _initialized = false;
   bool _busy = false;

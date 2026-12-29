@@ -160,7 +160,7 @@
   "settings_confirm": "Reset",
   "settings_about_title": "About NeuroPulse Lab",
   "settings_about_body": "Developed by Kuralgames for electroneurophysiology students and clinical technicians. Educational simulation only — not intended for direct patient diagnosis.",
-  "settings_version": "Version 4.1.0 • Google Play Ready",
+  "settings_version": "Version 4.2.0 • Adaptive Cortex Studio",
   "el_fp1_clue": "Left frontopolar electrode — primary site for eye blink artifact detection",
   "el_fp1_pearl": "Fp1 sits 10% above the Nasion on the left side. Cornea-retinal dipole upward rotation during blinks produces large slow deflections here.",
   "el_fp2_clue": "Right frontopolar electrode — sits 10% above the Nasion on the right",
@@ -2062,5 +2062,14 @@
   "qeeg_ch6_o1": "50 Hz AC mains powerline interference (check electrode impedance & grounding)",
   "qeeg_ch6_o2": "Deep N3 slow-wave sleep",
   "qeeg_ch6_o3": "Ocular blink artifact",
-  "qeeg_ch6_pearl": "FFT power spectra immediately expose narrowband 50/60 Hz AC line noise — fix electrode impedance (<5 kΩ) & ground routing before turning on Notch!"
+  "qeeg_ch6_pearl": "FFT power spectra immediately expose narrowband 50/60 Hz AC line noise — fix electrode impedance (<5 kΩ) & ground routing before turning on Notch!",
+  "settings_theme_title": "Clinical Visual Theme",
+  "settings_theme_award": "🏆 1st Place Design",
+  "theme_icu_dark": "ICU Dark",
+  "theme_daylight": "Daylight",
+  "theme_night_amber": "Night Amber",
+  "workbench_title": "Clinical Workbench",
+  "workbench_seg_all": "All Tools",
+  "workbench_seg_labs": "Signal Labs",
+  "workbench_seg_review": "Cases & Review"
 }

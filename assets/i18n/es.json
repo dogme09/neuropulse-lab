@@ -160,7 +160,7 @@
   "settings_confirm": "Restablecer",
   "settings_about_title": "Acerca de NeuroPulse Lab",
   "settings_about_body": "Desarrollado por Kuralgames para estudiantes y técnicos de electroneurofisiología. Simulación educativa — no destinada al diagnóstico directo de pacientes.",
-  "settings_version": "Versión 4.1.0 • Listo para Google Play",
+  "settings_version": "Versión 4.2.0 • Adaptive Cortex Studio",
   "el_fp1_clue": "Left frontopolar electrode — primary site for eye blink artifact detection",
   "el_fp1_pearl": "Fp1 sits 10% above the Nasion on the left side. Cornea-retinal dipole upward rotation during blinks produces large slow deflections here.",
   "el_fp2_clue": "Right frontopolar electrode — sits 10% above the Nasion on the right",
@@ -2062,5 +2062,14 @@
   "qeeg_ch6_o1": "Interferencia de red AC de 50 Hz (revisar impedancia y tierra)",
   "qeeg_ch6_o2": "Sueño profundo N3",
   "qeeg_ch6_o3": "Artefacto de parpadeo ocular",
-  "qeeg_ch6_pearl": "El espectro FFT revela al instante el ruido estrecho de 50/60 Hz — corrige impedancia (<5 kΩ) y tierra antes del Notch."
+  "qeeg_ch6_pearl": "El espectro FFT revela al instante el ruido estrecho de 50/60 Hz — corrige impedancia (<5 kΩ) y tierra antes del Notch.",
+  "settings_theme_title": "Tema Visual Clínico",
+  "settings_theme_award": "🏆 Diseño 1.er Lugar",
+  "theme_icu_dark": "UCI Oscuro",
+  "theme_daylight": "Clínica Día",
+  "theme_night_amber": "Ámbar Nocturno",
+  "workbench_title": "Mesa de Trabajo Clínica",
+  "workbench_seg_all": "Todos",
+  "workbench_seg_labs": "Laboratorios",
+  "workbench_seg_review": "Casos y Repaso"
 }

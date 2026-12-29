@@ -7,6 +7,7 @@ import '../models/clinical_models.dart';
 import '../models/training_curriculum.dart';
 import '../services/ad_service.dart';
 import '../services/sound_service.dart';
+import '../theme/app_theme.dart';
 import '../widgets/neuro_waveform_canvas.dart';
 
 /// Anki / FSRS-inspired recall rating scale for clinical active-recall flashcards.
@@ -177,6 +178,7 @@ class GameState extends ChangeNotifier {
   static const _kBoardPassed = 'np_board_passed';
   static const _kArtifactsCleaned = 'np_artifacts_cleaned';
   static const _kReviewPrompted = 'np_review_prompted';
+  static const _kThemeMode = 'np_theme_mode';
 
   static const int maxStreakFreezes = 3;
   static const int costStreakFreeze = 50;
@@ -271,6 +273,7 @@ class GameState extends ChangeNotifier {
   int _boardExamsPassed = 0;
   int _artifactsCleaned = 0;
   bool _reviewPromptHandled = false;
+  NeuroThemeMode _themeMode = NeuroThemeMode.icuDark;
   final Set<String> _processedTxIds = {};
 
   final Map<String, int> _moduleMastery = {
@@ -310,6 +313,7 @@ class GameState extends ChangeNotifier {
   int get boardExamsPassed => _boardExamsPassed;
   int get artifactsCleaned => _artifactsCleaned;
   bool get reviewPromptHandled => _reviewPromptHandled;
+  NeuroThemeMode get themeMode => _themeMode;
   bool get shouldPromptAppReview =>
       !_reviewPromptHandled && _shiftsCompleted >= 2 && overallAccuracy >= 80.0;
 
@@ -651,6 +655,7 @@ class GameState extends ChangeNotifier {
     _boardExamsPassed = (_prefs?.getInt(_kBoardPassed) ?? 0).clamp(0, 10000);
     _artifactsCleaned = (_prefs?.getInt(_kArtifactsCleaned) ?? 0).clamp(0, 100000);
     _reviewPromptHandled = _prefs?.getBool(_kReviewPrompted) ?? false;
+    _themeMode = NeuroThemeMode.fromKey(_prefs?.getString(_kThemeMode));
     AdService.instance.setEntitlements(
       isAdFree: isAdFree,
       isProVip: _isProSubscriber,
@@ -1963,6 +1968,19 @@ class GameState extends ChangeNotifier {
     _reviewPromptHandled = true;
     await _prefs?.setBool(_kReviewPrompted, true);
     notifyListeners();
+  }
+
+  Future<void> setThemeMode(NeuroThemeMode mode) async {
+    if (_themeMode == mode) return;
+    _themeMode = mode;
+    await _prefs?.setString(_kThemeMode, mode.storageKey);
+    notifyListeners();
+  }
+
+  Future<void> cycleThemeMode() async {
+    final modes = NeuroThemeMode.values;
+    final next = modes[(_themeMode.index + 1) % modes.length];
+    await setThemeMode(next);
   }
 
   Future<void> resetAllProgress() async {

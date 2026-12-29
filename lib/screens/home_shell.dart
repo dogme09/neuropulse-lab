@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import '../models/clinical_models.dart';
@@ -151,6 +152,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _tabIndex = 0;
+  int _workbenchSegment = 0;
   bool _legalPrompted = false;
 
   @override
@@ -364,6 +366,34 @@ class _HomeShellState extends State<HomeShell> {
                 ),
               ),
               const SizedBox(width: 6),
+              // 1-Tap Adaptive Cortex Studio Theme Cycle Button (ICU Dark / Daylight / Night-Watch)
+              Builder(
+                builder: (context) {
+                  final palette = NeuroPalette.of(context);
+                  final themeIcon = switch (widget.gameState.themeMode) {
+                    NeuroThemeMode.icuDark => Icons.dark_mode_rounded,
+                    NeuroThemeMode.daylightClinic => Icons.light_mode_rounded,
+                    NeuroThemeMode.nightWatchAmber => Icons.bedtime_rounded,
+                  };
+                  return InkWell(
+                    key: const Key('home_theme_toggle_btn'),
+                    onTap: () => widget.gameState.cycleThemeMode(),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: palette.primary.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: palette.primary.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Icon(themeIcon, size: 16, color: palette.primary),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(width: 6),
               // Quick EN / TR / DE / ES / FR / AR language toggle button
               Padding(
                 padding: const EdgeInsetsDirectional.only(end: 10),
@@ -406,6 +436,11 @@ class _HomeShellState extends State<HomeShell> {
             mainAxisSize: MainAxisSize.min,
             children: [
               const AdBannerSlot(),
+              Divider(
+                height: 1,
+                thickness: 1,
+                color: NeuroPalette.of(context).border,
+              ),
               NavigationBar(
                 selectedIndex: _tabIndex,
                 onDestinationSelected: (i) => setState(() => _tabIndex = i),
@@ -440,16 +475,33 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Widget _buildLabHub(AppLocalizations l10n) {
+    final palette = NeuroPalette.of(context);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
       children: [
+        // Signature Adaptive Cortex Trace — Live 28dp Micro-EEG Header Strip
+        _AdaptiveCortexTraceStrip(
+          key: const Key('adaptive_cortex_trace'),
+          palette: palette,
+          dailyCompleted: widget.gameState.isDailyCompletedToday,
+          streakDays: widget.gameState.dailyStreak,
+          themeLabel: l10n.tr(
+            switch (widget.gameState.themeMode) {
+              NeuroThemeMode.icuDark => 'theme_icu_dark',
+              NeuroThemeMode.daylightClinic => 'theme_daylight',
+              NeuroThemeMode.nightWatchAmber => 'theme_night_amber',
+            },
+          ),
+        ),
+        const SizedBox(height: 10),
+
         // Technician Status, Clinical League & Active Boosters Card
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: palette.surface,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: palette.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -895,33 +947,49 @@ class _HomeShellState extends State<HomeShell> {
         ),
         const SizedBox(height: 14),
 
-        // Board Exam Hero Card
+        // Adaptive Cortex Studio — Clean 2-CTA Clinical Exam Hero Card
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF102A3A), Color(0xFF0E1D33)],
+            gradient: LinearGradient(
+              colors: [
+                palette.surface,
+                palette.primary.withValues(alpha: palette.isLight ? 0.08 : 0.14),
+              ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AppColors.teal.withValues(alpha: 0.55)),
+            border: Border.all(
+              color: palette.primary.withValues(alpha: 0.55),
+              width: 1.2,
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  const Icon(Icons.monitor_heart_outlined,
-                      color: AppColors.phosphorGreen, size: 22),
-                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.all(7),
+                    decoration: BoxDecoration(
+                      color: palette.primary.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      Icons.monitor_heart_outlined,
+                      color: palette.primary,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       l10n.tr('home_exam_banner_title'),
-                      style: const TextStyle(
-                        fontSize: 17,
+                      style: TextStyle(
+                        fontSize: 16.5,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
+                        color: palette.textPrimary,
                       ),
                     ),
                   ),
@@ -930,211 +998,300 @@ class _HomeShellState extends State<HomeShell> {
               const SizedBox(height: 6),
               Text(
                 l10n.tr('home_exam_banner_desc'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: AppColors.textSecondary,
-                  height: 1.38,
+                  color: palette.textSecondary,
+                  height: 1.4,
                 ),
               ),
               const SizedBox(height: 14),
-              Wrap(
-                spacing: 10,
-                runSpacing: 8,
+              Row(
                 children: [
-                  ElevatedButton.icon(
-                    onPressed: () => _launchModule(GameModuleId.examShift),
-                    icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                    label: Text(l10n.tr('home_start_exam')),
-                  ),
-                  ElevatedButton.icon(
-                    key: const Key('home_board_exam_btn'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.cyan,
-                      foregroundColor: AppColors.bg,
-                    ),
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              BoardExamScreen(gameState: widget.gameState),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.assignment_turned_in_rounded,
-                        size: 18),
-                    label: Text(l10n.tr('board_open_btn')),
-                  ),
-                  OutlinedButton.icon(
-                    key: const Key('home_artifact_hunter_btn'),
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              ArtifactHunterScreen(gameState: widget.gameState),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.cleaning_services_rounded,
-                        size: 18, color: AppColors.phosphorGreen),
-                    label: Text(l10n.tr('art_lab_open_btn')),
-                  ),
-                  OutlinedButton.icon(
-                    key: const Key('home_qeeg_lab_btn'),
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              TopomapFftLabScreen(gameState: widget.gameState),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.blur_circular_rounded,
-                        size: 18, color: AppColors.cyan),
-                    label: Text(l10n.tr('qeeg_open_btn')),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const FilterSandboxScreen(),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.tune_rounded,
-                        size: 18, color: AppColors.cyan),
-                    label: Text(l10n.tr('sandbox_open_btn')),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              MontageLabScreen(gameState: widget.gameState),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.swap_vert_rounded,
-                        size: 18, color: AppColors.amber),
-                    label: Text(l10n.tr('montage_open_btn')),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              NcsLabScreen(gameState: widget.gameState),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.calculate_outlined,
-                        size: 18, color: AppColors.phosphorGreen),
-                    label: Text(l10n.tr('ncs_lab_open_btn')),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              PsgStagingLabScreen(gameState: widget.gameState),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.nights_stay_outlined,
-                        size: 18, color: AppColors.cyan),
-                    label: Text(l10n.tr('psg_lab_open_btn')),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              IonmAlarmLabScreen(gameState: widget.gameState),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.monitor_heart_rounded,
-                        size: 18, color: AppColors.coral),
-                    label: Text(l10n.tr('ionm_lab_open_btn')),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              PatientCaseSimScreen(gameState: widget.gameState),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.local_hospital_rounded,
-                        size: 18, color: AppColors.gold),
-                    label: Text(
-                      '${l10n.tr('casesim_open_btn')} (${widget.gameState.totalCaseStars}★)',
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () => _launchModule(GameModuleId.examShift),
+                      icon: const Icon(Icons.play_arrow_rounded, size: 19),
+                      label: Text(
+                        l10n.tr('home_start_exam'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
-                  OutlinedButton.icon(
-                    key: const Key('home_srs_btn'),
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              SrsFlashcardScreen(gameState: widget.gameState),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.style_rounded,
-                        size: 18, color: AppColors.cyan),
-                    label: Text(
-                      '${l10n.tr('srs_open_btn')} (${widget.gameState.srsDueCount()})',
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      key: const Key('home_board_exam_btn'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: palette.accent,
+                        foregroundColor: palette.onPrimary,
+                      ),
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                BoardExamScreen(gameState: widget.gameState),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.assignment_turned_in_rounded,
+                          size: 18),
+                      label: Text(
+                        l10n.tr('board_open_btn'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                  OutlinedButton.icon(
-                    key: const Key('home_edf_btn'),
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              EdfWorkstationScreen(gameState: widget.gameState),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.multiline_chart_rounded,
-                        size: 18, color: AppColors.phosphorGreen),
-                    label: Text(l10n.tr('edf_open_btn')),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              MistakeReviewScreen(gameState: widget.gameState),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.auto_fix_high_rounded,
-                        size: 18, color: AppColors.coral),
-                    label: Text(
-                      widget.gameState.mistakeQuestionIds.isEmpty
-                          ? l10n.tr('mistakes_open_btn')
-                          : '${l10n.tr('mistakes_open_btn')} (${widget.gameState.mistakeQuestionIds.length})',
-                    ),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              LeaderboardScreen(gameState: widget.gameState),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.emoji_events_outlined,
-                        size: 18, color: AppColors.gold),
-                    label: Text(l10n.tr('leaderboard_open_btn')),
                   ),
                 ],
               ),
             ],
           ),
+        ),
+        const SizedBox(height: 12),
+
+        // Adaptive Cortex Studio — Segmented Clinical Workbench (2-Column Instrument Grid)
+        Builder(
+          builder: (context) {
+            final labTiles = <Widget>[
+              _WorkbenchInstrumentTile(
+                key: const Key('home_artifact_hunter_btn'),
+                palette: palette,
+                icon: Icons.cleaning_services_rounded,
+                accent: AppColors.phosphorGreen,
+                label: l10n.tr('art_lab_open_btn'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        ArtifactHunterScreen(gameState: widget.gameState),
+                  ),
+                ),
+              ),
+              _WorkbenchInstrumentTile(
+                key: const Key('home_qeeg_lab_btn'),
+                palette: palette,
+                icon: Icons.blur_circular_rounded,
+                accent: AppColors.cyan,
+                label: l10n.tr('qeeg_open_btn'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        TopomapFftLabScreen(gameState: widget.gameState),
+                  ),
+                ),
+              ),
+              _WorkbenchInstrumentTile(
+                palette: palette,
+                icon: Icons.tune_rounded,
+                accent: AppColors.cyan,
+                label: l10n.tr('sandbox_open_btn'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const FilterSandboxScreen(),
+                  ),
+                ),
+              ),
+              _WorkbenchInstrumentTile(
+                palette: palette,
+                icon: Icons.swap_vert_rounded,
+                accent: AppColors.amber,
+                label: l10n.tr('montage_open_btn'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        MontageLabScreen(gameState: widget.gameState),
+                  ),
+                ),
+              ),
+              _WorkbenchInstrumentTile(
+                palette: palette,
+                icon: Icons.calculate_outlined,
+                accent: AppColors.phosphorGreen,
+                label: l10n.tr('ncs_lab_open_btn'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => NcsLabScreen(gameState: widget.gameState),
+                  ),
+                ),
+              ),
+              _WorkbenchInstrumentTile(
+                palette: palette,
+                icon: Icons.nights_stay_outlined,
+                accent: AppColors.cyan,
+                label: l10n.tr('psg_lab_open_btn'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        PsgStagingLabScreen(gameState: widget.gameState),
+                  ),
+                ),
+              ),
+              _WorkbenchInstrumentTile(
+                palette: palette,
+                icon: Icons.monitor_heart_rounded,
+                accent: AppColors.coral,
+                label: l10n.tr('ionm_lab_open_btn'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        IonmAlarmLabScreen(gameState: widget.gameState),
+                  ),
+                ),
+              ),
+              _WorkbenchInstrumentTile(
+                key: const Key('home_edf_btn'),
+                palette: palette,
+                icon: Icons.multiline_chart_rounded,
+                accent: AppColors.phosphorGreen,
+                label: l10n.tr('edf_open_btn'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        EdfWorkstationScreen(gameState: widget.gameState),
+                  ),
+                ),
+              ),
+            ];
+
+            final reviewTiles = <Widget>[
+              _WorkbenchInstrumentTile(
+                palette: palette,
+                icon: Icons.local_hospital_rounded,
+                accent: AppColors.gold,
+                label: l10n.tr('casesim_open_btn'),
+                badge: '${widget.gameState.totalCaseStars}★',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        PatientCaseSimScreen(gameState: widget.gameState),
+                  ),
+                ),
+              ),
+              _WorkbenchInstrumentTile(
+                key: const Key('home_srs_btn'),
+                palette: palette,
+                icon: Icons.style_rounded,
+                accent: AppColors.cyan,
+                label: l10n.tr('srs_open_btn'),
+                badge: '${widget.gameState.srsDueCount()}',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        SrsFlashcardScreen(gameState: widget.gameState),
+                  ),
+                ),
+              ),
+              _WorkbenchInstrumentTile(
+                palette: palette,
+                icon: Icons.auto_fix_high_rounded,
+                accent: AppColors.coral,
+                label: l10n.tr('mistakes_open_btn'),
+                badge: widget.gameState.mistakeQuestionIds.isEmpty
+                    ? null
+                    : '${widget.gameState.mistakeQuestionIds.length}',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        MistakeReviewScreen(gameState: widget.gameState),
+                  ),
+                ),
+              ),
+              _WorkbenchInstrumentTile(
+                palette: palette,
+                icon: Icons.emoji_events_outlined,
+                accent: AppColors.gold,
+                label: l10n.tr('leaderboard_open_btn'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        LeaderboardScreen(gameState: widget.gameState),
+                  ),
+                ),
+              ),
+            ];
+
+            final visibleTiles = switch (_workbenchSegment) {
+              1 => labTiles,
+              2 => reviewTiles,
+              _ => [...labTiles, ...reviewTiles],
+            };
+
+            return Container(
+              key: const Key('home_workbench_card'),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: palette.surface,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: palette.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.dashboard_customize_rounded,
+                          size: 18, color: palette.primary),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l10n.tr('workbench_title'),
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                            color: palette.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _WorkbenchSegPill(
+                          key: const Key('workbench_seg_all'),
+                          label: l10n.tr('workbench_seg_all'),
+                          selected: _workbenchSegment == 0,
+                          palette: palette,
+                          onTap: () => setState(() => _workbenchSegment = 0),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: _WorkbenchSegPill(
+                          key: const Key('workbench_seg_labs'),
+                          label: l10n.tr('workbench_seg_labs'),
+                          selected: _workbenchSegment == 1,
+                          palette: palette,
+                          onTap: () => setState(() => _workbenchSegment = 1),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: _WorkbenchSegPill(
+                          key: const Key('workbench_seg_review'),
+                          label: l10n.tr('workbench_seg_review'),
+                          selected: _workbenchSegment == 2,
+                          palette: palette,
+                          onTap: () => setState(() => _workbenchSegment = 2),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  GridView.count(
+                    crossAxisCount: 2,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    childAspectRatio: 2.55,
+                    children: visibleTiles,
+                  ),
+                ],
+              ),
+            );
+          },
         ),
         const SizedBox(height: 12),
 
@@ -2003,6 +2160,328 @@ class _QuestRow extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Design Competition #10 Winner Signature Element ("Adaptive Cortex Trace"):
+/// A 30dp live micro-EEG bezel strip across the Home Hub header whose waveform
+/// sweep & reticle morph smoothly between Deep ICU Dark, Daylight Clinic, and
+/// Night-Watch Amber — re-pulsing smoothly on theme switch or shift completion.
+class _AdaptiveCortexTraceStrip extends StatefulWidget {
+  final NeuroPalette palette;
+  final bool dailyCompleted;
+  final int streakDays;
+  final String themeLabel;
+
+  const _AdaptiveCortexTraceStrip({
+    super.key,
+    required this.palette,
+    required this.dailyCompleted,
+    required this.streakDays,
+    required this.themeLabel,
+  });
+
+  @override
+  State<_AdaptiveCortexTraceStrip> createState() =>
+      _AdaptiveCortexTraceStripState();
+}
+
+class _AdaptiveCortexTraceStripState extends State<_AdaptiveCortexTraceStrip>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _sweepCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _sweepCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..forward();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AdaptiveCortexTraceStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.palette.mode != widget.palette.mode ||
+        oldWidget.dailyCompleted != widget.dailyCompleted ||
+        oldWidget.streakDays != widget.streakDays) {
+      _sweepCtrl.forward(from: 0.0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _sweepCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.palette;
+    return Container(
+      height: 30,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: p.border),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(
+              color: widget.dailyCompleted ? AppColors.phosphorGreen : p.primary,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 7),
+          Text(
+            widget.themeLabel.toUpperCase(),
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 9.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.5,
+              color: p.textSecondary,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: AnimatedBuilder(
+              animation: _sweepCtrl,
+              builder: (_, _) => CustomPaint(
+                size: const Size(double.infinity, 22),
+                painter: _AdaptiveCortexTracePainter(
+                  traceColor: p.traceColor,
+                  reticleColor: p.border,
+                  progress: _sweepCtrl.value,
+                  excited: widget.dailyCompleted || widget.streakDays > 0,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            '10 Hz',
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 9.5,
+              fontWeight: FontWeight.w800,
+              color: p.primary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AdaptiveCortexTracePainter extends CustomPainter {
+  final Color traceColor;
+  final Color reticleColor;
+  final double progress;
+  final bool excited;
+
+  const _AdaptiveCortexTracePainter({
+    required this.traceColor,
+    required this.reticleColor,
+    required this.progress,
+    required this.excited,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final midY = size.height / 2;
+    // Subtle chart-paper / oscilloscope reticle baseline
+    canvas.drawLine(
+      Offset(0, midY),
+      Offset(size.width, midY),
+      Paint()
+        ..color = reticleColor.withValues(alpha: 0.55)
+        ..strokeWidth = 0.7,
+    );
+
+    final path = Path();
+    const samples = 90;
+    final maxX = size.width * progress.clamp(0.15, 1.0);
+    for (int i = 0; i <= samples; i++) {
+      final t = i / samples;
+      final x = t * maxX;
+      final env = sin(t * pi);
+      final freq = excited ? 12.0 : 9.0;
+      final amp = (size.height * 0.38) * (0.45 + 0.55 * env);
+      final y = midY +
+          sin(t * freq * pi + progress * 4.0) * amp * 0.75 +
+          sin(t * freq * 2.1 * pi) * amp * 0.25;
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = traceColor.withValues(alpha: 0.30)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.2
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.0),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = traceColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _AdaptiveCortexTracePainter old) =>
+      old.progress != progress ||
+      old.traceColor != traceColor ||
+      old.excited != excited;
+}
+
+class _WorkbenchSegPill extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final NeuroPalette palette;
+  final VoidCallback onTap;
+
+  const _WorkbenchSegPill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.palette,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 8),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected
+              ? palette.primary.withValues(alpha: palette.isLight ? 0.14 : 0.20)
+              : palette.bg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected ? palette.primary : palette.border,
+            width: selected ? 1.4 : 1.0,
+          ),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w800,
+            color: selected ? palette.primary : palette.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WorkbenchInstrumentTile extends StatelessWidget {
+  final NeuroPalette palette;
+  final IconData icon;
+  final Color accent;
+  final String label;
+  final String? badge;
+  final VoidCallback onTap;
+
+  const _WorkbenchInstrumentTile({
+    super.key,
+    required this.palette,
+    required this.icon,
+    required this.accent,
+    required this.label,
+    this.badge,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: palette.elevated,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(13),
+        side: BorderSide(color: palette.border),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(color: palette.specularRim, width: 1.0),
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, size: 17, color: accent),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.8,
+                    fontWeight: FontWeight.w700,
+                    color: palette.textPrimary,
+                    height: 1.15,
+                  ),
+                ),
+              ),
+              if (badge != null) ...[
+                const SizedBox(width: 4),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    badge!,
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: accent,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

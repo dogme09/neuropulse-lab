@@ -42,6 +42,7 @@ import 'package:neuropulse_lab/services/eeg_dsp_engine.dart';
 import 'package:neuropulse_lab/services/firebase_cloud_service.dart';
 import 'package:neuropulse_lab/services/sound_service.dart';
 import 'package:neuropulse_lab/state/game_state.dart';
+import 'package:neuropulse_lab/theme/app_theme.dart';
 import 'package:neuropulse_lab/widgets/ad_banner_slot.dart';
 import 'package:neuropulse_lab/widgets/neuro_waveform_canvas.dart';
 
@@ -281,7 +282,11 @@ void main() {
       });
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Open Live Lab'));
+      await tester.scrollUntilVisible(
+        find.text('Open Live Lab'),
+        240,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Open Live Lab'));
       await tester.pump();
@@ -345,7 +350,11 @@ void main() {
       });
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Polarity Lab'));
+      await tester.scrollUntilVisible(
+        find.text('Polarity Lab'),
+        240,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Polarity Lab'));
       await tester.pump();
@@ -442,7 +451,11 @@ void main() {
       });
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('NCV Calc Lab'));
+      await tester.scrollUntilVisible(
+        find.text('NCV Calc Lab'),
+        240,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('NCV Calc Lab'));
       await tester.pump();
@@ -2808,6 +2821,68 @@ void main() {
       expect(res.xpAwarded, greaterThan(0));
       expect(state.questLabDone, isTrue);
       expect(state.unlockedBadges.contains('badge_qeeg_analyst'), isTrue);
+    });
+
+    testWidgets(
+        'v4.2 Adaptive Cortex Studio renders Trace Strip, cycles 3 clinical themes, and filters Segmented Clinical Workbench',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({'np_legal_accepted': true});
+      final state = GameState();
+      await state.init();
+
+      await tester.pumpWidget(
+        NeuroPulseApp(
+          gameState: state,
+          skipSplash: true,
+          skipLegalGate: true,
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      // Verify Adaptive Cortex Trace strip renders & starts in Deep ICU Dark
+      expect(find.byKey(const Key('adaptive_cortex_trace')), findsOneWidget);
+      expect(state.themeMode, NeuroThemeMode.icuDark);
+
+      // Tap 1-tap theme cycle button -> Daylight Clinic -> Night-Watch Amber
+      await tester.tap(find.byKey(const Key('home_theme_toggle_btn')));
+      await tester.pumpAndSettle();
+      expect(state.themeMode, NeuroThemeMode.daylightClinic);
+
+      await tester.tap(find.byKey(const Key('home_theme_toggle_btn')));
+      await tester.pumpAndSettle();
+      expect(state.themeMode, NeuroThemeMode.nightWatchAmber);
+
+      // Verify persistence across GameState re-init
+      final reloaded = GameState();
+      await reloaded.init();
+      expect(reloaded.themeMode, NeuroThemeMode.nightWatchAmber);
+
+      // Scroll to Segmented Clinical Workbench and test segment filtering
+      final workbench = find.byKey(const Key('home_workbench_card'));
+      await tester.scrollUntilVisible(
+        workbench,
+        260,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(workbench, findsOneWidget);
+      expect(find.byKey(const Key('home_qeeg_lab_btn')), findsOneWidget);
+      expect(find.byKey(const Key('home_srs_btn')), findsOneWidget);
+
+      // Switch to Signal Labs only -> SRS button hides, qEEG stays visible
+      await tester.tap(find.byKey(const Key('workbench_seg_labs')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('home_qeeg_lab_btn')), findsOneWidget);
+      expect(find.byKey(const Key('home_srs_btn')), findsNothing);
+
+      // Switch to Cases & Review -> SRS button returns, qEEG hides
+      await tester.tap(find.byKey(const Key('workbench_seg_review')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('home_srs_btn')), findsOneWidget);
+      expect(find.byKey(const Key('home_qeeg_lab_btn')), findsNothing);
     });
   });
 }
